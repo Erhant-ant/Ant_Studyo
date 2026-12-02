@@ -5,6 +5,7 @@ import contextlib
 import threading
 
 import psutil
+from sqlalchemy import select, update
 
 from app.core.config import Settings
 from app.core.database import DatabaseManager
@@ -77,8 +78,6 @@ class QueueManager:
         """Return True if any worker task or non-terminal DB job is currently active."""
         if any(not task.done() for task in self._active_tasks.values()):
             return True
-        from sqlalchemy import select
-
         active_statuses = (
             "pending",
             "analyzing",
@@ -97,26 +96,32 @@ class QueueManager:
         if cancel_ev is not None:
             cancel_ev.set()
 
+        now = utc_now_iso()
         with self.db_mgr.session_factory() as db:
-            job = db.get(Job, job_id)
-            if job is None:
-                return "not_found"
-            if job.status == "pending":
-                now = utc_now_iso()
-                job.status = "cancelled"
-                job.stage = "cancelled"
-                job.error_code = "JOB_CANCELLED"
-                job.error_message = "Job was cancelled before starting."
-                job.finished_at = now
-                job.updated_at = now
-                db.commit()
+            claim = db.execute(
+                update(Job)
+                .where(Job.id == job_id, Job.status == "pending")
+                .values(
+                    status="cancelled",
+                    stage="cancelled",
+                    error_code="JOB_CANCELLED",
+                    error_message="Job was cancelled before starting.",
+                    finished_at=now,
+                    updated_at=now,
+                )
+            )
+            db.commit()
+            if int(claim.rowcount or 0) == 1:
                 self.event_bus.publish_threadsafe(
                     {
                         "type": "job_update",
-                        "job": {"id": job.id, "status": "cancelled", "stage": "cancelled"},
+                        "job": {"id": job_id, "status": "cancelled", "stage": "cancelled"},
                     }
                 )
                 return "cancelled"
+            job = db.get(Job, job_id)
+            if job is None:
+                return "not_found"
             return job.status
 
     def _resources_overloaded(self) -> bool:

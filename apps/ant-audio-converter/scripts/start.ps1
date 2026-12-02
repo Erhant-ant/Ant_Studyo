@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [switch]$Dev,
-    [switch]$NoBrowser
+    [switch]$NoBrowser,
+    [switch]$Restart
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,13 +25,34 @@ if (-not $Dev -and -not (Test-Path $WebIndex)) {
     & (Join-Path $ScriptDir 'build.ps1')
 }
 
-# Check if already running cleanly
+# Check if already running cleanly and up to date
 $AlreadyUp = $false
+$NeedsRestart = [bool]$Restart
 try {
     $h = Invoke-RestMethod -Uri $HealthUrl -TimeoutSec 2
-    if ($h.status -eq 'ok') { $AlreadyUp = $true }
+    if ($h.status -eq 'ok') {
+        $AlreadyUp = $true
+        $Listener = Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($Listener -and $Listener.OwningProcess -gt 0) {
+            $ProcInfo = Get-Process -Id $Listener.OwningProcess -ErrorAction SilentlyContinue
+            if ($ProcInfo) {
+                $NewestBackendFile = Get-ChildItem -Path (Join-Path $BackendDir 'app') -Recurse -File -Filter '*.py' -ErrorAction SilentlyContinue |
+                    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+                if ($NewestBackendFile -and $NewestBackendFile.LastWriteTime -gt $ProcInfo.StartTime) {
+                    $NeedsRestart = $true
+                }
+            }
+        }
+    }
 }
 catch {}
+
+if ($AlreadyUp -and $NeedsRestart) {
+    Write-Host "Güncellenmiş backend algılandı; eski sunucu yenileniyor..." -ForegroundColor Yellow
+    & (Join-Path $ScriptDir 'stop.ps1')
+    Start-Sleep -Milliseconds 600
+    $AlreadyUp = $false
+}
 
 if ($AlreadyUp) {
     Write-Host "Ant Audio Converter backend zaten çalışıyor ($AppUrl)." -ForegroundColor Green

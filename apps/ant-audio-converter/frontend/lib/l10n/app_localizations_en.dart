@@ -655,4 +655,260 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errGeneric => 'An unexpected error occurred.';
+
+  @override
+  String get navYoutube => 'YouTube Explorer';
+
+  @override
+  String get ytTitle => 'YouTube Research & Download';
+
+  @override
+  String get ytSubtitle =>
+      'Discover videos with advanced filters and live word prediction; download in any audio or video format.';
+
+  @override
+  String get ytSearchHint =>
+      'Search videos, artists, lectures, or paste YouTube URL...';
+
+  @override
+  String get ytSearchButton => 'Search';
+
+  @override
+  String get ytAdvancedSearch => 'Advanced Search';
+
+  @override
+  String get ytWordPrediction => 'Word Prediction';
+
+  @override
+  String get ytWordPredictionOn => 'Word Prediction On';
+
+  @override
+  String get ytWordPredictionOff => 'Word Prediction Off';
+
+  @override
+  String get ytSuggestHistory => 'History';
+
+  @override
+  String get ytSuggestLibrary => 'Library';
+
+  @override
+  String get ytSuggestYoutube => 'Suggestion';
+
+  @override
+  String get ytUrlDetected => 'Direct YouTube URL detected';
+
+  @override
+  String get ytOpenUrlStudio => 'Open in Advanced Download Studio';
+
+  @override
+  String get ytRecentSearches => 'Recent Searches';
+
+  @override
+  String get ytClearHistory => 'Clear History';
+
+  @override
+  String get ytResetFilters => 'Reset Filters';
+
+  @override
+  String get ytApplySearch => 'Search with Filters';
+
+  @override
+  String get ytFilterType => 'Content Type';
+
+  @override
+  String get ytTypeVideo => 'Video';
+
+  @override
+  String get ytTypePlaylist => 'Playlist';
+
+  @override
+  String get ytTypeAll => 'All';
+
+  @override
+  String get ytFilterSort => 'Sort By';
+
+  @override
+  String get ytSortRelevance => 'Relevance';
+
+  @override
+  String get ytSortDate => 'Newest';
+
+  @override
+  String get ytSortViews => 'Most Viewed';
+
+  @override
+  String get ytSortRating => 'Top Rated';
+
+  @override
+  String get ytFilterDuration => 'Duration';
+
+  @override
+  String get ytDurAny => 'Any';
+
+  @override
+  String get ytDurShort => 'Short (< 4m)';
+
+  @override
+  String get ytDurMedium => 'Medium (4-20m)';
+
+  @override
+  String get ytDurLong => 'Long (> 20m)';
+
+  @override
+  String get ytFilterDate => 'Upload Date';
+
+  @override
+  String get ytDateAny => 'Anytime';
+
+  @override
+  String get ytDateHour => 'Last Hour';
+
+  @override
+  String get ytDateToday => 'Today';
+
+  @override
+  String get ytDateWeek => 'This Week';
+
+  @override
+  String get ytDateMonth => 'This Month';
+
+  @override
+  String get ytDateYear => 'This Year';
+
+  @override
+  String get ytFilterLimit => 'Result Limit';
+
+  @override
+  String get ytFilterHd => 'HD Quality';
+
+  @override
+  String get ytFilterSubtitles => 'Subtitles / CC';
+
+  @override
+  String get ytFilterCreativeCommons => 'Creative Commons';
+
+  @override
+  String get ytExcludeLive => 'Hide Livestreams';
+
+  @override
+  String get ytEmptyTitle => 'Research YouTube right here';
+
+  @override
+  String get ytEmptySubtitle =>
+      'Start typing for live word predictions, or expand Advanced Search for duration, date, sort, and license filters.';
+
+  @override
+  String get ytNoResultsTitle => 'No results found';
+
+  @override
+  String get ytNoResultsSubtitle =>
+      'Try different keywords or reset active filters.';
+
+  @override
+  String get ytViewsLabel => 'views';
+
+  @override
+  String get ytAlreadyInLibrary => 'In Library';
+
+  @override
+  String get ytQuickDownload => 'Quick Download';
+
+  @override
+  String get ytAdvancedDownload => 'Advanced Download';
+
+  @override
+  String get ytOpenPlaylistBatch => 'Open in Batch Converter';
+
+  @override
+  String get ytSelectedCount => 'selected';
+
+  @override
+  String get ytBatchDownloadSelected => 'Download Selected';
+
+  @override
+  String get ytClearSelection => 'Clear Selection';
+
+  @override
+  String get ytQueuedSuccess => 'Added to download queue';
+
+  @override
+  String get dlStudioTitle => 'Advanced Download & Conversion Studio';
+
+  @override
+  String get dlModeAudio => 'Audio';
+
+  @override
+  String get dlModeVideo => 'Video';
+
+  @override
+  String get dlVideoQuality => 'Video Resolution';
+
+  @override
+  String get dlVideoCodec => 'Video Codec Preference';
+
+  @override
+  String get dlCodecAuto => 'Auto (Fast Remux)';
+
+  @override
+  String get dlCodecH264 => 'Universal H.264 (AVC)';
+
+  @override
+  String get dlCodecVp9 => 'High Efficiency (VP9)';
+
+  @override
+  String get dlIncludeAudio => 'Include Audio Track';
+
+  @override
+  String get dlVideoOnlyHint => 'Turn off to download video-only (muted clip).';
+
+  @override
+  String get dlSubtitles => 'Download Subtitles';
+
+  @override
+  String get dlEmbedSubtitles => 'Embed Subtitles into Video (MP4/MKV)';
+
+  @override
+  String get dlSaveThumbnail => 'Save Cover Art Separately (.jpg)';
+
+  @override
+  String get dlChaptersTitle => 'Chapters (Tap to Trim Segment)';
+
+  @override
+  String get dlFullVideo => 'Full Video';
+
+  @override
+  String get dlDetectedResolutions => 'Available Resolutions';
+
+  @override
+  String get dlVideoBadge => 'VIDEO';
+
+  @override
+  String get ytCompleteToInput => 'Fill into search box (predict next word)';
+
+  @override
+  String get ytTabCompleteHint => 'Tab to complete';
+
+  @override
+  String get ytSelectAll => 'Select All';
+
+  @override
+  String get ytLoadMore => 'Load More Results (36)';
+
+  @override
+  String get ytResultsCount => 'results';
+
+  @override
+  String get ytClientSortLabel => 'Display Order';
+
+  @override
+  String get ytOrderDefault => 'Default Order';
+
+  @override
+  String get ytOrderViews => 'Views (High to Low)';
+
+  @override
+  String get ytOrderDurationDesc => 'Duration (Long to Short)';
+
+  @override
+  String get ytOrderDurationAsc => 'Duration (Short to Long)';
 }

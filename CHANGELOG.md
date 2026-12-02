@@ -2,6 +2,19 @@
 
 All notable changes across the **Ant_Studyo** monorepo are documented here following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-02
+
+### Added
+- **YouTube Research & Discovery Studio (`apps/ant-audio-converter`):**
+  - Added dedicated `/youtube` explorer with protobuf `sp` advanced search filters (type, sort order, duration, upload window, HD-only, subtitles/CC, Creative Commons, livestream exclusion), Grid/List toggle, client-side result sorting, `Select All`, `Load More (36)`, and already-in-library format badges (`Kütüphanede: MP3`, etc.).
+  - Added SSRF-safe (`ALLOWED_SUGGEST_HOSTS`) always-on **Smart Word Prediction** combining search history, download history, local media library (Turkish diacritic folding & multi-token matching), and cached live YouTube suggestions (`60s` TTL cache), with matched prefix highlighting, `Tab` completion, `↖` next-word chaining, and quick modifier chips (`+ Canlı`, `+ Akustik`, `+ Full Albüm`, `+ 4K`, etc.).
+  - Added **Video + Audio Download Studio (`AdvancedDownloadDialog`)** supporting `MP4`, `MKV`, and `WEBM` containers (`2160p 4K`–`360p`), `H.264`/`VP9`/`Auto` codecs, muted video toggle (`include_audio`), subtitle download & embedding, `.jpg` thumbnail export, and interactive chapter segment trimming.
+  - Migrated local SQLite schema cleanly to **V2** (`search_history` table + index) and added dedicated backend/frontend regression test suites (`test_search.py`, `test_video_conversion.py`, `AppShell` `Space` & `Tab` widget tests).
+
+### Fixed
+- **Keyboard `Space` Input Fix (`AppShell`):** Removed global `CallbackShortcuts(LogicalKeyboardKey.space)` capture that consumed spaces while typing in search/input fields; global play/pause now only runs inside `Focus.onKeyEvent` when an audio preview is loaded and focus is outside any text/button/popup widget.
+- **Lifecycle & Queue Reliability:** Added responsive `LayoutBuilder` wrapping on narrow viewports in `YouTubeScreen`, automatic stale-backend restart detection in `scripts/start.ps1`, port `8765` tree cleanup fallback in `scripts/stop.ps1`, and atomic SQLite `pending -> analyzing / cancelled` transitions in `pipeline.py` and `queue_manager.py`.
+
 ## [1.1.0] - 2026-12-02
 
 ### Added

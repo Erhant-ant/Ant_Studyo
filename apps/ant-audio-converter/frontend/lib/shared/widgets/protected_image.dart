@@ -12,20 +12,29 @@ class TrackCoverArt extends ConsumerWidget {
     this.coverUrl,
     this.requiresAuthHeader = false,
     this.size = 48,
+    this.width,
+    this.height,
     this.borderRadius = 8,
   });
 
   final String? coverUrl;
   final bool requiresAuthHeader;
   final double size;
+  final double? width;
+  final double? height;
   final double borderRadius;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final effW = width ?? size;
+    final effH = height ?? size;
+    final iconSize = (effW.isFinite && effH.isFinite)
+        ? (effW < effH ? effW : effH) * 0.5
+        : size * 0.5;
     final placeholder = Container(
-      width: size,
-      height: size,
+      width: effW,
+      height: effH,
       decoration: BoxDecoration(
         color: theme.colorScheme.primary.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(borderRadius),
@@ -35,7 +44,7 @@ class TrackCoverArt extends ConsumerWidget {
       ),
       child: Icon(
         Icons.music_note_rounded,
-        size: size * 0.5,
+        size: iconSize,
         color: theme.colorScheme.primary,
       ),
     );
@@ -49,8 +58,8 @@ class TrackCoverArt extends ConsumerWidget {
         borderRadius: BorderRadius.circular(borderRadius),
         child: Image.network(
           AppConfig.resolveUrl(coverUrl!),
-          width: size,
-          height: size,
+          width: effW,
+          height: effH,
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) => placeholder,
         ),
@@ -59,7 +68,8 @@ class TrackCoverArt extends ConsumerWidget {
 
     return _TokenFetchedCover(
       url: coverUrl!,
-      size: size,
+      width: effW,
+      height: effH,
       borderRadius: borderRadius,
       placeholder: placeholder,
     );
@@ -69,13 +79,15 @@ class TrackCoverArt extends ConsumerWidget {
 class _TokenFetchedCover extends ConsumerStatefulWidget {
   const _TokenFetchedCover({
     required this.url,
-    required this.size,
+    required this.width,
+    required this.height,
     required this.borderRadius,
     required this.placeholder,
   });
 
   final String url;
-  final double size;
+  final double width;
+  final double height;
   final double borderRadius;
   final Widget placeholder;
 
@@ -117,8 +129,8 @@ class _TokenFetchedCoverState extends ConsumerState<_TokenFetchedCover> {
       borderRadius: BorderRadius.circular(widget.borderRadius),
       child: Image.memory(
         _bytes!,
-        width: widget.size,
-        height: widget.size,
+        width: widget.width,
+        height: widget.height,
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => widget.placeholder,
       ),

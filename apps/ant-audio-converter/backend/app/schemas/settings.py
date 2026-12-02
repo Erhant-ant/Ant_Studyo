@@ -4,7 +4,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-OutputFormat = Literal["mp3", "wav", "flac", "m4a", "aac", "ogg", "opus"]
+AudioFormat = Literal["mp3", "wav", "flac", "m4a", "aac", "ogg", "opus"]
+VideoFormat = Literal["mp4", "mkv", "webm"]
+OutputFormat = Literal["mp3", "wav", "flac", "m4a", "aac", "ogg", "opus", "mp4", "mkv", "webm"]
+VideoQuality = Literal["best", "2160p", "1440p", "1080p", "720p", "480p", "360p"]
+VideoCodecPreference = Literal["auto", "h264", "vp9"]
 FilenameTemplate = Literal["title", "artist_title", "index_artist_title", "artist_album_title"]
 DuplicateBehavior = Literal["rename", "skip", "overwrite"]
 

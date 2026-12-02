@@ -11,6 +11,7 @@ from app.api import (
     media,
     playlists,
     profiles,
+    search,
     session,
     settings,
     stats,
@@ -28,6 +29,7 @@ api_router.include_router(settings.router)
 api_router.include_router(profiles.router)
 api_router.include_router(history.router)
 api_router.include_router(fs.router)
+api_router.include_router(search.router)
 api_router.include_router(media.router)
 api_router.include_router(jobs.router)
 api_router.include_router(library.router)

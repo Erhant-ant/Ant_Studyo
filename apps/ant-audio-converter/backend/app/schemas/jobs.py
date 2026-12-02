@@ -1,11 +1,20 @@
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.schemas.settings import DuplicateBehavior, FilenameTemplate, OutputFormat
+from app.schemas.settings import (
+    DuplicateBehavior,
+    FilenameTemplate,
+    OutputFormat,
+    VideoCodecPreference,
+    VideoQuality,
+)
 
+VIDEO_OUTPUT_FORMATS = frozenset({"mp4", "mkv", "webm"})
+_SUBTITLE_LANG_RE = re.compile(r"^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})?$")
 ALLOWED_SAMPLE_RATES = (22050, 32000, 44100, 48000, 96000)
 ALLOWED_BITRATES_BY_FORMAT: dict[str, tuple[int, ...]] = {
     "mp3": (64, 96, 128, 192, 256, 320),
@@ -13,6 +22,9 @@ ALLOWED_BITRATES_BY_FORMAT: dict[str, tuple[int, ...]] = {
     "aac": (96, 128, 160, 192, 256, 320),
     "ogg": (96, 128, 160, 192, 256, 320),
     "opus": (64, 96, 128, 160, 192, 256),
+    "mp4": (96, 128, 160, 192, 256, 320),
+    "mkv": (96, 128, 160, 192, 256, 320),
+    "webm": (96, 128, 160, 192, 256, 320),
 }
 CAR_MODE_BITRATES = (128, 192, 256, 320)
 ALLOWED_VBR_QUALITIES = (0, 2, 4)
@@ -34,12 +46,27 @@ class ConversionOptions(BaseModel):
     embed_cover: bool = True
     strip_cover: bool = False
     ascii_filenames: bool = False
+    # Video & advanced download options
+    video_quality: VideoQuality | None = None
+    video_codec: VideoCodecPreference = "auto"
+    include_audio: bool = True
+    download_subtitles: bool = False
+    subtitle_langs: list[str] = Field(default_factory=lambda: ["tr", "en"])
+    embed_subtitles: bool = True
+    save_thumbnail: bool = False
 
     @model_validator(mode="after")
     def validate_format_rules(self) -> ConversionOptions:
         if self.trim_start is not None and self.trim_end is not None:
             if self.trim_end <= self.trim_start:
                 raise ValueError("trim_end must be greater than trim_start.")
+
+        cleaned_langs: list[str] = []
+        for raw_lang in self.subtitle_langs[:5]:
+            code = raw_lang.strip()
+            if code and _SUBTITLE_LANG_RE.match(code) and code not in cleaned_langs:
+                cleaned_langs.append(code)
+        self.subtitle_langs = cleaned_langs or ["tr", "en"]
 
         if self.car_mode:
             if self.format != "mp3":
@@ -56,7 +83,20 @@ class ConversionOptions(BaseModel):
             self.sample_rate = 44100
             self.channels = 2
 
-        if self.format in ("wav", "flac"):
+        if self.format in VIDEO_OUTPUT_FORMATS:
+            if self.video_quality is None:
+                self.video_quality = "1080p"
+            if self.bitrate_mode == "lossless":
+                self.bitrate_mode = "cbr"
+            allowed = ALLOWED_BITRATES_BY_FORMAT[self.format]
+            if self.bitrate_kbps is None:
+                self.bitrate_kbps = 192
+            if self.bitrate_kbps not in allowed:
+                raise ValueError(
+                    f"Audio bitrate {self.bitrate_kbps} kbps is not valid for '{self.format}'."
+                )
+            self.vbr_quality = None
+        elif self.format in ("wav", "flac"):
             if self.bitrate_mode != "lossless":
                 raise ValueError(f"Format '{self.format}' requires bitrate_mode='lossless'.")
             self.bitrate_kbps = None

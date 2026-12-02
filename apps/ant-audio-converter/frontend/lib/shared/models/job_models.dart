@@ -15,6 +15,13 @@ class ConversionOptionsModel {
     this.embedCover = true,
     this.stripCover = false,
     this.asciiFilenames = false,
+    this.videoQuality,
+    this.videoCodec = 'auto',
+    this.includeAudio = true,
+    this.downloadSubtitles = false,
+    this.subtitleLangs = const ['tr', 'en'],
+    this.embedSubtitles = true,
+    this.saveThumbnail = false,
   });
 
   final String format;
@@ -32,6 +39,13 @@ class ConversionOptionsModel {
   final bool embedCover;
   final bool stripCover;
   final bool asciiFilenames;
+  final String? videoQuality;
+  final String videoCodec;
+  final bool includeAudio;
+  final bool downloadSubtitles;
+  final List<String> subtitleLangs;
+  final bool embedSubtitles;
+  final bool saveThumbnail;
 
   Map<String, dynamic> toJson() {
     return {
@@ -50,6 +64,13 @@ class ConversionOptionsModel {
       'embed_cover': embedCover,
       'strip_cover': stripCover,
       'ascii_filenames': asciiFilenames,
+      if (videoQuality != null) 'video_quality': videoQuality,
+      'video_codec': videoCodec,
+      'include_audio': includeAudio,
+      'download_subtitles': downloadSubtitles,
+      'subtitle_langs': subtitleLangs,
+      'embed_subtitles': embedSubtitles,
+      'save_thumbnail': saveThumbnail,
     };
   }
 }

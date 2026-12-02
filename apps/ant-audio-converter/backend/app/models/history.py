@@ -46,3 +46,13 @@ class UsbTransferHistory(Base):
     status: Mapped[str] = mapped_column(String, nullable=False)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[str] = mapped_column(String, nullable=False, index=True)
+
+
+class SearchHistory(Base):
+    __tablename__ = "search_history"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    query: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    filters_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    result_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[str] = mapped_column(String, nullable=False, index=True)

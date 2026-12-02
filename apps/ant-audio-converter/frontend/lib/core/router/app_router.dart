@@ -12,6 +12,7 @@ import '../../features/settings/settings_screen.dart';
 import '../../features/shell/app_shell.dart';
 import '../../features/system/system_status_screen.dart';
 import '../../features/usb_manager/usb_manager_screen.dart';
+import '../../features/youtube/youtube_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellNavigatorKey = GlobalKey<NavigatorState>();
@@ -29,6 +30,11 @@ GoRouter buildAppRouter() {
             path: '/',
             pageBuilder: (context, state) =>
                 const NoTransitionPage(child: DashboardScreen()),
+          ),
+          GoRoute(
+            path: '/youtube',
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: YouTubeScreen()),
           ),
           GoRoute(
             path: '/converter',

@@ -1345,6 +1345,510 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Beklenmeyen bir hata oluştu.'**
   String get errGeneric;
+
+  /// No description provided for @navYoutube.
+  ///
+  /// In tr, this message translates to:
+  /// **'YouTube Keşfet'**
+  String get navYoutube;
+
+  /// No description provided for @ytTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'YouTube Araştır ve İndir'**
+  String get ytTitle;
+
+  /// No description provided for @ytSubtitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Videoları gelişmiş filtreler ve canlı kelime tahmini ile araştırın; ses veya video olarak istediğiniz formatta indirin.'**
+  String get ytSubtitle;
+
+  /// No description provided for @ytSearchHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'Video, sanatçı, müzik, ders veya YouTube bağlantısı ara...'**
+  String get ytSearchHint;
+
+  /// No description provided for @ytSearchButton.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ara'**
+  String get ytSearchButton;
+
+  /// No description provided for @ytAdvancedSearch.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gelişmiş Arama'**
+  String get ytAdvancedSearch;
+
+  /// No description provided for @ytWordPrediction.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kelime Tahmini'**
+  String get ytWordPrediction;
+
+  /// No description provided for @ytWordPredictionOn.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kelime Tahmini Açık'**
+  String get ytWordPredictionOn;
+
+  /// No description provided for @ytWordPredictionOff.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kelime Tahmini Kapalı'**
+  String get ytWordPredictionOff;
+
+  /// No description provided for @ytSuggestHistory.
+  ///
+  /// In tr, this message translates to:
+  /// **'Geçmiş'**
+  String get ytSuggestHistory;
+
+  /// No description provided for @ytSuggestLibrary.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kütüphane'**
+  String get ytSuggestLibrary;
+
+  /// No description provided for @ytSuggestYoutube.
+  ///
+  /// In tr, this message translates to:
+  /// **'Öneri'**
+  String get ytSuggestYoutube;
+
+  /// No description provided for @ytUrlDetected.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğrudan YouTube bağlantısı algılandı'**
+  String get ytUrlDetected;
+
+  /// No description provided for @ytOpenUrlStudio.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gelişmiş İndirme Stüdyosunda Aç'**
+  String get ytOpenUrlStudio;
+
+  /// No description provided for @ytRecentSearches.
+  ///
+  /// In tr, this message translates to:
+  /// **'Son Aramalar'**
+  String get ytRecentSearches;
+
+  /// No description provided for @ytClearHistory.
+  ///
+  /// In tr, this message translates to:
+  /// **'Geçmişi Temizle'**
+  String get ytClearHistory;
+
+  /// No description provided for @ytResetFilters.
+  ///
+  /// In tr, this message translates to:
+  /// **'Filtreleri Sıfırla'**
+  String get ytResetFilters;
+
+  /// No description provided for @ytApplySearch.
+  ///
+  /// In tr, this message translates to:
+  /// **'Filtrelerle Ara'**
+  String get ytApplySearch;
+
+  /// No description provided for @ytFilterType.
+  ///
+  /// In tr, this message translates to:
+  /// **'İçerik Türü'**
+  String get ytFilterType;
+
+  /// No description provided for @ytTypeVideo.
+  ///
+  /// In tr, this message translates to:
+  /// **'Video'**
+  String get ytTypeVideo;
+
+  /// No description provided for @ytTypePlaylist.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oynatma Listesi'**
+  String get ytTypePlaylist;
+
+  /// No description provided for @ytTypeAll.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tümü'**
+  String get ytTypeAll;
+
+  /// No description provided for @ytFilterSort.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sıralama'**
+  String get ytFilterSort;
+
+  /// No description provided for @ytSortRelevance.
+  ///
+  /// In tr, this message translates to:
+  /// **'En İlgili'**
+  String get ytSortRelevance;
+
+  /// No description provided for @ytSortDate.
+  ///
+  /// In tr, this message translates to:
+  /// **'En Yeni'**
+  String get ytSortDate;
+
+  /// No description provided for @ytSortViews.
+  ///
+  /// In tr, this message translates to:
+  /// **'En Çok İzlenen'**
+  String get ytSortViews;
+
+  /// No description provided for @ytSortRating.
+  ///
+  /// In tr, this message translates to:
+  /// **'En Yüksek Puan'**
+  String get ytSortRating;
+
+  /// No description provided for @ytFilterDuration.
+  ///
+  /// In tr, this message translates to:
+  /// **'Süre'**
+  String get ytFilterDuration;
+
+  /// No description provided for @ytDurAny.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tümü'**
+  String get ytDurAny;
+
+  /// No description provided for @ytDurShort.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kısa (< 4 dk)'**
+  String get ytDurShort;
+
+  /// No description provided for @ytDurMedium.
+  ///
+  /// In tr, this message translates to:
+  /// **'Orta (4-20 dk)'**
+  String get ytDurMedium;
+
+  /// No description provided for @ytDurLong.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uzun (> 20 dk)'**
+  String get ytDurLong;
+
+  /// No description provided for @ytFilterDate.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yükleme Tarihi'**
+  String get ytFilterDate;
+
+  /// No description provided for @ytDateAny.
+  ///
+  /// In tr, this message translates to:
+  /// **'Her Zaman'**
+  String get ytDateAny;
+
+  /// No description provided for @ytDateHour.
+  ///
+  /// In tr, this message translates to:
+  /// **'Son 1 Saat'**
+  String get ytDateHour;
+
+  /// No description provided for @ytDateToday.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bugün'**
+  String get ytDateToday;
+
+  /// No description provided for @ytDateWeek.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu Hafta'**
+  String get ytDateWeek;
+
+  /// No description provided for @ytDateMonth.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu Ay'**
+  String get ytDateMonth;
+
+  /// No description provided for @ytDateYear.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu Yıl'**
+  String get ytDateYear;
+
+  /// No description provided for @ytFilterLimit.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sonuç Sayısı'**
+  String get ytFilterLimit;
+
+  /// No description provided for @ytFilterHd.
+  ///
+  /// In tr, this message translates to:
+  /// **'HD Kalite'**
+  String get ytFilterHd;
+
+  /// No description provided for @ytFilterSubtitles.
+  ///
+  /// In tr, this message translates to:
+  /// **'Altyazılı'**
+  String get ytFilterSubtitles;
+
+  /// No description provided for @ytFilterCreativeCommons.
+  ///
+  /// In tr, this message translates to:
+  /// **'Creative Commons'**
+  String get ytFilterCreativeCommons;
+
+  /// No description provided for @ytExcludeLive.
+  ///
+  /// In tr, this message translates to:
+  /// **'Canlı Yayınları Gizle'**
+  String get ytExcludeLive;
+
+  /// No description provided for @ytEmptyTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'YouTube\'u buradan keşfedin'**
+  String get ytEmptyTitle;
+
+  /// No description provided for @ytEmptySubtitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Aramaya başlayın — kelime tahmini yazarken öneri sunar; Gelişmiş Arama ile süre, tarih, sıralama ve altyazı filtrelerini kullanabilirsiniz.'**
+  String get ytEmptySubtitle;
+
+  /// No description provided for @ytNoResultsTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sonuç bulunamadı'**
+  String get ytNoResultsTitle;
+
+  /// No description provided for @ytNoResultsSubtitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Farklı anahtar kelimeler deneyin veya aktif filtreleri sıfırlayın.'**
+  String get ytNoResultsSubtitle;
+
+  /// No description provided for @ytViewsLabel.
+  ///
+  /// In tr, this message translates to:
+  /// **'görüntülenme'**
+  String get ytViewsLabel;
+
+  /// No description provided for @ytAlreadyInLibrary.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kütüphanede'**
+  String get ytAlreadyInLibrary;
+
+  /// No description provided for @ytQuickDownload.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hızlı İndir'**
+  String get ytQuickDownload;
+
+  /// No description provided for @ytAdvancedDownload.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gelişmiş İndir'**
+  String get ytAdvancedDownload;
+
+  /// No description provided for @ytOpenPlaylistBatch.
+  ///
+  /// In tr, this message translates to:
+  /// **'Toplu Dönüştürmeye Aç'**
+  String get ytOpenPlaylistBatch;
+
+  /// No description provided for @ytSelectedCount.
+  ///
+  /// In tr, this message translates to:
+  /// **'seçildi'**
+  String get ytSelectedCount;
+
+  /// No description provided for @ytBatchDownloadSelected.
+  ///
+  /// In tr, this message translates to:
+  /// **'Seçilenleri İndir'**
+  String get ytBatchDownloadSelected;
+
+  /// No description provided for @ytClearSelection.
+  ///
+  /// In tr, this message translates to:
+  /// **'Seçimi Temizle'**
+  String get ytClearSelection;
+
+  /// No description provided for @ytQueuedSuccess.
+  ///
+  /// In tr, this message translates to:
+  /// **'İndirme kuyruğa eklendi'**
+  String get ytQueuedSuccess;
+
+  /// No description provided for @dlStudioTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gelişmiş İndirme & Dönüştürme Stüdyosu'**
+  String get dlStudioTitle;
+
+  /// No description provided for @dlModeAudio.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ses (Audio)'**
+  String get dlModeAudio;
+
+  /// No description provided for @dlModeVideo.
+  ///
+  /// In tr, this message translates to:
+  /// **'Video'**
+  String get dlModeVideo;
+
+  /// No description provided for @dlVideoQuality.
+  ///
+  /// In tr, this message translates to:
+  /// **'Video Çözünürlüğü'**
+  String get dlVideoQuality;
+
+  /// No description provided for @dlVideoCodec.
+  ///
+  /// In tr, this message translates to:
+  /// **'Video Codec Tercihi'**
+  String get dlVideoCodec;
+
+  /// No description provided for @dlCodecAuto.
+  ///
+  /// In tr, this message translates to:
+  /// **'Otomatik (Hızlı Remux)'**
+  String get dlCodecAuto;
+
+  /// No description provided for @dlCodecH264.
+  ///
+  /// In tr, this message translates to:
+  /// **'Evrensel H.264 (AVC)'**
+  String get dlCodecH264;
+
+  /// No description provided for @dlCodecVp9.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yüksek Sıkıştırma (VP9)'**
+  String get dlCodecVp9;
+
+  /// No description provided for @dlIncludeAudio.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sesi Videoya Dahil Et'**
+  String get dlIncludeAudio;
+
+  /// No description provided for @dlVideoOnlyHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kapalıysa sessiz video indirilir.'**
+  String get dlVideoOnlyHint;
+
+  /// No description provided for @dlSubtitles.
+  ///
+  /// In tr, this message translates to:
+  /// **'Altyazıları İndir'**
+  String get dlSubtitles;
+
+  /// No description provided for @dlEmbedSubtitles.
+  ///
+  /// In tr, this message translates to:
+  /// **'Altyazıyı Videoya Göm (MP4/MKV)'**
+  String get dlEmbedSubtitles;
+
+  /// No description provided for @dlSaveThumbnail.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kapak Görselini Ayrı (.jpg) Kaydet'**
+  String get dlSaveThumbnail;
+
+  /// No description provided for @dlChaptersTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Video Bölümleri (Tek Bölüm İndirmek İçin Seçin)'**
+  String get dlChaptersTitle;
+
+  /// No description provided for @dlFullVideo.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tüm Video'**
+  String get dlFullVideo;
+
+  /// No description provided for @dlDetectedResolutions.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kaynak Çözünürlükleri'**
+  String get dlDetectedResolutions;
+
+  /// No description provided for @dlVideoBadge.
+  ///
+  /// In tr, this message translates to:
+  /// **'VİDEO'**
+  String get dlVideoBadge;
+
+  /// No description provided for @ytCompleteToInput.
+  ///
+  /// In tr, this message translates to:
+  /// **'Arama kutusuna tamamla (sonraki kelimeyi tahmin et)'**
+  String get ytCompleteToInput;
+
+  /// No description provided for @ytTabCompleteHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tab ile tamamla'**
+  String get ytTabCompleteHint;
+
+  /// No description provided for @ytSelectAll.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tümünü Seç'**
+  String get ytSelectAll;
+
+  /// No description provided for @ytLoadMore.
+  ///
+  /// In tr, this message translates to:
+  /// **'Daha Fazla Yükle (36)'**
+  String get ytLoadMore;
+
+  /// No description provided for @ytResultsCount.
+  ///
+  /// In tr, this message translates to:
+  /// **'sonuç'**
+  String get ytResultsCount;
+
+  /// No description provided for @ytClientSortLabel.
+  ///
+  /// In tr, this message translates to:
+  /// **'Liste Sıralaması'**
+  String get ytClientSortLabel;
+
+  /// No description provided for @ytOrderDefault.
+  ///
+  /// In tr, this message translates to:
+  /// **'Varsayılan Sıra'**
+  String get ytOrderDefault;
+
+  /// No description provided for @ytOrderViews.
+  ///
+  /// In tr, this message translates to:
+  /// **'İzlenme (Çoktan Aza)'**
+  String get ytOrderViews;
+
+  /// No description provided for @ytOrderDurationDesc.
+  ///
+  /// In tr, this message translates to:
+  /// **'Süre (Uzundan Kısaya)'**
+  String get ytOrderDurationDesc;
+
+  /// No description provided for @ytOrderDurationAsc.
+  ///
+  /// In tr, this message translates to:
+  /// **'Süre (Kısadan Uzuna)'**
+  String get ytOrderDurationAsc;
 }
 
 class _AppLocalizationsDelegate

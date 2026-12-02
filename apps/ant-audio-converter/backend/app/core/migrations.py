@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.paths import default_output_dir
 
-CURRENT_SCHEMA_VERSION = 1
+CURRENT_SCHEMA_VERSION = 2
 
 V1_SQL = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -181,8 +181,22 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 """
 
+V2_SQL = """
+CREATE TABLE IF NOT EXISTS search_history (
+    id TEXT PRIMARY KEY,
+    query TEXT NOT NULL,
+    filters_json TEXT NOT NULL DEFAULT '{}',
+    result_count INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_search_history_query ON search_history(query);
+CREATE INDEX IF NOT EXISTS idx_search_history_created_at ON search_history(created_at);
+"""
+
 MIGRATIONS: list[tuple[int, str]] = [
     (1, V1_SQL),
+    (2, V2_SQL),
 ]
 
 

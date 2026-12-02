@@ -25,7 +25,7 @@ from app.core.security import require_session
 from app.repositories.history_repo import HistoryRepository
 from app.repositories.media_repo import MediaRepository
 from app.repositories.settings_repo import SettingsRepository
-from app.schemas.jobs import ConversionOptions
+from app.schemas.jobs import VIDEO_OUTPUT_FORMATS, ConversionOptions
 from app.schemas.media import (
     AnalyzeRequest,
     AnalyzeResponse,
@@ -33,13 +33,16 @@ from app.schemas.media import (
     BatchAnalyzeItem,
     BatchAnalyzeRequest,
     BatchAnalyzeResponse,
+    ChapterInfo,
     EstimateRequest,
     EstimateResponse,
     LocalProbeRequest,
     LocalProbeResponse,
     PlaylistEntryInfo,
     ProbeSummary,
+    SubtitleTrackInfo,
     UploadResponse,
+    VideoFormatOption,
 )
 from app.services import converter, downloader
 from app.services.file_manager import sanitize_component
@@ -111,22 +114,31 @@ async def analyze_media(
     app_settings = SettingsRepository(
         db, default_dir=settings.effective_default_output_dir
     ).get_all()
+    is_video_default = app_settings.default_format in VIDEO_OUTPUT_FORMATS
     default_opts = ConversionOptions(
         format=app_settings.default_format,
         bitrate_mode=(
             "lossless"
             if app_settings.default_format in ("wav", "flac")
-            else ("vbr" if app_settings.default_bitrate == "vbr" else "cbr")
+            else (
+                "cbr"
+                if is_video_default or app_settings.default_bitrate != "vbr"
+                else "vbr"
+            )
         ),
         bitrate_kbps=(
             None
             if (
                 app_settings.default_format in ("wav", "flac")
-                or app_settings.default_bitrate == "vbr"
+                or (not is_video_default and app_settings.default_bitrate == "vbr")
             )
-            else int(app_settings.default_bitrate)
+            else (
+                192
+                if is_video_default and app_settings.default_bitrate == "vbr"
+                else int(app_settings.default_bitrate)
+            )
         ),
-        car_mode=app_settings.car_mode,
+        car_mode=app_settings.car_mode if app_settings.default_format == "mp3" else False,
         normalize=app_settings.normalize,
         embed_cover=app_settings.embed_cover,
         ascii_filenames=app_settings.ascii_filenames,
@@ -178,6 +190,17 @@ async def analyze_media(
     )
     warnings = converter.quality_warnings(best_abr, default_opts)
 
+    downloaded_formats: list[str] = []
+    if analysis.video_id:
+        items_for_vid = MediaRepository(db).find_by_video_id(analysis.video_id)
+        downloaded_formats = sorted(
+            {
+                it.format.lower()
+                for it in items_for_vid
+                if Path(it.file_path).is_file()
+            }
+        )
+
     return AnalyzeResponse(
         kind=analysis.kind,
         canonical_url=analysis.canonical_url,
@@ -203,7 +226,30 @@ async def analyze_media(
             )
             for f in analysis.audio_formats
         ],
+        video_formats=[
+            VideoFormatOption(
+                format_id=v.format_id,
+                ext=v.ext,
+                vcodec=v.vcodec,
+                height=v.height,
+                width=v.width,
+                fps=v.fps,
+                tbr_kbps=v.tbr_kbps,
+                filesize_bytes=v.filesize_bytes,
+                quality_label=v.quality_label,
+            )
+            for v in analysis.video_formats
+        ],
+        chapters=[
+            ChapterInfo(title=c.title, start_time=c.start_time, end_time=c.end_time)
+            for c in analysis.chapters
+        ],
+        subtitle_languages=[
+            SubtitleTrackInfo(lang=s.lang, name=s.name, is_auto=s.is_auto)
+            for s in analysis.subtitle_languages
+        ],
         already_converted=_is_video_converted(db, analysis.video_id),
+        downloaded_formats=downloaded_formats,
         estimated_size_bytes=est_bytes,
         estimated_size_is_approx=est_approx,
         warnings=warnings,

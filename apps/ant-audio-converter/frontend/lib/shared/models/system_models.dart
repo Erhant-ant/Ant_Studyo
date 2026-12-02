@@ -66,7 +66,7 @@ class SystemStatusModel {
     }
     return SystemStatusModel(
       appName: json['app_name'] as String? ?? 'Ant Audio Converter',
-      appVersion: json['app_version'] as String? ?? '1.1.0',
+      appVersion: json['app_version'] as String? ?? '1.2.0',
       pythonVersion: json['python_version'] as String? ?? '',
       platform: json['platform'] as String? ?? '',
       tools: parsedTools,

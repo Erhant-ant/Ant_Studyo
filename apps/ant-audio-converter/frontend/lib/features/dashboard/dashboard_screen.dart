@@ -13,6 +13,7 @@ import '../../core/utils/formatters.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/models/job_models.dart';
 import '../../shared/models/media_models.dart';
+import '../../shared/widgets/advanced_download_dialog.dart';
 import '../../shared/widgets/app_toast.dart';
 import '../../shared/widgets/folder_picker_dialog.dart';
 import '../../shared/widgets/media_drop_helper.dart';
@@ -221,6 +222,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ],
                 ),
               ),
+              FilledButton.tonalIcon(
+                onPressed: () => context.go('/youtube'),
+                icon: const Icon(Icons.travel_explore_rounded, size: 18),
+                label: Text(l10n.navYoutube),
+              ),
+              const SizedBox(width: 10),
               OutlinedButton.icon(
                 onPressed: () {
                   ref.invalidate(statsProvider);
@@ -345,6 +352,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               )
                             : const Icon(Icons.search_rounded, size: 18),
                         label: Text(_analyzing ? l10n.analyzing : l10n.analyze),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.tonalIcon(
+                        onPressed: _urlCtrl.text.trim().isEmpty
+                            ? null
+                            : () => showAdvancedDownloadDialog(
+                                  context,
+                                  ref,
+                                  url: _urlCtrl.text.trim(),
+                                  initialOutputDir: activeOutputDir,
+                                ),
+                        icon: const Icon(Icons.tune_rounded, size: 18),
+                        label: Text(l10n.ytAdvancedDownload),
                       ),
                     ],
                   ),

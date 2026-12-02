@@ -2,6 +2,19 @@
 
 Bu dosya **Ant Audio Converter** projesindeki önemli değişiklikleri [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) formatında kayıt altına alır.
 
+## [1.2.0] - 2026-12-02
+
+### Added
+- **YouTube Araştır & İndir (`YouTube Keşfet` / `/youtube`):** Uygulama içinde doğrudan YouTube video/playlist arama, izlenme/süre/kanal bilgileri, kütüphane rozeti (`Kütüphanede: MP3` vb.), liste/ızgara görünümü, client-side görünüm sıralaması (`Varsayılan`, `İzlenme`, `Süre`), `Tümünü Seç`, tekli veya toplu kuyruğa ekleme ve **Daha Fazla Yükle (36)**.
+- **Gelişmiş Arama Filtreleri:** YouTube protobuf `sp` filtreleriyle içerik türü (`Video` / `Playlist` / `Tümü`), sıralama (`En İlgili`, `En Yeni`, `En Çok İzlenen`, `En Yüksek Puan`), süre (`Kısa`/`Orta`/`Uzun`), yükleme tarihi, yalnızca HD, Altyazılı, Creative Commons ve canlı yayın gizleme seçenekleri.
+- **Her Zaman Açık Akıllı Kelime Tahmini:** Yerel arama geçmişi, indirme geçmişi, müzik kütüphanesi ve canlı YouTube otomatik tamamlama (`suggestqueries.google.com`, SSRF korumalı) birleşimi; Türkçe karakter katlama (`ş/ğ/ı/ö/ç/ü`), sırasız çoklu kelime eşleme, 60 saniyelik TTL önbellek, yazılı önekle tahmin vurgulama, **`Tab` ile tamamlama**, her öneride **`↖` kutuya aktarıp sonraki kelimeyi tahmin etme**, hızlı daraltıcı çipler (`+ Şarkıları`, `+ Canlı`, `+ Akustik`, `+ Full Albüm`, `+ Resmi Klip`, `+ Remix`, `+ Enstrümantal`, `+ 4K`) ve kalıcı `search_history` (DB Schema V2) tablosu.
+- **Gelişmiş Video & Ses İndirme Stüdyosu (`AdvancedDownloadDialog`):** Ses (`MP3`, `WAV`, `FLAC`, `M4A`, `AAC`, `OGG`, `OPUS`) veya Video (`MP4`, `MKV`, `WEBM`) seçimi; `2160p (4K)`–`360p` çözünürlük, codec tercihi (`Otomatik`, `H.264`, `VP9`), sessiz video (`include_audio`), altyazı indirme ve gömme (`MP4`/`MKV`), kapak görseli `.jpg` kaydetme ve video bölümleri (chapters) üzerinden tek tıkla zaman aralığı seçme.
+
+### Fixed
+- **Arama ve Metin Kutularında `Space` Tuşu Düzeltmesi:** `AppShell` içindeki global `CallbackShortcuts` boşluk tuşunu `EditableText` üzerinde tüketmeyi bıraktı; `Space` artık tüm metin alanlarında doğal çalışıyor ve yalnızca yüklü bir parça varken metin/buton odağı dışında mini oynatıcıyı yönetiyor.
+- **Dar Pencere Düzeni & Sunucu Yenileme:** `YouTubeScreen` arama çubuğu `LayoutBuilder` ile uyumlu hale getirildi; `scripts/start.ps1` güncellenmiş Python kodu algıladığında eski sunucuyu otomatik yeniler hale getirildi ve `scripts/stop.ps1` port `8765` süreç ağacı temizleme yedeği eklendi.
+- **Kuyruk Yarış Durumu Düzeltmesi:** `pipeline.py` (`run_job`) ve `queue_manager.py` (`cancel_job`) içinde `pending` durumundaki işlerin iptal/başlatma geçişi atomik SQLite `UPDATE ... WHERE status = 'pending'` ile güvenceye alındı.
+
 ## [1.1.0] - 2026-12-02
 
 ### Added

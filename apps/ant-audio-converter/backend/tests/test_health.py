@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from app.core.migrations import CURRENT_SCHEMA_VERSION
+
 
 def test_health_no_auth_required(client: TestClient) -> None:
     resp = client.get("/api/v1/health", headers={"X-AAC-Token": ""})
@@ -15,7 +17,7 @@ def test_system_status_and_stats(client: TestClient) -> None:
     status_resp = client.get("/api/v1/system/status")
     assert status_resp.status_code == 200
     data = status_resp.json()
-    assert data["schema_version"] == 1
+    assert data["schema_version"] == CURRENT_SCHEMA_VERSION
     assert data["tools"]["ffmpeg"]["found"] is True
     assert data["tools"]["ffprobe"]["found"] is True
     assert data["tools"]["yt_dlp"]["found"] is True

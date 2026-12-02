@@ -8,6 +8,7 @@ import time
 import uuid
 from pathlib import Path
 
+from sqlalchemy import func, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
@@ -18,7 +19,7 @@ from app.models.history import DownloadHistory
 from app.models.job import Job
 from app.models.media import MediaItem
 from app.repositories.settings_repo import SettingsRepository
-from app.schemas.jobs import ConversionOptions, MetadataOverride
+from app.schemas.jobs import VIDEO_OUTPUT_FORMATS, ConversionOptions, MetadataOverride
 from app.services import converter, downloader, file_manager, metadata
 from app.services.converter import FORMAT_SPECS
 from app.services.events import EventBus
@@ -61,15 +62,33 @@ def run_job(
     cancel_event: threading.Event,
 ) -> None:
     """Execute full conversion pipeline for a single job inside a worker thread."""
-    job_dir = file_manager.create_job_dir(storage, job_id)
     last_db_write = 0.0
     last_event_emit = 0.0
 
     with session_factory() as db:
+        if cancel_event.is_set():
+            return
+        now = utc_now_iso()
+        claim = db.execute(
+            update(Job)
+            .where(Job.id == job_id, Job.status == "pending")
+            .values(
+                status="analyzing",
+                stage="analyzing",
+                started_at=func.coalesce(Job.started_at, now),
+                attempts=Job.attempts + 1,
+                progress=0.0,
+                error_code=None,
+                error_message=None,
+                updated_at=now,
+            )
+        )
+        db.commit()
+        if int(claim.rowcount or 0) == 0:
+            return
+
         job = db.get(Job, job_id)
         if job is None:
-            return
-        if cancel_event.is_set() or job.status == "cancelled":
             return
 
         app_settings = SettingsRepository(
@@ -77,18 +96,9 @@ def run_job(
         ).get_all()
         opts = ConversionOptions.model_validate_json(job.options_json)
         meta_override = MetadataOverride.model_validate(json.loads(job.metadata_json or "{}"))
-
-        now = utc_now_iso()
-        job.status = "analyzing"
-        job.stage = "analyzing"
-        job.started_at = job.started_at or now
-        job.attempts += 1
-        job.progress = 0.0
-        job.error_code = None
-        job.error_message = None
-        job.updated_at = now
-        db.commit()
         _emit_job_event(event_bus, job)
+
+    job_dir = file_manager.create_job_dir(storage, job_id)
 
     def _update_progress(
         *,
@@ -152,6 +162,8 @@ def run_job(
     should_clean_temp = app_settings.auto_clean_temp
 
     try:
+        if cancel_event.is_set():
+            raise AppError(code="JOB_CANCELLED", message="Job cancelled.", status_code=499)
         # Ensure FFmpeg & FFprobe exist before doing heavy work
         require_ffmpeg(settings)
 
@@ -179,6 +191,9 @@ def run_job(
         video_id: str | None = None
         duration_hint: float | None = None
         source_bitrate_hint: int | None = None
+        is_video = opts.format in VIDEO_OUTPUT_FORMATS
+        subtitle_files: list[Path] = []
+        subs_embedded = False
 
         if source_type == "url":
             assert source_url is not None
@@ -205,7 +220,8 @@ def run_job(
             tags.album = tags.album or analysis.album
             tags.year = tags.year or analysis.release_year
 
-            if analysis.thumbnail_url and video_id and opts.embed_cover and not opts.strip_cover:
+            want_cover = (opts.embed_cover and not opts.strip_cover) or opts.save_thumbnail
+            if analysis.thumbnail_url and video_id and want_cover:
                 cover_path = downloader.fetch_thumbnail(
                     analysis.thumbnail_url,
                     video_id,
@@ -238,22 +254,41 @@ def run_job(
                     eta_sec=prog.eta_sec,
                 )
 
-            input_file = downloader.download_audio(
-                parsed,
-                job_dir,
-                on_progress=_on_dl_prog,
-                cancel_event=cancel_event,
-                timeout_sec=float(settings.job_timeout_sec),
+            if is_video:
+                input_file, subtitle_files = downloader.download_video(
+                    parsed,
+                    job_dir,
+                    opts,
+                    on_progress=_on_dl_prog,
+                    cancel_event=cancel_event,
+                    timeout_sec=float(settings.job_timeout_sec),
+                    settings=settings,
+                )
+            else:
+                input_file = downloader.download_audio(
+                    parsed,
+                    job_dir,
+                    on_progress=_on_dl_prog,
+                    cancel_event=cancel_event,
+                    timeout_sec=float(settings.job_timeout_sec),
+                    settings=settings,
+                )
+            probe: ProbeResult = probe_media(
+                input_file,
                 settings=settings,
+                require_audio=(not is_video or opts.include_audio),
             )
-            probe: ProbeResult = probe_media(input_file, settings=settings, require_audio=True)
             source_bitrate_hint = probe.audio_bitrate_kbps
         else:
             assert source_path_str is not None
             input_file = Path(source_path_str)
             if source_type == "upload":
                 upload_cleanup_dir = input_file.parent
-            probe = probe_media(input_file, settings=settings, require_audio=True)
+            probe = probe_media(
+                input_file,
+                settings=settings,
+                require_audio=(not is_video or opts.include_audio),
+            )
             duration_hint = probe.duration_sec
             source_bitrate_hint = probe.audio_bitrate_kbps
 
@@ -299,19 +334,39 @@ def run_job(
                 progress=pct,
             )
 
-        eff_dur, stream_copied = converter.convert_audio(
-            input_file,
-            tmp_converted,
-            opts,
-            probe,
-            on_progress=_on_conv_prog,
-            cancel_event=cancel_event,
-            timeout_sec=float(settings.job_timeout_sec),
-            settings=settings,
-        )
+        if is_video:
+            eff_dur, stream_copied, subs_embedded = converter.convert_video(
+                input_file,
+                tmp_converted,
+                opts,
+                probe,
+                subtitle_files=subtitle_files,
+                metadata_tags={
+                    "title": tags.title or "",
+                    "artist": tags.artist or "",
+                    "album": tags.album or "",
+                },
+                on_progress=_on_conv_prog,
+                cancel_event=cancel_event,
+                timeout_sec=float(settings.job_timeout_sec),
+                settings=settings,
+            )
+        else:
+            eff_dur, stream_copied = converter.convert_audio(
+                input_file,
+                tmp_converted,
+                opts,
+                probe,
+                on_progress=_on_conv_prog,
+                cancel_event=cancel_event,
+                timeout_sec=float(settings.job_timeout_sec),
+                settings=settings,
+            )
 
         # Metadata writing stage
-        if app_settings.write_metadata or opts.car_mode:
+        if (app_settings.write_metadata or opts.car_mode) and (
+            not is_video or opts.format == "mp4"
+        ):
             _update_progress(
                 status="writing_metadata", stage="writing_metadata", progress=95.0, force_db=True
             )
@@ -319,7 +374,7 @@ def run_job(
             if cover_path is not None and opts.embed_cover and not opts.strip_cover:
                 max_px = 500 if opts.car_mode else 1000
                 cover_bytes = metadata.prepare_cover(
-                    cover_path, job_dir, max_px=max_px, square_crop=True, settings=settings
+                    cover_path, job_dir, max_px=max_px, square_crop=not is_video, settings=settings
                 )
             meta_warnings = metadata.write_tags(
                 tmp_converted,
@@ -365,6 +420,36 @@ def run_job(
         sha256 = file_manager.compute_sha256(final_path) if final_path.is_file() else None
         final_size = final_path.stat().st_size if final_path.is_file() else 0
         audio_info = verified_probe.primary_audio
+        video_info = verified_probe.primary_video
+
+        if not skipped and final_path.is_file():
+            if opts.save_thumbnail and cover_path is not None and cover_path.is_file():
+                thumb_dest = final_path.with_suffix(".jpg")
+                try:
+                    shutil.copy2(cover_path, thumb_dest)
+                except OSError:
+                    pass
+            if subtitle_files and (
+                not opts.embed_subtitles or not subs_embedded or opts.format == "webm"
+            ):
+                for sub_f in subtitle_files:
+                    if not sub_f.is_file():
+                        continue
+                    parts = sub_f.name.split(".")
+                    lang_suffix = (
+                        ".".join(parts[1:]) if len(parts) >= 2 else sub_f.suffix.lstrip(".")
+                    )
+                    sub_dest = final_path.parent / f"{final_path.stem}.{lang_suffix}"
+                    try:
+                        shutil.copy2(sub_f, sub_dest)
+                    except OSError:
+                        pass
+
+        resolved_codec = (
+            video_info.codec_name
+            if is_video and video_info is not None
+            else (audio_info.codec_name if audio_info else opts.format)
+        )
 
         with session_factory() as db:
             j = db.get(Job, job_id)
@@ -400,7 +485,7 @@ def run_job(
                     existing_media.source_url = j.source_url
                     existing_media.file_name = final_path.name
                     existing_media.format = opts.format
-                    existing_media.codec = audio_info.codec_name if audio_info else opts.format
+                    existing_media.codec = resolved_codec
                     existing_media.bitrate_kbps = (
                         verified_probe.audio_bitrate_kbps or opts.bitrate_kbps
                     )
@@ -430,7 +515,7 @@ def run_job(
                             file_path=str(final_path),
                             file_name=final_path.name,
                             format=opts.format,
-                            codec=audio_info.codec_name if audio_info else opts.format,
+                            codec=resolved_codec,
                             bitrate_kbps=verified_probe.audio_bitrate_kbps or opts.bitrate_kbps,
                             sample_rate=audio_info.sample_rate if audio_info else None,
                             channels=audio_info.channels if audio_info else None,

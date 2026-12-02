@@ -49,7 +49,7 @@ Most everyday utilities — audio/video converters, PDF editors, image optimizer
 
 | App | Status | Paid Tools Replaced | Tech Stack | Directory |
 | :--- | :---: | :--- | :--- | :--- |
-| **Ant Audio Converter** | ✅ **v1.1.0 Ready** | Paid YT-to-MP3 sites, Freemake, Any Video Converter, bloated tag editors | Flutter Web, FastAPI, FFmpeg, yt-dlp, Mutagen, SQLite | [`apps/ant-audio-converter`](apps/ant-audio-converter/) |
+| **Ant Audio Converter** | ✅ **v1.2.0 Ready** | Paid YT-to-MP3/MP4 sites, Freemake, 4K Video Downloader, bloated tag editors | Flutter Web, FastAPI, FFmpeg, yt-dlp, Mutagen, SQLite | [`apps/ant-audio-converter`](apps/ant-audio-converter/) |
 | **Ant PDF Studio** | 🚧 **Planned (Spec)** | Adobe Acrobat Pro, SmallPDF, iLovePDF | FastAPI, PyMuPDF, qpdf, Tesseract OCR, Flutter Web | [`apps/ant-pdf-studio`](apps/ant-pdf-studio/) |
 | **Ant Image Forge** | 🚧 **Planned (Spec)** | TinyPNG Pro, Remove.bg, CloudConvert Image | FastAPI, Pillow, libvips, ONNX local AI, Flutter Web | [`apps/ant-image-forge`](apps/ant-image-forge/) |
 | **Ant DevBox** | 🚧 **Planned (Spec)** | Paid JSON/JWT/Cron/Regex/Crypto web utilities | Flutter Web / Client WASM, zero server retention | [`apps/ant-devbox`](apps/ant-devbox/) |
@@ -95,9 +95,10 @@ Or launch [`apps/ant-audio-converter/start.bat`](apps/ant-audio-converter/start.
 
 ---
 
-## Flagship App Highlight: Ant Audio Converter (`v1.1.0`)
+## Flagship App Highlight: Ant Audio Converter (`v1.2.0`)
 
-- **Formats & Quality:** `MP3` (64–320 kbps CBR & V0/V2/V4 VBR), `WAV`, `FLAC`, `M4A`, `AAC`, `OGG`, `OPUS`, EBU R128 loudness normalization, trim range, silence trimming, smart stream-copy, and post-conversion **FFprobe** verification.
+- **Built-In YouTube Research & Word Prediction (`/youtube`):** Search public YouTube videos & playlists natively with protobuf `sp` filters (duration, upload date, sort, HD, subtitles, Creative Commons), always-on Turkish-folding + TTL-cached **smart word prediction** (`Tab` completion, `↖` next-word chaining, quick modifier chips), and client display sorting.
+- **Audio + Video Formats & Quality:** `MP3` (64–320 kbps CBR & V0/V2/V4 VBR), `WAV`, `FLAC`, `M4A`, `AAC`, `OGG`, `OPUS`, plus **Video Studio** (`MP4`, `MKV`, `WEBM` up to `2160p 4K`, H.264/VP9/Auto remux, optional muted video, subtitle download & embed, chapter segment trimming), EBU R128 loudness normalization, silence trimming, and post-conversion **FFprobe** verification.
 - **Car Audio Compatibility Profile:** `libmp3lame` CBR (128/192/256/320), 44.1 kHz Stereo, `ID3v2.3` + optional `ID3v1`, cover art resize/strip, and optional ASCII filenames while preserving Turkish & Kurdish UTF-8 characters by default.
 - **Batch & Playlists:** Multi-URL & allowed playlist analysis, duplicate video ID detection, live WebSocket queue progress/reorder/retry/cancel, and ZIP batch export.
 - **Music Library & Range Player:** Search/facet filters, missing-file badge, Mutagen metadata & cover art editor, playlists + `.m3u` export, Trash/confirmed Delete, and persistent HTTP `Range` (`206`) audio player.

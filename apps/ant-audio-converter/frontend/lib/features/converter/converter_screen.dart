@@ -13,6 +13,7 @@ import '../../core/utils/formatters.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/models/job_models.dart';
 import '../../shared/models/media_models.dart';
+import '../../shared/widgets/advanced_download_dialog.dart';
 import '../../shared/widgets/app_toast.dart';
 import '../../shared/widgets/folder_picker_dialog.dart';
 import '../../shared/widgets/media_drop_helper.dart';
@@ -381,6 +382,28 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
                               )
                             : const Icon(Icons.analytics_outlined, size: 18),
                         label: Text(l10n.analyze),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.tonalIcon(
+                        onPressed: _urlCtrl.text.trim().isEmpty
+                            ? () => context.go('/youtube')
+                            : () => showAdvancedDownloadDialog(
+                                  context,
+                                  ref,
+                                  url: _urlCtrl.text.trim(),
+                                  initialOutputDir: activeOutputDir,
+                                ),
+                        icon: Icon(
+                          _urlCtrl.text.trim().isEmpty
+                              ? Icons.travel_explore_rounded
+                              : Icons.tune_rounded,
+                          size: 18,
+                        ),
+                        label: Text(
+                          _urlCtrl.text.trim().isEmpty
+                              ? l10n.navYoutube
+                              : l10n.ytAdvancedDownload,
+                        ),
                       ),
                     ],
                   ),

@@ -11,6 +11,7 @@ import '../../shared/models/app_settings.dart';
 import '../../shared/models/job_models.dart';
 import '../../shared/models/library_models.dart';
 import '../../shared/models/media_models.dart';
+import '../../shared/models/search_models.dart';
 import '../../shared/models/system_models.dart';
 import '../../shared/models/usb_models.dart';
 import '../../shared/widgets/media_drop_helper.dart';
@@ -911,6 +912,7 @@ class DashboardFormNotifier extends Notifier<QuickFormState> {
   void clear() => state = QuickFormState(outputDir: state.outputDir);
 }
 
+
 final converterFormProvider =
     NotifierProvider<ConverterFormNotifier, QuickFormState>(
   ConverterFormNotifier.new,
@@ -940,4 +942,419 @@ class ConverterFormNotifier extends Notifier<QuickFormState> {
   void setOutputDir(String? dir) => state = state.copyWith(outputDir: dir);
 
   void clear() => state = QuickFormState(outputDir: state.outputDir);
+}
+
+// Persistent YouTube Research & Discovery state (retains query, filters, results across tabs)
+class YouTubeSearchState {
+  const YouTubeSearchState({
+    this.queryText = '',
+    this.filters = const YouTubeSearchFilters(),
+    this.results = const [],
+    this.lastSearchedQuery = '',
+    this.searching = false,
+    this.showAdvancedFilters = false,
+    this.wordPredictionEnabled = true,
+    this.suggestOnlineUsed = false,
+    this.gridView = true,
+    this.clientSort = 'default',
+    this.selectedIds = const {},
+    this.suggestions = const [],
+    this.history = const [],
+    this.batchQuickPreset = 'mp3_192',
+    this.batchQueuing = false,
+  });
+
+  final String queryText;
+  final YouTubeSearchFilters filters;
+  final List<YouTubeSearchResultModel> results;
+  final String lastSearchedQuery;
+  final bool searching;
+  final bool showAdvancedFilters;
+  final bool wordPredictionEnabled;
+  final bool suggestOnlineUsed;
+  final bool gridView;
+  final String clientSort;
+  final Set<String> selectedIds;
+  final List<SuggestItemModel> suggestions;
+  final List<SearchHistoryEntryModel> history;
+  final String batchQuickPreset;
+  final bool batchQueuing;
+
+  List<YouTubeSearchResultModel> get sortedResults {
+    if (clientSort == 'default' || results.length <= 1) return results;
+    final copy = [...results];
+    switch (clientSort) {
+      case 'views_desc':
+        copy.sort((a, b) => (b.viewCount ?? -1).compareTo(a.viewCount ?? -1));
+      case 'duration_desc':
+        copy.sort(
+            (a, b) => (b.durationSec ?? -1).compareTo(a.durationSec ?? -1));
+      case 'duration_asc':
+        copy.sort((a, b) =>
+            (a.durationSec ?? 1e12).compareTo(b.durationSec ?? 1e12));
+    }
+    return copy;
+  }
+
+  YouTubeSearchState copyWith({
+    String? queryText,
+    YouTubeSearchFilters? filters,
+    List<YouTubeSearchResultModel>? results,
+    String? lastSearchedQuery,
+    bool? searching,
+    bool? showAdvancedFilters,
+    bool? wordPredictionEnabled,
+    bool? suggestOnlineUsed,
+    bool? gridView,
+    String? clientSort,
+    Set<String>? selectedIds,
+    List<SuggestItemModel>? suggestions,
+    List<SearchHistoryEntryModel>? history,
+    String? batchQuickPreset,
+    bool? batchQueuing,
+  }) {
+    return YouTubeSearchState(
+      queryText: queryText ?? this.queryText,
+      filters: filters ?? this.filters,
+      results: results ?? this.results,
+      lastSearchedQuery: lastSearchedQuery ?? this.lastSearchedQuery,
+      searching: searching ?? this.searching,
+      showAdvancedFilters: showAdvancedFilters ?? this.showAdvancedFilters,
+      wordPredictionEnabled:
+          wordPredictionEnabled ?? this.wordPredictionEnabled,
+      suggestOnlineUsed: suggestOnlineUsed ?? this.suggestOnlineUsed,
+      gridView: gridView ?? this.gridView,
+      clientSort: clientSort ?? this.clientSort,
+      selectedIds: selectedIds ?? this.selectedIds,
+      suggestions: suggestions ?? this.suggestions,
+      history: history ?? this.history,
+      batchQuickPreset: batchQuickPreset ?? this.batchQuickPreset,
+      batchQueuing: batchQueuing ?? this.batchQueuing,
+    );
+  }
+}
+
+final youtubeSearchProvider =
+    NotifierProvider<YouTubeSearchNotifier, YouTubeSearchState>(
+  YouTubeSearchNotifier.new,
+);
+
+class YouTubeSearchNotifier extends Notifier<YouTubeSearchState> {
+  static const _predictPrefKey = 'aac_yt_word_prediction';
+  int _suggestSeq = 0;
+  final Map<String, List<SuggestItemModel>> _localSuggestCache = {};
+
+  static String _foldTr(String input) {
+    return input
+        .replaceAll('İ', 'i')
+        .replaceAll('I', 'ı')
+        .toLowerCase()
+        .replaceAll('ç', 'c')
+        .replaceAll('ğ', 'g')
+        .replaceAll('ı', 'i')
+        .replaceAll('ö', 'o')
+        .replaceAll('ş', 's')
+        .replaceAll('ü', 'u')
+        .trim();
+  }
+
+  @override
+  YouTubeSearchState build() {
+    Future.microtask(() async {
+      await _loadPredictPref();
+      await loadHistory();
+    });
+    return const YouTubeSearchState();
+  }
+
+  Future<void> _loadPredictPref() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getBool(_predictPrefKey);
+      if (saved != null && saved != state.wordPredictionEnabled) {
+        state = state.copyWith(wordPredictionEnabled: saved);
+      }
+    } catch (_) {}
+  }
+
+  void setQueryText(String q) {
+    if (state.queryText == q) return;
+    final normKey = '${state.wordPredictionEnabled}:${q.trim().toLowerCase()}';
+    final cached = _localSuggestCache[normKey];
+    if (cached != null) {
+      state = state.copyWith(queryText: q, suggestions: cached);
+      return;
+    }
+    // Instant local history pre-fill while typing before debounce completes
+    final foldedTokens = _foldTr(q)
+        .split(RegExp(r'\s+'))
+        .where((t) => t.isNotEmpty)
+        .toList();
+    if (foldedTokens.isEmpty) {
+      final hist = state.history
+          .take(8)
+          .map((h) => SuggestItemModel(text: h.query, source: 'history'))
+          .toList();
+      state = state.copyWith(queryText: q, suggestions: hist);
+      return;
+    }
+    final quickLocal = state.history
+        .where((h) {
+          final f = _foldTr(h.query);
+          return foldedTokens.every((t) => f.contains(t));
+        })
+        .take(5)
+        .map((h) => SuggestItemModel(text: h.query, source: 'history'))
+        .toList();
+    if (quickLocal.isNotEmpty) {
+      state = state.copyWith(queryText: q, suggestions: quickLocal);
+    } else {
+      state = state.copyWith(queryText: q);
+    }
+  }
+
+  void setFilters(YouTubeSearchFilters filters) {
+    state = state.copyWith(filters: filters);
+  }
+
+  void resetFilters() {
+    state = state.copyWith(filters: const YouTubeSearchFilters());
+  }
+
+  void toggleAdvancedFilters() {
+    state = state.copyWith(showAdvancedFilters: !state.showAdvancedFilters);
+  }
+
+  void toggleGridView() {
+    state = state.copyWith(gridView: !state.gridView);
+  }
+
+  void setClientSort(String order) {
+    state = state.copyWith(clientSort: order);
+  }
+
+  Future<void> setWordPrediction(bool enabled) async {
+    state = state.copyWith(wordPredictionEnabled: enabled);
+    await fetchSuggestions(state.queryText);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_predictPrefKey, enabled);
+    } catch (_) {}
+  }
+
+  void toggleSelectResult(String id) {
+    final next = {...state.selectedIds};
+    if (next.contains(id)) {
+      next.remove(id);
+    } else {
+      next.add(id);
+    }
+    state = state.copyWith(selectedIds: next);
+  }
+
+  void selectAllVideos() {
+    final allVideoIds = state.results
+        .where((r) => r.kind == 'video')
+        .map((r) => r.id)
+        .toSet();
+    final allSelected = allVideoIds.isNotEmpty &&
+        allVideoIds.every((id) => state.selectedIds.contains(id));
+    state = state.copyWith(
+      selectedIds: allSelected ? const {} : allVideoIds,
+    );
+  }
+
+  void clearSelection() {
+    state = state.copyWith(selectedIds: const {});
+  }
+
+  void setBatchQuickPreset(String preset) {
+    state = state.copyWith(batchQuickPreset: preset);
+  }
+
+  Future<void> loadHistory() async {
+    try {
+      final rows =
+          await ref.read(apiClientProvider).listSearchHistory(limit: 16);
+      state = state.copyWith(history: rows);
+    } catch (_) {}
+  }
+
+  Future<void> deleteHistoryItem(String id) async {
+    try {
+      await ref.read(apiClientProvider).deleteSearchHistoryItem(id);
+      _localSuggestCache.clear();
+      await loadHistory();
+    } catch (_) {}
+  }
+
+  Future<void> clearHistory() async {
+    try {
+      await ref.read(apiClientProvider).clearSearchHistory();
+      _localSuggestCache.clear();
+      state = state.copyWith(history: const [], suggestions: const []);
+    } catch (_) {}
+  }
+
+  Future<void> fetchSuggestions(String query) async {
+    final seq = ++_suggestSeq;
+    final online = state.wordPredictionEnabled;
+    try {
+      final res = await ref.read(apiClientProvider).suggestSearchQueries(
+            query,
+            online: online,
+            limit: 10,
+          );
+      if (seq != _suggestSeq) return;
+      final cacheKey = '$online:${query.trim().toLowerCase()}';
+      if (res.suggestions.isNotEmpty) {
+        if (_localSuggestCache.length >= 64) {
+          _localSuggestCache.remove(_localSuggestCache.keys.first);
+        }
+        _localSuggestCache[cacheKey] = res.suggestions;
+      }
+      state = state.copyWith(
+        suggestions: res.suggestions,
+        suggestOnlineUsed: res.onlineUsed,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> loadMoreResults() async {
+    if (state.searching || state.lastSearchedQuery.isEmpty) return;
+    final nextLimit = state.filters.limit < 36 ? 36 : state.filters.limit;
+    state = state.copyWith(
+      filters: state.filters.copyWith(limit: nextLimit),
+    );
+    await search(state.lastSearchedQuery);
+  }
+
+  Future<void> search([String? overrideQuery]) async {
+    final q = (overrideQuery ?? state.queryText).trim();
+    if (q.isEmpty) return;
+    state = state.copyWith(
+      queryText: q,
+      searching: true,
+      selectedIds: const {},
+    );
+    try {
+      final resp = await ref.read(apiClientProvider).searchYouTube(
+            q,
+            filters: state.filters,
+            saveHistory: true,
+          );
+      state = state.copyWith(
+        searching: false,
+        results: resp.results,
+        lastSearchedQuery: resp.query,
+      );
+      unawaited(loadHistory());
+    } catch (_) {
+      state = state.copyWith(searching: false);
+      rethrow;
+    }
+  }
+
+  static ConversionOptionsModel optionsForQuickPreset(String preset) {
+    return switch (preset) {
+      'mp3_320' => const ConversionOptionsModel(
+          format: 'mp3', bitrateMode: 'cbr', bitrateKbps: 320),
+      'mp3_128' => const ConversionOptionsModel(
+          format: 'mp3', bitrateMode: 'cbr', bitrateKbps: 128),
+      'm4a_192' => const ConversionOptionsModel(
+          format: 'm4a', bitrateMode: 'cbr', bitrateKbps: 192),
+      'flac' =>
+        const ConversionOptionsModel(format: 'flac', bitrateMode: 'lossless'),
+      'wav' =>
+        const ConversionOptionsModel(format: 'wav', bitrateMode: 'lossless'),
+      'mp4_2160' => const ConversionOptionsModel(
+          format: 'mp4',
+          bitrateMode: 'cbr',
+          bitrateKbps: 192,
+          videoQuality: '2160p',
+          videoCodec: 'h264',
+        ),
+      'mp4_1080' => const ConversionOptionsModel(
+          format: 'mp4',
+          bitrateMode: 'cbr',
+          bitrateKbps: 192,
+          videoQuality: '1080p',
+          videoCodec: 'h264',
+        ),
+      'mp4_720' => const ConversionOptionsModel(
+          format: 'mp4',
+          bitrateMode: 'cbr',
+          bitrateKbps: 192,
+          videoQuality: '720p',
+          videoCodec: 'h264',
+        ),
+      'mkv_1080' => const ConversionOptionsModel(
+          format: 'mkv',
+          bitrateMode: 'cbr',
+          bitrateKbps: 192,
+          videoQuality: '1080p',
+        ),
+      'webm_1080' => const ConversionOptionsModel(
+          format: 'webm',
+          bitrateMode: 'cbr',
+          bitrateKbps: 160,
+          videoQuality: '1080p',
+          videoCodec: 'vp9',
+        ),
+      _ => const ConversionOptionsModel(
+          format: 'mp3', bitrateMode: 'cbr', bitrateKbps: 192),
+    };
+  }
+
+  Future<JobModel> quickDownloadSingle(
+    YouTubeSearchResultModel item, {
+    required String preset,
+    String? outputDir,
+  }) async {
+    final job = await ref.read(apiClientProvider).createJob(
+      source: {'type': 'url', 'url': item.canonicalUrl},
+      options: optionsForQuickPreset(preset),
+      metadata: {'title': item.title, if (item.channel != null) 'artist': item.channel},
+      outputDir: outputDir,
+    );
+    await ref.read(jobsProvider.notifier).refresh();
+    return job;
+  }
+
+  Future<BatchJobResponseModel?> downloadSelectedBatch({
+    String? outputDir,
+    ConversionOptionsModel? customOptions,
+  }) async {
+    final chosen = state.results
+        .where((r) => state.selectedIds.contains(r.id) && r.kind == 'video')
+        .toList();
+    if (chosen.isEmpty) return null;
+
+    state = state.copyWith(batchQueuing: true);
+    try {
+      final items = chosen
+          .map(
+            (r) => {
+              'source': {'type': 'url', 'url': r.canonicalUrl},
+              'metadata': {
+                'title': r.title,
+                if (r.channel != null) 'artist': r.channel,
+              },
+            },
+          )
+          .toList();
+      final report = await ref.read(apiClientProvider).createBatchJobs(
+            items: items,
+            options: customOptions ?? optionsForQuickPreset(state.batchQuickPreset),
+            outputDir: outputDir,
+            skipAlreadyConverted: false,
+          );
+      await ref.read(jobsProvider.notifier).refresh();
+      state = state.copyWith(batchQueuing: false, selectedIds: const {});
+      return report;
+    } catch (_) {
+      state = state.copyWith(batchQueuing: false);
+      rethrow;
+    }
+  }
 }

@@ -10,7 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.core.paths import default_output_dir
 
 APP_NAME = "Ant Audio Converter"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 
 _ALLOWED_LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 

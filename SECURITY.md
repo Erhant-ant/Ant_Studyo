@@ -14,7 +14,7 @@ All **Ant Studyo** tools are engineered for **personal, local, single-user execu
 
 | App | Version | Security Updates |
 | :--- | :--- | :---: |
-| `ant-audio-converter` | `1.0.x` | ✅ Supported |
+| `ant-audio-converter` | `1.2.x` | ✅ Supported |
 | Planned apps (`ant-pdf-studio`, `ant-image-forge`, `ant-devbox`, `ant-filedrop`) | Spec stage | Pre-release |
 
 ## Reporting a Vulnerability

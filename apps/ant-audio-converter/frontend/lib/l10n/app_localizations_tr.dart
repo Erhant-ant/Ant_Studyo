@@ -660,4 +660,262 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get errGeneric => 'Beklenmeyen bir hata oluştu.';
+
+  @override
+  String get navYoutube => 'YouTube Keşfet';
+
+  @override
+  String get ytTitle => 'YouTube Araştır ve İndir';
+
+  @override
+  String get ytSubtitle =>
+      'Videoları gelişmiş filtreler ve canlı kelime tahmini ile araştırın; ses veya video olarak istediğiniz formatta indirin.';
+
+  @override
+  String get ytSearchHint =>
+      'Video, sanatçı, müzik, ders veya YouTube bağlantısı ara...';
+
+  @override
+  String get ytSearchButton => 'Ara';
+
+  @override
+  String get ytAdvancedSearch => 'Gelişmiş Arama';
+
+  @override
+  String get ytWordPrediction => 'Kelime Tahmini';
+
+  @override
+  String get ytWordPredictionOn => 'Kelime Tahmini Açık';
+
+  @override
+  String get ytWordPredictionOff => 'Kelime Tahmini Kapalı';
+
+  @override
+  String get ytSuggestHistory => 'Geçmiş';
+
+  @override
+  String get ytSuggestLibrary => 'Kütüphane';
+
+  @override
+  String get ytSuggestYoutube => 'Öneri';
+
+  @override
+  String get ytUrlDetected => 'Doğrudan YouTube bağlantısı algılandı';
+
+  @override
+  String get ytOpenUrlStudio => 'Gelişmiş İndirme Stüdyosunda Aç';
+
+  @override
+  String get ytRecentSearches => 'Son Aramalar';
+
+  @override
+  String get ytClearHistory => 'Geçmişi Temizle';
+
+  @override
+  String get ytResetFilters => 'Filtreleri Sıfırla';
+
+  @override
+  String get ytApplySearch => 'Filtrelerle Ara';
+
+  @override
+  String get ytFilterType => 'İçerik Türü';
+
+  @override
+  String get ytTypeVideo => 'Video';
+
+  @override
+  String get ytTypePlaylist => 'Oynatma Listesi';
+
+  @override
+  String get ytTypeAll => 'Tümü';
+
+  @override
+  String get ytFilterSort => 'Sıralama';
+
+  @override
+  String get ytSortRelevance => 'En İlgili';
+
+  @override
+  String get ytSortDate => 'En Yeni';
+
+  @override
+  String get ytSortViews => 'En Çok İzlenen';
+
+  @override
+  String get ytSortRating => 'En Yüksek Puan';
+
+  @override
+  String get ytFilterDuration => 'Süre';
+
+  @override
+  String get ytDurAny => 'Tümü';
+
+  @override
+  String get ytDurShort => 'Kısa (< 4 dk)';
+
+  @override
+  String get ytDurMedium => 'Orta (4-20 dk)';
+
+  @override
+  String get ytDurLong => 'Uzun (> 20 dk)';
+
+  @override
+  String get ytFilterDate => 'Yükleme Tarihi';
+
+  @override
+  String get ytDateAny => 'Her Zaman';
+
+  @override
+  String get ytDateHour => 'Son 1 Saat';
+
+  @override
+  String get ytDateToday => 'Bugün';
+
+  @override
+  String get ytDateWeek => 'Bu Hafta';
+
+  @override
+  String get ytDateMonth => 'Bu Ay';
+
+  @override
+  String get ytDateYear => 'Bu Yıl';
+
+  @override
+  String get ytFilterLimit => 'Sonuç Sayısı';
+
+  @override
+  String get ytFilterHd => 'HD Kalite';
+
+  @override
+  String get ytFilterSubtitles => 'Altyazılı';
+
+  @override
+  String get ytFilterCreativeCommons => 'Creative Commons';
+
+  @override
+  String get ytExcludeLive => 'Canlı Yayınları Gizle';
+
+  @override
+  String get ytEmptyTitle => 'YouTube\'u buradan keşfedin';
+
+  @override
+  String get ytEmptySubtitle =>
+      'Aramaya başlayın — kelime tahmini yazarken öneri sunar; Gelişmiş Arama ile süre, tarih, sıralama ve altyazı filtrelerini kullanabilirsiniz.';
+
+  @override
+  String get ytNoResultsTitle => 'Sonuç bulunamadı';
+
+  @override
+  String get ytNoResultsSubtitle =>
+      'Farklı anahtar kelimeler deneyin veya aktif filtreleri sıfırlayın.';
+
+  @override
+  String get ytViewsLabel => 'görüntülenme';
+
+  @override
+  String get ytAlreadyInLibrary => 'Kütüphanede';
+
+  @override
+  String get ytQuickDownload => 'Hızlı İndir';
+
+  @override
+  String get ytAdvancedDownload => 'Gelişmiş İndir';
+
+  @override
+  String get ytOpenPlaylistBatch => 'Toplu Dönüştürmeye Aç';
+
+  @override
+  String get ytSelectedCount => 'seçildi';
+
+  @override
+  String get ytBatchDownloadSelected => 'Seçilenleri İndir';
+
+  @override
+  String get ytClearSelection => 'Seçimi Temizle';
+
+  @override
+  String get ytQueuedSuccess => 'İndirme kuyruğa eklendi';
+
+  @override
+  String get dlStudioTitle => 'Gelişmiş İndirme & Dönüştürme Stüdyosu';
+
+  @override
+  String get dlModeAudio => 'Ses (Audio)';
+
+  @override
+  String get dlModeVideo => 'Video';
+
+  @override
+  String get dlVideoQuality => 'Video Çözünürlüğü';
+
+  @override
+  String get dlVideoCodec => 'Video Codec Tercihi';
+
+  @override
+  String get dlCodecAuto => 'Otomatik (Hızlı Remux)';
+
+  @override
+  String get dlCodecH264 => 'Evrensel H.264 (AVC)';
+
+  @override
+  String get dlCodecVp9 => 'Yüksek Sıkıştırma (VP9)';
+
+  @override
+  String get dlIncludeAudio => 'Sesi Videoya Dahil Et';
+
+  @override
+  String get dlVideoOnlyHint => 'Kapalıysa sessiz video indirilir.';
+
+  @override
+  String get dlSubtitles => 'Altyazıları İndir';
+
+  @override
+  String get dlEmbedSubtitles => 'Altyazıyı Videoya Göm (MP4/MKV)';
+
+  @override
+  String get dlSaveThumbnail => 'Kapak Görselini Ayrı (.jpg) Kaydet';
+
+  @override
+  String get dlChaptersTitle =>
+      'Video Bölümleri (Tek Bölüm İndirmek İçin Seçin)';
+
+  @override
+  String get dlFullVideo => 'Tüm Video';
+
+  @override
+  String get dlDetectedResolutions => 'Kaynak Çözünürlükleri';
+
+  @override
+  String get dlVideoBadge => 'VİDEO';
+
+  @override
+  String get ytCompleteToInput =>
+      'Arama kutusuna tamamla (sonraki kelimeyi tahmin et)';
+
+  @override
+  String get ytTabCompleteHint => 'Tab ile tamamla';
+
+  @override
+  String get ytSelectAll => 'Tümünü Seç';
+
+  @override
+  String get ytLoadMore => 'Daha Fazla Yükle (36)';
+
+  @override
+  String get ytResultsCount => 'sonuç';
+
+  @override
+  String get ytClientSortLabel => 'Liste Sıralaması';
+
+  @override
+  String get ytOrderDefault => 'Varsayılan Sıra';
+
+  @override
+  String get ytOrderViews => 'İzlenme (Çoktan Aza)';
+
+  @override
+  String get ytOrderDurationDesc => 'Süre (Uzundan Kısaya)';
+
+  @override
+  String get ytOrderDurationAsc => 'Süre (Kısadan Uzuna)';
 }

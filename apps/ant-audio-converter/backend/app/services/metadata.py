@@ -149,7 +149,7 @@ def write_tags(
         wav.save()
         return warnings
 
-    if fmt_lower == "m4a":
+    if fmt_lower in ("m4a", "mp4"):
         mp4 = MP4(str(file_path))
         if mp4.tags is None:
             mp4.add_tags()
@@ -198,6 +198,9 @@ def write_tags(
         ogg.save()
         return warnings
 
+    if fmt_lower in ("mkv", "webm"):
+        return warnings
+
     warnings.append(
         {
             "code": "METADATA_UNSUPPORTED",
@@ -224,7 +227,7 @@ def read_tags(file_path: Path, fmt: str | None = None) -> tuple[Tags, bool]:
             return Tags(), False
         return _read_id3_tags(wav.tags)
 
-    if fmt_lower == "m4a":
+    if fmt_lower in ("m4a", "mp4"):
         mp4 = MP4(str(file_path))
         t = mp4.tags or {}
         trkn = t.get("trkn")
@@ -275,7 +278,7 @@ def read_cover(file_path: Path, fmt: str | None = None) -> tuple[bytes, str] | N
         if pics:
             return bytes(pics[0].data), str(pics[0].mime or "image/jpeg")
         return None
-    if fmt_lower == "m4a":
+    if fmt_lower in ("m4a", "mp4"):
         mp4 = MP4(str(file_path))
         covr = (mp4.tags or {}).get("covr")
         if covr:

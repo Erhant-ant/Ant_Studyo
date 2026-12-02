@@ -14,6 +14,30 @@ class AudioFormatOption(BaseModel):
     filesize_bytes: int | None = None
 
 
+class VideoFormatOption(BaseModel):
+    format_id: str
+    ext: str | None = None
+    vcodec: str | None = None
+    height: int | None = None
+    width: int | None = None
+    fps: float | None = None
+    tbr_kbps: float | None = None
+    filesize_bytes: int | None = None
+    quality_label: str | None = None
+
+
+class ChapterInfo(BaseModel):
+    title: str
+    start_time: float
+    end_time: float
+
+
+class SubtitleTrackInfo(BaseModel):
+    lang: str
+    name: str | None = None
+    is_auto: bool = False
+
+
 class PlaylistEntryInfo(BaseModel):
     index: int
     video_id: str
@@ -43,8 +67,12 @@ class AnalyzeResponse(BaseModel):
     thumbnail_url: str | None = None
     cached_thumbnail_url: str | None = None
     audio_formats: list[AudioFormatOption] = Field(default_factory=list)
+    video_formats: list[VideoFormatOption] = Field(default_factory=list)
+    chapters: list[ChapterInfo] = Field(default_factory=list)
+    subtitle_languages: list[SubtitleTrackInfo] = Field(default_factory=list)
     entries: list[PlaylistEntryInfo] = Field(default_factory=list)
     already_converted: bool = False
+    downloaded_formats: list[str] = Field(default_factory=list)
     estimated_size_bytes: int | None = None
     estimated_size_is_approx: bool = False
     warnings: list[dict[str, str]] = Field(default_factory=list)

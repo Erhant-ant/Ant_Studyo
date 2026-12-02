@@ -14,6 +14,7 @@ import httpx
 
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError, ExternalServiceError
+from app.schemas.jobs import ConversionOptions
 from app.services.metadata import prepare_cover
 from app.services.tools import resolve_deno_path, resolve_ffmpeg_path, run_process
 from app.services.url_policy import ParsedUrl, validate_thumbnail_url
@@ -43,6 +44,33 @@ class AudioFormatInfo:
 
 
 @dataclass(frozen=True)
+class VideoFormatInfo:
+    format_id: str
+    ext: str | None
+    vcodec: str | None
+    height: int | None
+    width: int | None
+    fps: float | None
+    tbr_kbps: float | None
+    filesize_bytes: int | None
+    quality_label: str | None = None
+
+
+@dataclass(frozen=True)
+class ChapterInfo:
+    title: str
+    start_time: float
+    end_time: float
+
+
+@dataclass(frozen=True)
+class SubtitleTrackInfo:
+    lang: str
+    name: str | None = None
+    is_auto: bool = False
+
+
+@dataclass(frozen=True)
 class PlaylistItemSummary:
     index: int
     video_id: str
@@ -67,6 +95,9 @@ class AnalyzeResult:
     duration_sec: float | None = None
     thumbnail_url: str | None = None
     audio_formats: list[AudioFormatInfo] = field(default_factory=list)
+    video_formats: list[VideoFormatInfo] = field(default_factory=list)
+    chapters: list[ChapterInfo] = field(default_factory=list)
+    subtitle_languages: list[SubtitleTrackInfo] = field(default_factory=list)
     entries: list[PlaylistItemSummary] = field(default_factory=list)
 
 
@@ -225,25 +256,102 @@ def parse_analyze_json(payload: dict[str, Any], parsed: ParsedUrl) -> AnalyzeRes
 
     raw_formats = payload.get("formats") or []
     audio_formats: list[AudioFormatInfo] = []
+    video_best_by_height: dict[int, VideoFormatInfo] = {}
     for fmt in raw_formats:
         if not isinstance(fmt, dict):
             continue
         acodec = fmt.get("acodec")
-        if not acodec or acodec == "none":
-            continue
         vcodec = fmt.get("vcodec")
-        # Prefer audio-only or clearly labeled audio properties
         filesize = _opt_int(fmt.get("filesize")) or _opt_int(fmt.get("filesize_approx"))
-        audio_formats.append(
-            AudioFormatInfo(
-                format_id=str(fmt.get("format_id") or ""),
-                ext=fmt.get("ext"),
-                acodec=str(acodec),
-                abr_kbps=_opt_float(fmt.get("abr")),
-                asr_hz=_opt_int(fmt.get("asr")),
-                filesize_bytes=filesize if vcodec in (None, "none") else None,
+        if acodec and acodec != "none":
+            audio_formats.append(
+                AudioFormatInfo(
+                    format_id=str(fmt.get("format_id") or ""),
+                    ext=fmt.get("ext"),
+                    acodec=str(acodec),
+                    abr_kbps=_opt_float(fmt.get("abr")),
+                    asr_hz=_opt_int(fmt.get("asr")),
+                    filesize_bytes=filesize if vcodec in (None, "none") else None,
+                )
             )
+        height = _opt_int(fmt.get("height"))
+        if vcodec and vcodec != "none" and height and height >= 144:
+            fps_v = _opt_float(fmt.get("fps"))
+            tbr_v = _opt_float(fmt.get("tbr")) or _opt_float(fmt.get("vbr"))
+            width_v = _opt_int(fmt.get("width"))
+            # Prefer avc1/h264 and highest bitrate per resolution bucket
+            is_h264 = str(vcodec).lower().startswith(("avc", "h264"))
+            prev = video_best_by_height.get(height)
+            prev_is_h264 = (
+                bool(prev and prev.vcodec and prev.vcodec.lower().startswith(("avc", "h264")))
+            )
+            should_replace = (
+                prev is None
+                or (is_h264 and not prev_is_h264)
+                or (is_h264 == prev_is_h264 and (tbr_v or 0.0) > (prev.tbr_kbps or 0.0))
+            )
+            if should_replace:
+                label = f"{height}p"
+                if height >= 2160:
+                    label = f"{height}p (4K)"
+                elif height >= 1440:
+                    label = f"{height}p (2K)"
+                elif height >= 1080:
+                    label = f"{height}p (Full HD)"
+                elif height >= 720:
+                    label = f"{height}p (HD)"
+                video_best_by_height[height] = VideoFormatInfo(
+                    format_id=str(fmt.get("format_id") or ""),
+                    ext=fmt.get("ext"),
+                    vcodec=str(vcodec),
+                    height=height,
+                    width=width_v,
+                    fps=fps_v,
+                    tbr_kbps=tbr_v,
+                    filesize_bytes=filesize,
+                    quality_label=label,
+                )
+
+    video_formats = [
+        video_best_by_height[h] for h in sorted(video_best_by_height.keys(), reverse=True)
+    ]
+
+    chapters: list[ChapterInfo] = []
+    for ch in payload.get("chapters") or []:
+        if not isinstance(ch, dict):
+            continue
+        ch_title = str(ch.get("title") or "").strip()
+        start_t = _opt_float(ch.get("start_time"))
+        end_t = _opt_float(ch.get("end_time"))
+        if ch_title and start_t is not None and end_t is not None and end_t > start_t:
+            chapters.append(ChapterInfo(title=ch_title, start_time=start_t, end_time=end_t))
+
+    subtitle_languages: list[SubtitleTrackInfo] = []
+    seen_sub_langs: set[str] = set()
+    for is_auto, bucket in (
+        (False, payload.get("subtitles") or {}),
+        (True, payload.get("automatic_captions") or {}),
+    ):
+        if not isinstance(bucket, dict):
+            continue
+        for lang_code, track_list in bucket.items():
+            code = str(lang_code or "").strip()
+            if not code or code == "live_chat" or code in seen_sub_langs:
+                continue
+            seen_sub_langs.add(code)
+            track_name: str | None = None
+            if isinstance(track_list, list) and track_list and isinstance(track_list[0], dict):
+                track_name = track_list[0].get("name")
+            subtitle_languages.append(
+                SubtitleTrackInfo(lang=code, name=track_name, is_auto=is_auto)
+            )
+    subtitle_languages.sort(
+        key=lambda s: (
+            0 if s.lang.startswith("tr") else (1 if s.lang.startswith("en") else 2),
+            1 if s.is_auto else 0,
+            s.lang,
         )
+    )
 
     release_year = _opt_int(payload.get("release_year"))
     if release_year is None and isinstance(payload.get("upload_date"), str):
@@ -267,6 +375,9 @@ def parse_analyze_json(payload: dict[str, Any], parsed: ParsedUrl) -> AnalyzeRes
         duration_sec=_opt_float(payload.get("duration")),
         thumbnail_url=payload.get("thumbnail"),
         audio_formats=audio_formats,
+        video_formats=video_formats,
+        chapters=chapters,
+        subtitle_languages=subtitle_languages[:30],
     )
 
 
@@ -316,16 +427,17 @@ def analyze_url(parsed: ParsedUrl, settings: Settings | None = None) -> AnalyzeR
     return parse_analyze_json(payload, parsed)
 
 
-def download_audio(
+def _execute_ytdlp_download(
     parsed: ParsedUrl,
     job_dir: Path,
     *,
+    format_selector: str,
+    extra_args: list[str] | None = None,
     on_progress: Callable[[DownloadProgress], None] | None = None,
     cancel_event: threading.Event | None = None,
     timeout_sec: float = 3600.0,
     settings: Settings | None = None,
 ) -> Path:
-    """Download best audio stream for a validated canonical URL into job_dir."""
     cfg = settings or get_settings()
     if parsed.kind == "playlist":
         raise ExternalServiceError(
@@ -338,7 +450,7 @@ def download_audio(
     args.extend(
         [
             "-f",
-            "bestaudio/best",
+            format_selector,
             "-o",
             str(job_dir / "source.%(ext)s"),
             "--no-playlist",
@@ -355,6 +467,9 @@ def download_audio(
             "4G",
         ]
     )
+    if extra_args:
+        args.extend(extra_args)
+
     ffmpeg_bin = resolve_ffmpeg_path(cfg)
     if ffmpeg_bin is not None:
         args.extend(["--ffmpeg-location", str(ffmpeg_bin.parent)])
@@ -404,14 +519,116 @@ def download_audio(
     candidates = [
         p
         for p in job_dir.glob("source.*")
-        if p.is_file() and not p.name.endswith((".part", ".ytdl"))
+        if p.is_file() and not p.name.endswith((".part", ".ytdl", ".srt", ".vtt", ".ass"))
     ]
     if not candidates:
         raise ExternalServiceError(
             code="DOWNLOAD_MISSING_OUTPUT",
-            message="Downloader finished without producing an audio file.",
+            message="Downloader finished without producing a media file.",
         )
     return max(candidates, key=lambda p: p.stat().st_size)
+
+
+def download_audio(
+    parsed: ParsedUrl,
+    job_dir: Path,
+    *,
+    on_progress: Callable[[DownloadProgress], None] | None = None,
+    cancel_event: threading.Event | None = None,
+    timeout_sec: float = 3600.0,
+    settings: Settings | None = None,
+) -> Path:
+    """Download best audio stream for a validated canonical URL into job_dir."""
+    return _execute_ytdlp_download(
+        parsed,
+        job_dir,
+        format_selector="bestaudio/best",
+        on_progress=on_progress,
+        cancel_event=cancel_event,
+        timeout_sec=timeout_sec,
+        settings=settings,
+    )
+
+
+_QUALITY_HEIGHT_MAP = {
+    "2160p": 2160,
+    "1440p": 1440,
+    "1080p": 1080,
+    "720p": 720,
+    "480p": 480,
+    "360p": 360,
+}
+
+
+def build_video_format_selector(opts: ConversionOptions) -> str:
+    """Build deterministic yt-dlp video format selector honoring resolution, codec, and audio."""
+    max_h = _QUALITY_HEIGHT_MAP.get(opts.video_quality or "1080p")
+    h_filt = f"[height<={max_h}]" if max_h else ""
+
+    if not opts.include_audio:
+        if opts.format == "mp4" and opts.video_codec in ("auto", "h264"):
+            return f"bv*{h_filt}[vcodec^=avc1]/bv*{h_filt}/b{h_filt}"
+        if opts.format == "webm" or opts.video_codec == "vp9":
+            return f"bv*{h_filt}[vcodec^=vp9]/bv*{h_filt}/b{h_filt}"
+        return f"bv*{h_filt}/b{h_filt}"
+
+    if opts.format == "mp4" and opts.video_codec in ("auto", "h264"):
+        return (
+            f"bv*{h_filt}[vcodec^=avc1]+ba[acodec^=mp4a]/"
+            f"bv*{h_filt}[vcodec^=avc1]+ba/"
+            f"bv*{h_filt}[ext=mp4]+ba[ext=m4a]/"
+            f"bv*{h_filt}+ba/b{h_filt}"
+        )
+    if opts.format == "webm" or opts.video_codec == "vp9":
+        return (
+            f"bv*{h_filt}[vcodec^=vp9]+ba[acodec^=opus]/"
+            f"bv*{h_filt}[ext=webm]+ba[ext=webm]/"
+            f"bv*{h_filt}+ba/b{h_filt}"
+        )
+    return f"bv*{h_filt}+ba/b{h_filt}"
+
+
+def download_video(
+    parsed: ParsedUrl,
+    job_dir: Path,
+    opts: ConversionOptions,
+    *,
+    on_progress: Callable[[DownloadProgress], None] | None = None,
+    cancel_event: threading.Event | None = None,
+    timeout_sec: float = 3600.0,
+    settings: Settings | None = None,
+) -> tuple[Path, list[Path]]:
+    """Download video (+ optional subtitles) for a validated URL into job_dir."""
+    extra_args: list[str] = []
+    if opts.include_audio:
+        merge_fmt = opts.format if opts.format in ("mp4", "mkv", "webm") else "mp4"
+        extra_args.extend(["--merge-output-format", merge_fmt])
+    if opts.download_subtitles and opts.subtitle_langs:
+        extra_args.extend(
+            [
+                "--write-subs",
+                "--write-auto-subs",
+                "--sub-langs",
+                ",".join(opts.subtitle_langs),
+                "--sub-format",
+                "srt/vtt/best",
+            ]
+        )
+
+    media_path = _execute_ytdlp_download(
+        parsed,
+        job_dir,
+        format_selector=build_video_format_selector(opts),
+        extra_args=extra_args,
+        on_progress=on_progress,
+        cancel_event=cancel_event,
+        timeout_sec=timeout_sec,
+        settings=settings,
+    )
+    sub_files = sorted(
+        p for p in job_dir.iterdir() if p.is_file() and p.suffix.lower() in (".srt", ".vtt")
+    )
+    return media_path, sub_files
 
 
 def fetch_thumbnail(

@@ -44,7 +44,7 @@ Günlük medya dönüştürme, PDF düzenleme, görsel sıkıştırma, geliştir
 
 | Uygulama | Durum | Yerine Geçtiği Ücretli Araçlar | Teknoloji | Klasör |
 | :--- | :---: | :--- | :--- | :--- |
-| **Ant Audio Converter** | ✅ **v1.1.0 Hazır** | Ücretli YouTube-MP3 siteleri, Freemake, ücretli etiket/ses dönüştürücüler | Flutter Web, FastAPI, FFmpeg, yt-dlp, Mutagen, SQLite | [`apps/ant-audio-converter`](apps/ant-audio-converter/) |
+| **Ant Audio Converter** | ✅ **v1.2.0 Hazır** | Ücretli YouTube MP3/MP4 siteleri, Freemake, 4K Video Downloader, ücretli etiket araçları | Flutter Web, FastAPI, FFmpeg, yt-dlp, Mutagen, SQLite | [`apps/ant-audio-converter`](apps/ant-audio-converter/) |
 | **Ant PDF Studio** | 🚧 **Yakında (Teknik Şartname Hazır)** | Adobe Acrobat Pro, SmallPDF, iLovePDF | FastAPI, PyMuPDF, qpdf, Tesseract OCR, Flutter Web | [`apps/ant-pdf-studio`](apps/ant-pdf-studio/) |
 | **Ant Image Forge** | 🚧 **Yakında (Teknik Şartname Hazır)** | TinyPNG Pro, Remove.bg, CloudConvert | FastAPI, Pillow, libvips, yerel ONNX arka plan silme, Flutter Web | [`apps/ant-image-forge`](apps/ant-image-forge/) |
 | **Ant DevBox** | 🚧 **Yakında (Teknik Şartname Hazır)** | Ücretli online JSON/JWT/Cron/Regex/Kripto siteleri | Flutter Web / İstemci tarafı WASM (sıfır sunucu kaydı) | [`apps/ant-devbox`](apps/ant-devbox/) |

@@ -31,6 +31,12 @@ final appNavItems = [
     labelBuilder: (l) => l.navDashboard,
   ),
   NavItemSpec(
+    route: '/youtube',
+    icon: Icons.travel_explore_outlined,
+    activeIcon: Icons.travel_explore_rounded,
+    labelBuilder: (l) => l.navYoutube,
+  ),
+  NavItemSpec(
     route: '/converter',
     icon: Icons.audiotrack_outlined,
     activeIcon: Icons.audiotrack_rounded,
@@ -98,6 +104,58 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   bool _collapsed = false;
 
+  bool _isEditableOrControlFocused() {
+    final ctx = FocusManager.instance.primaryFocus?.context;
+    if (ctx == null) return false;
+    final w = ctx.widget;
+    if (w is EditableText ||
+        w is TextField ||
+        w is SelectableText ||
+        w is ButtonStyleButton ||
+        w is PopupMenuButton ||
+        w is DropdownButton ||
+        w is InkWell ||
+        w is Checkbox ||
+        w is Switch) {
+      return true;
+    }
+    if (ctx.findAncestorWidgetOfExactType<EditableText>() != null ||
+        ctx.findAncestorWidgetOfExactType<TextField>() != null ||
+        ctx.findAncestorWidgetOfExactType<TextFormField>() != null ||
+        ctx.findAncestorWidgetOfExactType<ButtonStyleButton>() != null ||
+        ctx.findAncestorWidgetOfExactType<DropdownButton<dynamic>>() != null ||
+        ctx.findAncestorWidgetOfExactType<PopupMenuButton<dynamic>>() != null) {
+      return true;
+    }
+    final modal = ModalRoute.of(ctx);
+    if (modal is PopupRoute) {
+      return true;
+    }
+    return false;
+  }
+
+  KeyEventResult _handleGlobalKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (event.logicalKey != LogicalKeyboardKey.space) {
+      return KeyEventResult.ignored;
+    }
+    final kb = HardwareKeyboard.instance;
+    if (kb.isControlPressed ||
+        kb.isAltPressed ||
+        kb.isMetaPressed ||
+        kb.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    if (ref.read(audioPlayerProvider).currentTrack == null) {
+      return KeyEventResult.ignored;
+    }
+    if (_isEditableOrControlFocused()) {
+      return KeyEventResult.ignored;
+    }
+    ref.read(audioPlayerProvider.notifier).togglePlayPause();
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -118,15 +176,11 @@ class _AppShellState extends ConsumerState<AppShell> {
             control: true,
           ): () => context.go(appNavItems[i].route),
         const SingleActivator(LogicalKeyboardKey.digit0, control: true): () =>
-            context.go(appNavItems[9].route),
-        const SingleActivator(LogicalKeyboardKey.space): () {
-          final focused = FocusManager.instance.primaryFocus;
-          if (focused?.context?.widget is EditableText) return;
-          ref.read(audioPlayerProvider.notifier).togglePlayPause();
-        },
+            context.go(appNavItems.last.route),
       },
       child: Focus(
         autofocus: true,
+        onKeyEvent: _handleGlobalKeyEvent,
         child: Scaffold(
           appBar: isWide
               ? null

@@ -11,6 +11,16 @@ from app.services.tools import require_ffprobe, run_process
 
 
 @dataclass(frozen=True)
+class VideoStreamInfo:
+    index: int
+    codec_name: str
+    width: int | None
+    height: int | None
+    bit_rate_bps: int | None
+    fps: float | None = None
+
+
+@dataclass(frozen=True)
 class AudioStreamInfo:
     index: int
     codec_name: str
@@ -29,11 +39,16 @@ class ProbeResult:
     bit_rate_bps: int | None
     has_video: bool
     audio_streams: list[AudioStreamInfo] = field(default_factory=list)
+    video_streams: list[VideoStreamInfo] = field(default_factory=list)
     tags: dict[str, str] = field(default_factory=dict)
 
     @property
     def primary_audio(self) -> AudioStreamInfo | None:
         return self.audio_streams[0] if self.audio_streams else None
+
+    @property
+    def primary_video(self) -> VideoStreamInfo | None:
+        return self.video_streams[0] if self.video_streams else None
 
     @property
     def audio_bitrate_kbps(self) -> int | None:
@@ -111,6 +126,7 @@ def probe_media(
 
     has_video = False
     audio_streams: list[AudioStreamInfo] = []
+    video_streams: list[VideoStreamInfo] = []
     for st in streams:
         codec_type = str(st.get("codec_type", "")).lower()
         if codec_type == "video":
@@ -118,6 +134,26 @@ def probe_media(
             disp = st.get("disposition") or {}
             if not disp.get("attached_pic"):
                 has_video = True
+                fps_val: float | None = None
+                r_rate = str(st.get("r_frame_rate") or "")
+                if "/" in r_rate:
+                    num, _, den = r_rate.partition("/")
+                    try:
+                        n, d = float(num), float(den)
+                        if d > 0 and n > 0:
+                            fps_val = round(n / d, 2)
+                    except ValueError:
+                        pass
+                video_streams.append(
+                    VideoStreamInfo(
+                        index=int(st.get("index", 0)),
+                        codec_name=str(st.get("codec_name") or "unknown").lower(),
+                        width=_parse_int(st.get("width")),
+                        height=_parse_int(st.get("height")),
+                        bit_rate_bps=_parse_int(st.get("bit_rate")),
+                        fps=fps_val,
+                    )
+                )
         elif codec_type == "audio":
             audio_streams.append(
                 AudioStreamInfo(
@@ -151,5 +187,6 @@ def probe_media(
         bit_rate_bps=_parse_int(fmt.get("bit_rate")),
         has_video=has_video,
         audio_streams=audio_streams,
+        video_streams=video_streams,
         tags=normalized_tags,
     )

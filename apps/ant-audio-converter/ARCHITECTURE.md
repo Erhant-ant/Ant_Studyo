@@ -46,6 +46,7 @@ flowchart LR
     QM --> EB["EventBus"]
     EB --> WS
     QM --> DL["Downloader (yt-dlp + Deno)"]
+    API --> SRCH["YouTube Search & Suggest (yt-dlp + TTL Cache)"]
     QM --> CONV["Converter (FFmpeg / FFprobe)"]
     QM --> META["Metadata (Mutagen)"]
     QM --> FM["File Manager (Known Folders / Safe Paths)"]
@@ -82,13 +83,14 @@ stateDiagram-v2
 
 ---
 
-## 4. Veritabanı Şeması (SQLite — `PRAGMA user_version = 1`)
+## 4. Veritabanı Şeması (SQLite — `PRAGMA user_version = 2`)
 
-- `jobs`: Kuyruk ve dönüştürme görev durumu, aşama, gerçek ilerleme, byte/hız/ETA metrikleri, hata kodları ve seçenek JSON'u.
-- `media_items`: Tamamlanan ses dosyaları, codec/bitrate/süre/örnekleme teknik bilgileri, etiket alanları, SHA-256 özeti ve dosya kayıp durumu.
+- `jobs`: Kuyruk ve dönüştürme görev durumu, aşama, gerçek ilerleme, byte/hız/ETA metrikleri, hata kodları ve seçenek JSON'u (ses + video/altyazı seçenekleri dahil).
+- `media_items`: Tamamlanan ses ve video dosyaları, codec/bitrate/çözünürlük/süre/örnekleme teknik bilgileri, etiket alanları, SHA-256 özeti ve dosya kayıp durumu.
 - `playlists` & `playlist_items`: Kullanıcı oynatma listeleri ve sıralı parça ilişkileri (`ON DELETE CASCADE`).
 - `conversion_profiles`: Yerleşik ve kullanıcı tanımlı dönüştürme profilleri (MP3 profilleri, WAV, FLAC, M4A, AAC, OGG, OPUS, Car Audio Compatibility).
 - `download_history`: Yinelenen video/işlem takibi ve geçmiş kayıtları.
+- `search_history`: YouTube arama geçmişi, filtre anlık görüntüsü ve çevrimdışı kelime tahmini kayıtları (Schema V2).
 - `usb_transfer_history`: USB bellek aktarım kayıtları ve doğrulama sonuçları.
 - `settings`: Kalıcı uygulama ayarları (anahtar-değer).
 
@@ -127,7 +129,8 @@ stateDiagram-v2
 - `PATCH /api/v1/library/{id}/metadata`, `POST /api/v1/library/batch-metadata`, `PATCH /api/v1/library/{id}/rename`, `POST /api/v1/library/{id}/open-folder`, `DELETE /api/v1/library/{id}`
 - `GET/POST /api/v1/playlists`, `GET/PATCH/DELETE /api/v1/playlists/{id}`, `POST/DELETE /api/v1/playlists/{id}/items`, `POST /api/v1/playlists/{id}/reorder`, `GET /api/v1/playlists/{id}/m3u`
 
-### USB Bellek Yöneticisi ve Araç Güncellemeleri (Phase 6–7)
+### USB Bellek Yöneticisi, Araç Güncellemeleri ve YouTube Keşif API'si
 - `GET /api/v1/usb/drives`, `POST /api/v1/usb/transfer`, `GET /api/v1/usb/transfers` — Win32 çıkarılabilir bellek tespiti, FAT32 kontrolü, doğrulanmış kopyalama ve M3U oluşturma
 - `GET /api/v1/system/updates/check`, `POST /api/v1/system/updates/apply/{target}`, `POST /api/v1/system/updates/rollback/{target}` — Kontrollü güncelleme ve geri alma
+- `GET /api/v1/search/suggest`, `POST /api/v1/search`, `GET /api/v1/search/history`, `DELETE /api/v1/search/history/{id}`, `DELETE /api/v1/search/history`, `GET /api/v1/search/thumbnail/{video_id}` — Yerel + canlı kelime tahmini, gelişmiş YouTube araması ve HMAC imzalı küçük resim sunumu
 

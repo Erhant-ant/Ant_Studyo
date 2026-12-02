@@ -7,6 +7,7 @@ import '../../shared/models/app_settings.dart';
 import '../../shared/models/job_models.dart';
 import '../../shared/models/library_models.dart';
 import '../../shared/models/media_models.dart';
+import '../../shared/models/search_models.dart';
 import '../../shared/models/system_models.dart';
 import '../../shared/models/usb_models.dart';
 import '../config/app_config.dart';
@@ -623,5 +624,68 @@ class ApiClient {
             .toList();
         final total = (r.data?['total'] as num?)?.toInt() ?? items.length;
         return (items, total);
+      });
+
+  // YouTube Search, Word Prediction & Search History
+  Future<SearchSuggestResponseModel> suggestSearchQueries(
+    String query, {
+    bool online = true,
+    int limit = 10,
+  }) =>
+      _guard(() async {
+        final r = await _dio.get<Map<String, dynamic>>(
+          '/api/v1/search/suggest',
+          queryParameters: {
+            'q': query,
+            'online': online,
+            'limit': limit,
+          },
+        );
+        return SearchSuggestResponseModel.fromJson(r.data!);
+      });
+
+  Future<YouTubeSearchResponseModel> searchYouTube(
+    String query, {
+    YouTubeSearchFilters filters = const YouTubeSearchFilters(),
+    bool saveHistory = true,
+  }) =>
+      _guard(() async {
+        final r = await _dio.post<Map<String, dynamic>>(
+          '/api/v1/search',
+          data: {
+            'query': query,
+            'limit': filters.limit,
+            'content_type': filters.contentType,
+            'sort_by': filters.sortBy,
+            'upload_date': filters.uploadDate,
+            'duration': filters.duration,
+            'hd_only': filters.hdOnly,
+            'subtitles_only': filters.subtitlesOnly,
+            'creative_commons_only': filters.creativeCommonsOnly,
+            'live_exclude': filters.liveExclude,
+            'save_history': saveHistory,
+          },
+        );
+        return YouTubeSearchResponseModel.fromJson(r.data!);
+      });
+
+  Future<List<SearchHistoryEntryModel>> listSearchHistory({int limit = 20}) =>
+      _guard(() async {
+        final r = await _dio.get<List<dynamic>>(
+          '/api/v1/search/history',
+          queryParameters: {'limit': limit},
+        );
+        return (r.data ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(SearchHistoryEntryModel.fromJson)
+            .toList();
+      });
+
+  Future<void> deleteSearchHistoryItem(String id) => _guard(() async {
+        await _dio.delete<Map<String, dynamic>>('/api/v1/search/history/$id');
+      });
+
+  Future<void> clearSearchHistory() => _guard(() async {
+        await _dio.delete<Map<String, dynamic>>('/api/v1/search/history');
       });
 }

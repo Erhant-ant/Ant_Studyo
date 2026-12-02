@@ -27,6 +27,7 @@ jobs:
         working-directory: apps/ant-audio-converter/frontend
         run: |
           flutter pub get
+          flutter gen-l10n
           flutter analyze
           flutter test
           flutter build web --release --no-web-resources-cdn

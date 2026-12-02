@@ -1,3 +1,81 @@
+class VideoFormatOptionModel {
+  const VideoFormatOptionModel({
+    required this.formatId,
+    this.ext,
+    this.vcodec,
+    this.height,
+    this.width,
+    this.fps,
+    this.tbrKbps,
+    this.filesizeBytes,
+    this.qualityLabel,
+  });
+
+  final String formatId;
+  final String? ext;
+  final String? vcodec;
+  final int? height;
+  final int? width;
+  final double? fps;
+  final double? tbrKbps;
+  final int? filesizeBytes;
+  final String? qualityLabel;
+
+  factory VideoFormatOptionModel.fromJson(Map<String, dynamic> json) {
+    return VideoFormatOptionModel(
+      formatId: json['format_id'] as String? ?? '',
+      ext: json['ext'] as String?,
+      vcodec: json['vcodec'] as String?,
+      height: (json['height'] as num?)?.toInt(),
+      width: (json['width'] as num?)?.toInt(),
+      fps: (json['fps'] as num?)?.toDouble(),
+      tbrKbps: (json['tbr_kbps'] as num?)?.toDouble(),
+      filesizeBytes: (json['filesize_bytes'] as num?)?.toInt(),
+      qualityLabel: json['quality_label'] as String?,
+    );
+  }
+}
+
+class ChapterInfoModel {
+  const ChapterInfoModel({
+    required this.title,
+    required this.startTime,
+    required this.endTime,
+  });
+
+  final String title;
+  final double startTime;
+  final double endTime;
+
+  factory ChapterInfoModel.fromJson(Map<String, dynamic> json) {
+    return ChapterInfoModel(
+      title: json['title'] as String? ?? '',
+      startTime: (json['start_time'] as num?)?.toDouble() ?? 0.0,
+      endTime: (json['end_time'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
+
+class SubtitleTrackInfoModel {
+  const SubtitleTrackInfoModel({
+    required this.lang,
+    this.name,
+    this.isAuto = false,
+  });
+
+  final String lang;
+  final String? name;
+  final bool isAuto;
+
+  factory SubtitleTrackInfoModel.fromJson(Map<String, dynamic> json) {
+    return SubtitleTrackInfoModel(
+      lang: json['lang'] as String? ?? '',
+      name: json['name'] as String?,
+      isAuto: json['is_auto'] as bool? ?? false,
+    );
+  }
+}
+
 class AudioFormatOptionModel {
   const AudioFormatOptionModel({
     required this.formatId,
@@ -75,8 +153,12 @@ class AnalyzeResponseModel {
     this.thumbnailUrl,
     this.cachedThumbnailUrl,
     this.audioFormats = const [],
+    this.videoFormats = const [],
+    this.chapters = const [],
+    this.subtitleLanguages = const [],
     this.entries = const [],
     this.alreadyConverted = false,
+    this.downloadedFormats = const [],
     this.estimatedSizeBytes,
     this.estimatedSizeIsApprox = false,
     this.warnings = const [],
@@ -96,8 +178,12 @@ class AnalyzeResponseModel {
   final String? thumbnailUrl;
   final String? cachedThumbnailUrl;
   final List<AudioFormatOptionModel> audioFormats;
+  final List<VideoFormatOptionModel> videoFormats;
+  final List<ChapterInfoModel> chapters;
+  final List<SubtitleTrackInfoModel> subtitleLanguages;
   final List<PlaylistEntryInfoModel> entries;
   final bool alreadyConverted;
+  final List<String> downloadedFormats;
   final int? estimatedSizeBytes;
   final bool estimatedSizeIsApprox;
   final List<Map<String, dynamic>> warnings;
@@ -120,10 +206,22 @@ class AnalyzeResponseModel {
       audioFormats: (json['audio_formats'] as List<dynamic>? ?? [])
           .map((e) => AudioFormatOptionModel.fromJson(e as Map<String, dynamic>))
           .toList(),
+      videoFormats: (json['video_formats'] as List<dynamic>? ?? [])
+          .map((e) => VideoFormatOptionModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      chapters: (json['chapters'] as List<dynamic>? ?? [])
+          .map((e) => ChapterInfoModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      subtitleLanguages: (json['subtitle_languages'] as List<dynamic>? ?? [])
+          .map((e) => SubtitleTrackInfoModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
       entries: (json['entries'] as List<dynamic>? ?? [])
           .map((e) => PlaylistEntryInfoModel.fromJson(e as Map<String, dynamic>))
           .toList(),
       alreadyConverted: json['already_converted'] as bool? ?? false,
+      downloadedFormats: (json['downloaded_formats'] as List<dynamic>? ?? [])
+          .map((e) => '$e')
+          .toList(),
       estimatedSizeBytes: (json['estimated_size_bytes'] as num?)?.toInt(),
       estimatedSizeIsApprox: json['estimated_size_is_approx'] as bool? ?? false,
       warnings: (json['warnings'] as List<dynamic>? ?? [])

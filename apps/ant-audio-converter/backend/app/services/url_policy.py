@@ -4,7 +4,7 @@ import ipaddress
 import re
 from dataclasses import dataclass
 from typing import Literal
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote_plus, urlsplit
 
 from app.core.errors import ForbiddenError, ValidationAppError
 
@@ -31,6 +31,8 @@ ALLOWED_THUMBNAIL_HOSTS = frozenset(
         "yt3.googleusercontent.com",
     }
 )
+
+ALLOWED_SUGGEST_HOSTS = frozenset({"suggestqueries.google.com"})
 
 _VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _PLAYLIST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,64}$")
@@ -221,3 +223,21 @@ def validate_thumbnail_url(raw: str) -> str:
     if not path or any(ch in path for ch in ("..", "\\")):
         raise ValidationAppError(code="URL_INVALID", message="Invalid thumbnail URL path.")
     return f"https://{hostname}{path}" + (f"?{query}" if query else "")
+
+
+def build_suggest_url(query: str, lang: str = "tr") -> str:
+    """Construct SSRF-safe YouTube search autocomplete query URL on allowlisted host."""
+    cleaned = " ".join((query or "").split()).strip()
+    if not cleaned or len(cleaned) > 120:
+        raise ValidationAppError(
+            code="QUERY_INVALID",
+            message="Search suggestion query must be between 1 and 120 characters.",
+        )
+    safe_lang = "en" if lang == "en" else "tr"
+    safe_gl = "US" if safe_lang == "en" else "TR"
+    candidate = (
+        "https://suggestqueries.google.com/complete/search"
+        f"?client=firefox&ds=yt&hl={safe_lang}&gl={safe_gl}&q={quote_plus(cleaned)}"
+    )
+    hostname, path, query_str = _validate_host_basics(candidate, ALLOWED_SUGGEST_HOSTS)
+    return f"https://{hostname}{path}?{query_str}"

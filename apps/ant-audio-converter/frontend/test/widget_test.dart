@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:ant_audio_converter/core/network/api_client.dart';
 import 'package:ant_audio_converter/core/network/ws_client.dart';
@@ -12,10 +11,12 @@ import 'package:ant_audio_converter/shared/models/app_settings.dart';
 import 'package:ant_audio_converter/shared/models/job_models.dart';
 import 'package:ant_audio_converter/shared/models/library_models.dart';
 import 'package:ant_audio_converter/shared/models/media_models.dart';
+import 'package:ant_audio_converter/shared/models/search_models.dart';
 import 'package:ant_audio_converter/shared/models/system_models.dart';
 import 'package:ant_audio_converter/shared/models/usb_models.dart';
 import 'package:ant_audio_converter/shared/widgets/folder_picker_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -207,7 +208,7 @@ List<JobModel> _sampleJobs() => const [
   when(() => mockApi.getSystemStatus()).thenAnswer(
     (_) async => const SystemStatusModel(
       appName: 'Ant Audio Converter',
-      appVersion: '1.1.0',
+      appVersion: '1.2.0',
       pythonVersion: '3.13.16',
       platform: 'Windows 11',
       tools: {
@@ -389,6 +390,95 @@ List<JobModel> _sampleJobs() => const [
           r'C:\Users\Test\Music\Ant Audio Converter\Yeni Liste'))
       .thenAnswer((_) async =>
           const [r'C:\Users\Test\Music\Ant Audio Converter\Yeni Liste']);
+  when(() => mockApi.listSearchHistory(limit: any(named: 'limit')))
+      .thenAnswer((_) async => const [
+            SearchHistoryEntryModel(
+              id: 'sh-1',
+              query: 'sezen aksu',
+              resultCount: 12,
+            ),
+          ]);
+  when(() => mockApi.suggestSearchQueries(
+        any(),
+        online: any(named: 'online'),
+        limit: any(named: 'limit'),
+      )).thenAnswer(
+    (inv) async => SearchSuggestResponseModel(
+      query: inv.positionalArguments.first as String,
+      onlineUsed: true,
+      suggestions: const [
+        SuggestItemModel(text: 'blender open movie', source: 'youtube'),
+        SuggestItemModel(text: 'blender spring 4k', source: 'history'),
+      ],
+    ),
+  );
+  when(() => mockApi.searchYouTube(
+        any(),
+        filters: any(named: 'filters'),
+        saveHistory: any(named: 'saveHistory'),
+      )).thenAnswer(
+    (inv) async => const YouTubeSearchResponseModel(
+      query: 'blender',
+      total: 1,
+      results: [
+        YouTubeSearchResultModel(
+          kind: 'video',
+          id: 'WhWc3b3KhnY',
+          title: 'Spring - Blender Open Movie',
+          channel: 'Blender Studio',
+          durationSec: 465,
+          viewCount: 11000000,
+          canonicalUrl: 'https://www.youtube.com/watch?v=WhWc3b3KhnY',
+          alreadyDownloaded: true,
+          downloadedFormats: ['mp3'],
+        ),
+      ],
+    ),
+  );
+  when(() => mockApi.analyzeUrl(any())).thenAnswer(
+    (_) async => const AnalyzeResponseModel(
+      kind: 'video',
+      canonicalUrl: 'https://www.youtube.com/watch?v=WhWc3b3KhnY',
+      videoId: 'WhWc3b3KhnY',
+      title: 'Spring - Blender Open Movie',
+      channel: 'Blender Studio',
+      durationSec: 465,
+      audioFormats: [
+        AudioFormatOptionModel(
+          formatId: '251',
+          ext: 'webm',
+          acodec: 'opus',
+          abrKbps: 160,
+        ),
+      ],
+      videoFormats: [
+        VideoFormatOptionModel(
+          formatId: '137',
+          ext: 'mp4',
+          vcodec: 'avc1',
+          height: 1080,
+          qualityLabel: '1080p (Full HD)',
+        ),
+      ],
+      chapters: [
+        ChapterInfoModel(title: 'Açılış', startTime: 0, endTime: 45),
+      ],
+      subtitleLanguages: [
+        SubtitleTrackInfoModel(lang: 'tr', name: 'Türkçe', isAuto: false),
+        SubtitleTrackInfoModel(lang: 'en', name: 'English', isAuto: false),
+      ],
+      alreadyConverted: true,
+      downloadedFormats: ['mp3'],
+    ),
+  );
+  when(() => mockApi.createJob(
+        source: any(named: 'source'),
+        options: any(named: 'options'),
+        metadata: any(named: 'metadata'),
+        outputDir: any(named: 'outputDir'),
+        filenameTemplate: any(named: 'filenameTemplate'),
+        duplicateBehavior: any(named: 'duplicateBehavior'),
+      )).thenAnswer((_) async => _sampleJobs().first);
 
   return (mockApi, mockWs, wsEvents, wsConn);
 }
@@ -396,6 +486,7 @@ List<JobModel> _sampleJobs() => const [
 void main() {
   setUpAll(() {
     registerFallbackValue(const ConversionOptionsModel());
+    registerFallbackValue(const YouTubeSearchFilters());
   });
 
   test('AppFormatters formats bytes, durations, and speeds accurately', () {
@@ -469,6 +560,50 @@ void main() {
     expect(find.text('7'), findsOneWidget);
     expect(find.text('50.0 MB'), findsOneWidget);
     expect(find.text('1 (E:)'), findsOneWidget);
+
+    // Verify YouTube Explorer with word prediction, Advanced Search filters & Advanced Download Studio
+    await goSidebar('YouTube Keşfet');
+    expect(find.text('Kelime Tahmini Açık'), findsOneWidget);
+    await tester.tap(find.text('Gelişmiş Arama'));
+    await tester.pumpAndSettle();
+    expect(find.text('Creative Commons'), findsOneWidget);
+    expect(find.text('HD Kalite'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'blender');
+    await tester.pump(const Duration(milliseconds: 260));
+    await tester.pumpAndSettle();
+    expect(find.text('blender open movie'), findsOneWidget);
+
+    await tester.tap(find.text('Ara').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Spring - Blender Open Movie'), findsOneWidget);
+    expect(find.text('Kütüphanede: MP3'), findsOneWidget);
+
+    final advDlBtn = find.text('Gelişmiş İndir').first;
+    await tester.ensureVisible(advDlBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(advDlBtn);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Gelişmiş İndirme & Dönüştürme Stüdyosu'),
+      findsOneWidget,
+    );
+    expect(find.text('00:00 Açılış'), findsOneWidget);
+    await tester.tap(
+      find.descendant(of: find.byType(Dialog), matching: find.text('Video')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Video Çözünürlüğü'), findsOneWidget);
+    await tester.tap(find.text('Dönüştür ve Kaydet'));
+    await tester.pumpAndSettle();
+    verify(() => mockApi.createJob(
+          source: any(named: 'source'),
+          options: any(named: 'options'),
+          metadata: any(named: 'metadata'),
+          outputDir: any(named: 'outputDir'),
+          filenameTemplate: any(named: 'filenameTemplate'),
+          duplicateBehavior: any(named: 'duplicateBehavior'),
+        )).called(1);
 
     // 2. MP3 Converter + Car Audio Compatibility toggle
     await goSidebar('MP3 Dönüştürücü');
@@ -632,5 +767,62 @@ void main() {
       pickedResult,
       r'C:\Users\Test\Music\Ant Audio Converter\Yeni Liste',
     );
+  });
+
+  testWidgets(
+      'YouTube Search preserves Space key inside AppShell and supports Tab word prediction completion',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final (mockApi, mockWs, wsEvents, wsConn) = _createHarness();
+    addTearDown(() async {
+      await wsEvents.close();
+      await wsConn.close();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(mockApi),
+          wsClientProvider.overrideWithValue(mockWs),
+        ],
+        child: const AntAudioConverterApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('YouTube Keşfet').first);
+    await tester.pumpAndSettle();
+
+    final searchFieldFinder = find.byType(TextField).first;
+    await tester.tap(searchFieldFinder);
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(searchFieldFinder),
+    );
+    expect(container.read(audioPlayerProvider).isPlaying, isFalse);
+
+    await tester.enterText(searchFieldFinder, 'ahmet');
+    // Simulate Space key event at AppShell Focus boundary
+    final spaceHandled = await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(spaceHandled, isFalse);
+    await tester.enterText(searchFieldFinder, 'ahmet kaya');
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pumpAndSettle();
+
+    final ctrl = tester.widget<TextField>(searchFieldFinder).controller!;
+    expect(ctrl.text, 'ahmet kaya');
+
+    // Tab completes top prediction cleanly and appends trailing space for next-word prediction
+    expect(find.text('Tab ile tamamla'), findsOneWidget);
+    final tabHandled = await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    expect(tabHandled, isTrue);
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pumpAndSettle();
+    expect(ctrl.text, 'blender open movie ');
   });
 }

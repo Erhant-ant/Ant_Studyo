@@ -1,5 +1,5 @@
 from app.models.base import Base
-from app.models.history import DownloadHistory, UsbTransferHistory
+from app.models.history import DownloadHistory, SearchHistory, UsbTransferHistory
 from app.models.job import Job
 from app.models.media import MediaItem
 from app.models.playlist import Playlist, PlaylistItem
@@ -14,6 +14,7 @@ __all__ = [
     "MediaItem",
     "Playlist",
     "PlaylistItem",
+    "SearchHistory",
     "SettingRow",
     "UsbTransferHistory",
 ]

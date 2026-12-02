@@ -47,6 +47,9 @@ _AUDIO_MIME_TYPES = {
     "aac": "audio/aac",
     "ogg": "audio/ogg",
     "opus": "audio/opus",
+    "mp4": "video/mp4",
+    "mkv": "video/x-matroska",
+    "webm": "video/webm",
 }
 _MAX_COVER_BYTES = 5 * 1024 * 1024
 

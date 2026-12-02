@@ -6,7 +6,8 @@
 
 ## Temel Özellikler
 
-- **Çevrim İçi & Yerel Dönüştürme:** İzinli YouTube video, `youtu.be`, Shorts ve oynatma listelerini analiz edip dönüştürme; internet bağlantısı olmadan bilgisayardaki yerel ses/video dosyalarını (MP4, MKV, WEBM, MOV, WAV, FLAC, M4A vb.) dönüştürme.
+- **YouTube Keşfet & Gelişmiş Arama:** Uygulama içinden doğrudan YouTube video ve oynatma listesi arama; içerik türü, sıralama, süre, tarih, HD, altyazı ve Creative Commons filtreleri; yerel geçmiş + kütüphane + canlı YouTube birleşimli her zaman açık **akıllı kelime tahmini** (`Tab` ile tamamlama, `↖` sonraki kelime zinciri, Türkçe karakter katlama ve hızlı arama daraltıcı çipler).
+- **Çoklu Format Video & Ses Stüdyosu:** İzinli YouTube video, `youtu.be`, Shorts ve oynatma listelerini **MP4, MKV, WEBM** (4K/2160p'ye kadar, H.264/VP9/Otomatik remux, altyazı gömme/indirme, bölüm seçimiyle kırpma) veya **MP3, WAV, FLAC, M4A, AAC, OGG, OPUS** formatlarında indirme; internet olmadan bilgisayardaki yerel ses/video dosyalarını dönüştürme.
 - **Profesyonel FFmpeg Motoru:** `MP3` (64–320 kbps CBR & VBR), `WAV`, `FLAC`, `M4A`, `AAC`, `OGG`, `OPUS` desteği; sample rate, mono/stereo, EBU R128 ses normalizasyonu (`loudnorm`), başlangıç/bitiş kırpma, akış tabanlı sessizlik kesme, gereksiz yeniden kodlamadan kaçınma (`stream copy`), tahmini dosya boyutu ve dönüştürme sonrası **FFprobe** doğrulaması.
 - **Car Audio Compatibility (Araç Uyumluluk Modu):** MP3 `libmp3lame` CBR (128/192/256/320 kbps), 44.1 kHz Stereo, `ID3v2.3` (+ isteğe bağlı `ID3v1`), kapak görseli boyutu kontrolü ve eski teypler için isteğe bağlı ASCII dosya adı sadeleştirme (normal modda Türkçe ve Kürtçe karakterler tam korunur).
 - **Toplu Dönüştürme & Gerçek Zamanlı Kuyruk:** Çoklu bağlantı/playlist analizi, aynı video ID tespiti, daha önce dönüştürülenleri atlama, 1–4 arası kontrollü eşzamanlılık, WebSocket üzerinden gerçek indirme/dönüştürme ilerlemesi, yeniden sıralama, iptal/yeniden deneme ve ZIP dışa aktarım.

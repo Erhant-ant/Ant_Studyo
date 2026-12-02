@@ -790,6 +790,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 style: theme.textTheme.titleMedium,
               ),
             ),
+            if (const {'mp4', 'mkv', 'webm'}
+                .contains(item.format.toLowerCase()))
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: Chip(
+                  backgroundColor:
+                      AppColors.secondaryAccent.withValues(alpha: 0.16),
+                  label: Text(
+                    '${l10n.dlVideoBadge} • ${item.format.toUpperCase()}',
+                    style: const TextStyle(
+                        color: AppColors.secondaryAccent, fontSize: 11),
+                  ),
+                ),
+              ),
             if (item.fileMissing)
               Padding(
                 padding: const EdgeInsets.only(left: 6),
@@ -822,13 +836,26 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           spacing: 4,
           children: [
             IconButton(
-              tooltip: l10n.playTrack,
-              icon: const Icon(Icons.play_arrow_rounded),
+              tooltip: item.format.toLowerCase() == 'mkv'
+                  ? l10n.downloadFile
+                  : l10n.playTrack,
+              icon: Icon(item.format.toLowerCase() == 'mkv'
+                  ? Icons.download_rounded
+                  : Icons.play_arrow_rounded),
               onPressed: item.fileMissing
                   ? null
-                  : () => ref
-                      .read(audioPlayerProvider.notifier)
-                      .playTrack(item, playlist: _items),
+                  : () {
+                      if (item.format.toLowerCase() == 'mkv') {
+                        openSignedDownloadUrl(
+                          AppConfig.resolveUrl(item.downloadUrl),
+                          item.fileName,
+                        );
+                      } else {
+                        ref
+                            .read(audioPlayerProvider.notifier)
+                            .playTrack(item, playlist: _items);
+                      }
+                    },
             ),
             IconButton(
               icon: Icon(
