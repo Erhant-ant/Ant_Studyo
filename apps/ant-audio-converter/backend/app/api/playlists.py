@@ -189,21 +189,36 @@ def reorder_playlist_items(
 
 @router.get("/{playlist_id}/m3u")
 def export_playlist_m3u(playlist_id: str, db: Session = Depends(get_db)) -> Response:
+    from app.services.file_manager import (
+        sanitize_component,
+        sanitize_m3u_field,
+        sanitize_m3u_path_line,
+    )
+
     repo = PlaylistRepository(db)
     pl = repo.get(playlist_id)
     if pl is None:
         raise NotFoundError(code="PLAYLIST_NOT_FOUND", message="Playlist not found.")
     items = repo.list_media_items(playlist_id)
-    lines = ["#EXTM3U", f"#PLAYLIST:{pl.name}"]
+    safe_playlist_name = sanitize_m3u_field(pl.name) or "Playlist"
+    lines = ["#EXTM3U", f"#PLAYLIST:{safe_playlist_name}"]
     for item in items:
         dur = int(round(item.duration_sec)) if item.duration_sec else -1
-        label = f"{item.artist} - {item.title}" if item.artist else item.title
+        safe_artist = sanitize_m3u_field(item.artist)
+        safe_title = sanitize_m3u_field(item.title) or "Untitled"
+        label = f"{safe_artist} - {safe_title}" if safe_artist else safe_title
         lines.append(f"#EXTINF:{dur},{label}")
-        lines.append(item.file_name)
+        lines.append(sanitize_m3u_path_line(item.file_name))
     content = "\n".join(lines) + "\n"
-    encoded = quote(f"{pl.name}.m3u8")
+    safe_filename = sanitize_component(pl.name, ascii_mode=False)
+    ascii_fallback = sanitize_component(pl.name, ascii_mode=True)
+    encoded = quote(f"{safe_filename}.m3u8")
     return Response(
         content=content.encode("utf-8"),
         media_type="audio/x-mpegurl; charset=utf-8",
-        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{encoded}"},
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{ascii_fallback}.m3u8"; filename*=UTF-8\'\'{encoded}'
+            )
+        },
     )

@@ -10,7 +10,7 @@ Each product under `apps/<app-name>/` is **self-contained** so end users can clo
 Ant_Studyo/
 ├── .github/                  # Path-filtered CI workflows, Issue forms, Dependabot, CODEOWNERS
 ├── apps/                     # Independent user-facing local/web applications
-│   ├── ant-audio-converter/  # Production v1.0.0 (FastAPI + Flutter Web + FFmpeg + yt-dlp)
+│   ├── ant-audio-converter/  # Production v1.1.0 (FastAPI + Flutter Web + FFmpeg + yt-dlp)
 │   ├── ant-pdf-studio/       # Planned specification (PyMuPDF + qpdf + Tesseract + Flutter Web)
 │   ├── ant-image-forge/      # Planned specification (Pillow + libvips + local ONNX + Flutter Web)
 │   ├── ant-devbox/           # Planned specification (Client-side / zero-leak dev toolbox)

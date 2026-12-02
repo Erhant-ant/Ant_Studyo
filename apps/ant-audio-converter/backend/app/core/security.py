@@ -139,6 +139,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             f"connect-src 'self' ws://127.0.0.1:{port} ws://localhost:{port}; "
             "font-src 'self' data:; "
             "worker-src 'self' blob:; "
+            "object-src 'none'; "
+            "base-uri 'self'; "
+            "form-action 'self'; "
             "frame-ancestors 'none'"
         )
 
@@ -153,4 +156,11 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
         response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault(
+            "Permissions-Policy",
+            "camera=(), microphone=(), geolocation=(), payment=()",
+        )
+        response.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+        if request.url.path == "/api/v1/session":
+            response.headers.setdefault("Cache-Control", "no-store")
         return response

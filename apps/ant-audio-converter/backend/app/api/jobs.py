@@ -369,18 +369,30 @@ def export_library_zip(
 
     files: list[Path] = []
     total_bytes = 0
+    max_zip_bytes = 2 * 1024 * 1024 * 1024  # 2 GiB safety limit per ZIP export
     for mid in payload.media_ids:
         item = media_repo.get(mid)
         if item is None:
             raise NotFoundError(code="MEDIA_NOT_FOUND", message=f"Media item not found: {mid}")
         p = Path(item.file_path).resolve()
+        if is_forbidden_path(p.parent, settings.project_root):
+            raise ForbiddenError(
+                code="FORBIDDEN_PATH",
+                message="Exporting files from restricted system or project paths is forbidden.",
+            )
         if not p.is_file():
             raise NotFoundError(
                 code="FILE_NOT_FOUND",
                 message=f"Audio file is missing on disk: {item.file_name}",
             )
+        file_size = p.stat().st_size
+        total_bytes += file_size
+        if total_bytes > max_zip_bytes:
+            raise ValidationAppError(
+                code="EXPORT_TOO_LARGE",
+                message="Selected files exceed the 2 GiB maximum ZIP export size.",
+            )
         files.append(p)
-        total_bytes += p.stat().st_size
 
     file_manager.check_free_space(storage.temp_exports, total_bytes)
     storage.temp_exports.mkdir(parents=True, exist_ok=True)

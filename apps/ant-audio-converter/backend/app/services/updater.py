@@ -138,6 +138,19 @@ def rollback_ytdlp(settings: Settings) -> UpdateActionResponse:
             status_code=404,
         )
     prev = marker.read_text(encoding="utf-8").strip()
+    is_valid_ver = (
+        1 <= len(prev) <= 64
+        and prev[0].isdigit()
+        and "." in prev
+        and ".." not in prev
+        and all(ch.isalnum() or ch in "._-" for ch in prev)
+    )
+    if not is_valid_ver:
+        raise AppError(
+            code="INVALID_VERSION_MARKER",
+            message="Recorded rollback version marker is invalid.",
+            status_code=422,
+        )
     uv_bin = shutil.which("uv")
     if not uv_bin:
         raise AppError(code="UV_NOT_FOUND", message="uv is required for rollback.", status_code=503)

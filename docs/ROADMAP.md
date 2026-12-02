@@ -6,7 +6,7 @@ Ant Studyo's mission is to provide **zero-cost, zero-telemetry, 100% local open-
 
 ## Released Apps
 
-### ✅ 1. `ant-audio-converter` (`v1.0.0`)
+### ✅ 1. `ant-audio-converter` (`v1.1.0`)
 - **Replaces:** Paid YouTube-to-MP3 converters, desktop shareware converters, subscription ID3 taggers.
 - **Location:** [`apps/ant-audio-converter`](../apps/ant-audio-converter/)
 - **Key Highlights:** FFmpeg multi-codec engine (`MP3` 64–320 CBR/VBR, `WAV`, `FLAC`, `M4A`, `AAC`, `OGG`, `OPUS`), **Car Audio Compatibility**, batch URL/playlist analyzer, WebSocket live queue, HTTP `Range` player, Mutagen metadata editor, Windows FAT32 USB manager with SHA-256 verification.

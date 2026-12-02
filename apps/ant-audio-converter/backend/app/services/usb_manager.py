@@ -448,8 +448,12 @@ def execute_usb_transfer(
                 lines = ["#EXTM3U", "#PLAYLIST:Ant Audio Converter"]
                 for item, dest_p in copied_entries_for_m3u:
                     dur = int(round(item.duration_sec)) if item.duration_sec else -1
-                    label = f"{item.artist} - {item.title}" if item.artist else item.title
-                    rel = dest_p.relative_to(m3u_base).as_posix()
+                    safe_artist = file_manager.sanitize_m3u_field(item.artist)
+                    safe_title = file_manager.sanitize_m3u_field(item.title) or "Untitled"
+                    label = f"{safe_artist} - {safe_title}" if safe_artist else safe_title
+                    rel = file_manager.sanitize_m3u_path_line(
+                        dest_p.relative_to(m3u_base).as_posix()
+                    )
                     lines.append(f"#EXTINF:{dur},{label}")
                     lines.append(rel)
                 m3u_file.write_text("\n".join(lines) + "\n", encoding="utf-8")

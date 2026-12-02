@@ -118,6 +118,10 @@ def get_system_status(
 
 
 def _create_sqlite_backup(src_db: Path, dest_dir: Path, prefix: str = "aac") -> Path:
+    if not src_db.is_file():
+        from app.core.errors import NotFoundError
+
+        raise NotFoundError(code="DB_NOT_FOUND", message="Active database file does not exist.")
     dest_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S-%f")
     dest_path = (dest_dir / f"{prefix}-{stamp}.db").resolve()
@@ -191,11 +195,38 @@ def restore_backup(
     # Validate SQLite integrity and schema version before replacing active database
     try:
         chk_conn = sqlite3.connect(str(candidate), timeout=10)
+        required_tables = {
+            "jobs",
+            "media_items",
+            "playlists",
+            "playlist_items",
+            "conversion_profiles",
+            "download_history",
+            "usb_transfer_history",
+            "settings",
+        }
         try:
+            queue_mgr = getattr(request.app.state, "queue", None)
+            if queue_mgr is not None and queue_mgr.has_active_jobs():
+                from app.core.errors import ConflictError
+
+                raise ConflictError(
+                    code="QUEUE_BUSY",
+                    message="Cannot restore backup while conversion jobs are active.",
+                )
             integrity = chk_conn.execute("PRAGMA integrity_check;").fetchone()[0]
             version = int(chk_conn.execute("PRAGMA user_version;").fetchone()[0])
+            table_rows = chk_conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table';"
+            ).fetchall()
+            present_tables = {row[0] for row in table_rows}
         finally:
             chk_conn.close()
+        if not required_tables.issubset(present_tables):
+            raise ValidationAppError(
+                code="INVALID_BACKUP_SCHEMA",
+                message="Backup database is missing required application tables.",
+            )
     except sqlite3.DatabaseError as exc:
         raise ValidationAppError(
             code="CORRUPT_BACKUP",

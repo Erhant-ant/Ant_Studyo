@@ -73,6 +73,24 @@ class QueueManager:
     def notify(self) -> None:
         self._wake_event.set()
 
+    def has_active_jobs(self) -> bool:
+        """Return True if any worker task or non-terminal DB job is currently active."""
+        if any(not task.done() for task in self._active_tasks.values()):
+            return True
+        from sqlalchemy import select
+
+        active_statuses = (
+            "pending",
+            "analyzing",
+            "downloading",
+            "converting",
+            "writing_metadata",
+            "verifying",
+        )
+        with self.db_mgr.session_factory() as db:
+            row = db.scalar(select(Job.id).where(Job.status.in_(active_statuses)).limit(1))
+            return row is not None
+
     def cancel_job(self, job_id: str) -> str:
         """Cancel a pending or active job. Returns updated status."""
         cancel_ev = self._cancel_events.get(job_id)

@@ -125,6 +125,25 @@ def sanitize_component(
     return candidate
 
 
+_M3U_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f\u2028\u2029]+")
+
+
+def sanitize_m3u_field(value: str | None) -> str:
+    """Strip newlines and control characters from M3U metadata fields."""
+    cleaned = _M3U_CONTROL_RE.sub(" ", value or "")
+    return " ".join(cleaned.split())
+
+
+def sanitize_m3u_path_line(value: str) -> str:
+    """Ensure an M3U track path entry stays on a single line and cannot act as a #EXT directive."""
+    cleaned = _M3U_CONTROL_RE.sub(" ", value or "").strip()
+    if not cleaned:
+        return "track.mp3"
+    if cleaned.startswith("#"):
+        return f"./{cleaned}"
+    return cleaned
+
+
 def render_template(
     template: FilenameTemplate,
     *,

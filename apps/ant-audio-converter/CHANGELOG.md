@@ -2,7 +2,20 @@
 
 Bu dosya **Ant Audio Converter** projesindeki önemli değişiklikleri [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) formatında kayıt altına alır.
 
-## [Unreleased]
+## [1.1.0] - 2026-12-02
+
+### Added
+- **Ant Studyo Marka Favicon & İkon Paketi:** Uygulama logosuyla uyumlu vector `favicon.svg`, anti-aliased `favicon.png`, PWA maskable ikonları ve çoklu çözünürlüklü Windows `app_icon.ico` oluşturuldu.
+- **Ruff Bandit (`S`) Güvenlik Denetimi:** `pyproject.toml` içinde otomatik statik güvenlik kuralları ve 6 yeni güvenlik/yedekleme regresyon testi eklendi.
+
+### Security
+- `playlists.py` ve `usb_manager.py` M3U çıktılarında satır sonu / `#EXT` enjeksiyon koruması (`sanitize_m3u_field`, `sanitize_m3u_path_line`) eklendi.
+- `POST /api/v1/jobs/export-zip` uç noktasında yasaklı sistem/proje yolu denetimi (`is_forbidden_path`) ve 2 GiB toplam boyut sınırı eklendi.
+- `POST /api/v1/system/restore` için aktif kuyruk engeli (`409 QUEUE_BUSY`) ve 8 zorunlu SQLite tablo doğrulaması eklendi.
+- `updater.py` geri alma sürüm işaretçisi (`ytdlp_prev_version.txt`) doğrulaması sıkılaştırıldı.
+- `security.py` CSP (`object-src 'none'`, `base-uri 'self'`, `form-action 'self'`), `Permissions-Policy`, `/api/v1/session` için `Cache-Control: no-store` ve `library.py` içinde tam `%SystemRoot%\explorer.exe` yolu sertleştirildi.
+
+## [1.0.0] - 2026-12-01
 
 ### Added
 - Phase 0 tamamlandı: Monorepo dizin yapısı oluşturuldu, mevcut Flutter şablonu `frontend/` dizinine taşındı.

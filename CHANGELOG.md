@@ -2,6 +2,21 @@
 
 All notable changes across the **Ant_Studyo** monorepo are documented here following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-02
+
+### Added
+- **Brand Identity & Icons:** Added vector `favicon.svg`, multi-resolution anti-aliased `favicon.png`, PWA icons (`Icon-192.png`, `Icon-512.png`, maskable variants), and Windows `app_icon.ico` matching the **Ant Studyo** acoustic waveform emblem (`#7C3AED` → `#06B6D4` gradient rim + `#0B1019` studio card).
+- **Automated Release Packaging:** Added `.github/workflows/release.yml` to build and attach precompiled offline Web UI packages + `SHA256SUMS.txt` on GitHub Releases.
+- **Automated Security Static Analysis:** Enabled `flake8-bandit` (`S`) security lint rules across `apps/ant-audio-converter/backend/pyproject.toml` and expanded `scripts/verify-repo.ps1` hygiene scans to cover `.svg` and `.html` assets.
+- Added 6 new regression security & backup integrity tests in `test_security.py` and `test_backup.py`.
+
+### Security
+- **M3U Directive Injection Fix:** Sanitized playlist names, artist/title tags, and track lines via shared `sanitize_m3u_field` / `sanitize_m3u_path_line` helpers in both `playlists.py` (`/m3u`) and `usb_manager.py` (`AntAudio.m3u8`).
+- **ZIP Export Enforcement:** Added `is_forbidden_path` checks and a 2 GiB export cap to `POST /api/v1/jobs/export-zip`.
+- **SQLite Restore Integrity:** Prevented backup restores (`POST /api/v1/system/restore`) while queue jobs are active (`409 QUEUE_BUSY`) and verified all 8 required application schema tables exist before overwriting `ant_audio.db`.
+- **Rollback Version Validation:** Strictly validated `ytdlp_prev_version.txt` version markers in `updater.py` before invoking `uv pip install`.
+- **Browser & Explorer Hardening:** Added `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `Permissions-Policy`, `X-Permitted-Cross-Domain-Policies: none`, `Cache-Control: no-store` on `/api/v1/session`, and resolved Windows `explorer.exe` via `%SystemRoot%`.
+
 ## [1.0.0] - 2026-12-01
 
 ### Added

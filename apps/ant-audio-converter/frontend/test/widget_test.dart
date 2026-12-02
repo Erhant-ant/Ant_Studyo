@@ -207,7 +207,7 @@ List<JobModel> _sampleJobs() => const [
   when(() => mockApi.getSystemStatus()).thenAnswer(
     (_) async => const SystemStatusModel(
       appName: 'Ant Audio Converter',
-      appVersion: '1.0.0',
+      appVersion: '1.1.0',
       pythonVersion: '3.13.16',
       platform: 'Windows 11',
       tools: {

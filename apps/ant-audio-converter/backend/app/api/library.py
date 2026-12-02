@@ -479,7 +479,12 @@ def open_media_folder(
         )
 
     if sys.platform == "win32":
-        subprocess.Popen(["explorer.exe", f"/select,{file_path}"], shell=False)
+        import os
+
+        win_dir = Path(os.environ.get("SystemRoot", r"C:\Windows"))
+        explorer_exe = (win_dir / "explorer.exe").resolve()
+        explorer_bin = str(explorer_exe) if explorer_exe.is_file() else "explorer.exe"
+        subprocess.Popen([explorer_bin, f"/select,{file_path}"], shell=False)
     return {"status": "opened", "path": str(file_path.parent)}
 
 
