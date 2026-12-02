@@ -1,0 +1,36 @@
+# Python / Backend
+backend/.venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local storage & runtime data (preserve folder structure)
+storage/**
+!storage/
+!storage/*/
+!storage/*/.gitkeep
+
+# Local bundled tools & downloaded archives
+tools/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Build & distribution artifacts
+frontend/build/
+dist/
+build/
+*.spec
+
+# Logs & OS artifacts
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

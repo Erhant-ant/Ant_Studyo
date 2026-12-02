@@ -1,0 +1,35 @@
+{
+    "name": "Ant Audio Converter",
+    "short_name": "Ant Audio",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#0B1019",
+    "theme_color": "#7C3AED",
+    "description": "Ant Studyo yerel medya dönüştürme ve müzik arşiv yönetimi.",
+    "orientation": "any",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

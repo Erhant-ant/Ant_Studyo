@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    name: Repo Hygiene & Security Scan
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run repository hygiene check
+        shell: pwsh
+        run: .\scripts\verify-repo.ps1
+
+  detect-changes:
+    name: Detect Changed Apps
+    runs-on: ubuntu-latest
+    outputs:
+      audio_backend: ${{ steps.filter.outputs.audio_backend }}
+      audio_frontend: ${{ steps.filter.outputs.audio_frontend }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            audio_backend:
+              - 'apps/ant-audio-converter/backend/**'
+              - '.github/workflows/ci.yml'
+            audio_frontend:
+              - 'apps/ant-audio-converter/frontend/**'
+              - '.github/workflows/ci.yml'
+
+  ant-audio-converter-backend:
+    name: ant-audio-converter / Backend (Ruff & Pytest)
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.audio_backend == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@v5
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Install SHA-256 verified FFmpeg & FFprobe
+        shell: pwsh
+        run: .\apps\ant-audio-converter\scripts\install-ffmpeg.ps1
+      - name: Install Python dependencies & run checks
+        shell: pwsh
+        run: |
+          Set-Location apps\ant-audio-converter\backend
+          uv venv .venv --python 3.13
+          uv pip install --python .venv\Scripts\python.exe -r requirements.txt -r requirements-dev.txt
+          .venv\Scripts\python.exe -m ruff check app tests
+          .venv\Scripts\python.exe -m pytest -q
+
+  ant-audio-converter-frontend:
+    name: ant-audio-converter / Frontend (Flutter Analyze, Test & Web Build)
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.audio_frontend == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: 'stable'
+          cache: true
+      - name: Analyze, test, and build offline Web bundle
+        working-directory: apps/ant-audio-converter/frontend
+        run: |
+          flutter pub get
+          flutter gen-l10n
+          flutter analyze
+          flutter test
+          flutter build web --release --no-web-resources-cdn

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability (Private)
+    url: https://github.com/Erhant-ant/Ant_Studyo/security/advisories/new
+    about: Report security vulnerabilities privately without exposing details publicly.
+  - name: Roadmap & Planned Apps
+    url: https://github.com/Erhant-ant/Ant_Studyo/blob/main/docs/ROADMAP.md
+    about: Check upcoming free local alternatives before requesting a new application.

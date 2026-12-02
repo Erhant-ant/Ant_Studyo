@@ -1,0 +1,37 @@
+name: "Bug Report"
+description: "Report a bug in an Ant Studyo application."
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: app_name
+    attributes:
+      label: Affected Application
+      options:
+        - ant-audio-converter
+        - ant-pdf-studio
+        - ant-image-forge
+        - ant-devbox
+        - ant-filedrop
+        - suite-scripts / docs
+    validations:
+      required: true
+  - type: input
+    id: os_version
+    attributes:
+      label: OS & Browser
+      placeholder: "e.g., Windows 11 24H2 + Chrome 158"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      placeholder: "1. Go to ...\n2. Click ...\n3. Observe ..."
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Error Message or Logs
+      render: text

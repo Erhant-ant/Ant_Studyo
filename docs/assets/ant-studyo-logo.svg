@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Ant Studyo Logo">
+  <defs>
+    <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#0B1019"/>
+  <rect x="2" y="2" width="124" height="124" rx="26" fill="none" stroke="#202938" stroke-width="3"/>
+  <rect x="24" y="52" width="10" height="24" rx="5" fill="url(#logoGrad)"/>
+  <rect x="41" y="36" width="10" height="56" rx="5" fill="url(#logoGrad)"/>
+  <rect x="59" y="22" width="10" height="84" rx="5" fill="url(#logoGrad)"/>
+  <rect x="77" y="40" width="10" height="48" rx="5" fill="url(#logoGrad)"/>
+  <rect x="95" y="54" width="10" height="20" rx="5" fill="url(#logoGrad)"/>
+</svg>

@@ -1,0 +1,23 @@
+name: "Feature Request"
+description: "Propose an improvement to an existing Ant Studyo app."
+title: "[Feat]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: app_name
+    attributes:
+      label: Target Application
+      options:
+        - ant-audio-converter
+        - ant-pdf-studio
+        - ant-image-forge
+        - ant-devbox
+        - ant-filedrop
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Feature Description & Benefit
+    validations:
+      required: true

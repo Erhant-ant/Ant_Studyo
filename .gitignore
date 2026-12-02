@@ -1,0 +1,48 @@
+# Ant Studyo Monorepo Ignore Rules
+
+# Python / Virtual Environments
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+**/.pytest_cache/
+.ruff_cache/
+**/.ruff_cache/
+.coverage
+htmlcov/
+
+# Flutter / Dart Build & Tooling Caches
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/frontend/build/
+apps/*/frontend/ephemeral/
+apps/*/frontend/windows/flutter/ephemeral/
+apps/*/frontend/linux/flutter/ephemeral/
+apps/*/frontend/macos/Flutter/ephemeral/
+**/coverage/
+
+# Local Binary Tools, Packaging Artifacts & Runtime Data
+apps/*/tools/
+apps/*/dist/
+apps/*/build/
+*.spec
+apps/*/storage/**
+!apps/*/storage/
+!apps/*/storage/*/
+!apps/*/storage/*/.gitkeep
+
+# Secrets & Local Environment
+.env
+**/.env
+.env.*
+!**/.env.example
+
+# Logs & OS Metadata
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

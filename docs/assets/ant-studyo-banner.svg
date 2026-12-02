@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Ant Studyo — Free Local-First Open-Source Software Suite">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1019"/>
+      <stop offset="55%" stop-color="#151D2B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+    <radialGradient id="glowLeft" cx="18%" cy="45%" r="40%">
+      <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#7C3AED" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowRight" cx="85%" cy="55%" r="35%">
+      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#06B6D4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="320" rx="20" fill="url(#bgGrad)"/>
+  <rect width="1200" height="320" rx="20" fill="url(#glowLeft)"/>
+  <rect width="1200" height="320" rx="20" fill="url(#glowRight)"/>
+  <rect x="1" y="1" width="1198" height="318" rx="19" fill="none" stroke="#202938" stroke-width="2"/>
+
+  <!-- Subtle Waveform Grid Decoration -->
+  <g opacity="0.18" fill="url(#accentGrad)">
+    <rect x="920" y="128" width="10" height="64" rx="5"/>
+    <rect x="942" y="96" width="10" height="128" rx="5"/>
+    <rect x="964" y="68" width="10" height="184" rx="5"/>
+    <rect x="986" y="106" width="10" height="108" rx="5"/>
+    <rect x="1008" y="80" width="10" height="160" rx="5"/>
+    <rect x="1030" y="116" width="10" height="88" rx="5"/>
+    <rect x="1052" y="92" width="10" height="136" rx="5"/>
+    <rect x="1074" y="130" width="10" height="60" rx="5"/>
+    <rect x="1096" y="112" width="10" height="96" rx="5"/>
+    <rect x="1118" y="140" width="10" height="40" rx="5"/>
+  </g>
+
+  <!-- Brand Mark -->
+  <g transform="translate(76, 84)">
+    <rect width="144" height="144" rx="32" fill="#151D2B" stroke="url(#accentGrad)" stroke-width="3"/>
+    <rect x="28" y="58" width="12" height="28" rx="6" fill="url(#accentGrad)"/>
+    <rect x="48" y="40" width="12" height="64" rx="6" fill="url(#accentGrad)"/>
+    <rect x="68" y="24" width="12" height="96" rx="6" fill="url(#accentGrad)"/>
+    <rect x="88" y="44" width="12" height="56" rx="6" fill="url(#accentGrad)"/>
+    <rect x="108" y="60" width="12" height="24" rx="6" fill="url(#accentGrad)"/>
+  </g>
+
+  <!-- Title & Tagline -->
+  <text x="254" y="138" fill="#F8FAFC" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="58" font-weight="800" letter-spacing="-1">
+    ANT STUDYO
+  </text>
+  <text x="256" y="182" fill="#06B6D4" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="22" font-weight="600">
+    Free, Local-First Open-Source Alternatives to Paid Tools
+  </text>
+  <text x="256" y="218" fill="#94A3B8" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="16" font-weight="400">
+    Zero Subscriptions • Zero Cloud Lock-in • Zero Ads • Privacy-First Desktop &amp; Localhost Web Apps
+  </text>
+</svg>

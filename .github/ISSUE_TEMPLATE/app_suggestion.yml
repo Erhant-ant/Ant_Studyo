@@ -1,0 +1,30 @@
+name: "Suggest a Paid App Replacement"
+description: "Suggest a paid app or website to rebuild as a free, local, open-source Ant Studyo tool."
+title: "[App Idea]: "
+labels: ["enhancement", "app-idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tell us which subscription tool, desktop shareware, or ad-heavy website should have a free, local-first Ant Studyo alternative!
+  - type: input
+    id: paid_tool
+    attributes:
+      label: Paid / Ad-Riddled Tool or Website
+      placeholder: "e.g., SmallPDF, TinyPNG, paid Loom recorder..."
+    validations:
+      required: true
+  - type: textarea
+    id: core_features
+    attributes:
+      label: Essential Features Needed Offline / Locally
+      placeholder: "List the core workflows you rely on most."
+    validations:
+      required: true
+  - type: checkboxes
+    id: compliance
+    attributes:
+      label: Open-Source & Legal Fit
+      options:
+        - label: This workflow operates on personal/local files or lawful open sources without bypassing DRM, paywalls, or anti-bot gates.
+          required: true

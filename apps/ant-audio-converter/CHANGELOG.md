@@ -1,0 +1,24 @@
+# Changelog
+
+Bu dosya **Ant Audio Converter** projesindeki önemli değişiklikleri [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) formatında kayıt altına alır.
+
+## [Unreleased]
+
+### Added
+- Phase 0 tamamlandı: Monorepo dizin yapısı oluşturuldu, mevcut Flutter şablonu `frontend/` dizinine taşındı.
+- Yerel FFmpeg/FFprobe (`tools/ffmpeg/bin`) SHA-256 doğrulamalı kurulum betiği (`scripts/install-ffmpeg.ps1`) eklendi ve çalıştırıldı.
+- Python 3.13 sanal ortamı (`backend/.venv`) ve hash doğrulamalı kilitli bağımlılıklar (`requirements.txt`, `requirements-dev.txt`) oluşturuldu.
+- Mimari dokümantasyon (`ARCHITECTURE.md`), görev takip listesi (`docs/TASKS.md`) ve `.env.example` eklendi.
+- Phase 1 tamamlandı: FastAPI uygulama çekirdeği, yapılandırma, log maskeleme, standart hata zarfları ve Windows Known Folder destekli yol güvenliği eklendi.
+- SQLite `PRAGMA user_version` migration sistemi (8 tablo, indeksler, foreign key ve yerleşik profil seed) ile yedekleme/geri yükleme uç noktaları oluşturuldu.
+- Yerel güvenlik katmanı (`127.0.0.1` bağlama, `TrustedHostMiddleware`, `OriginGuardMiddleware`, `X-AAC-Token`, HMAC URL imzalama, CSP/nosniff/COOP başlıkları) ve çekirdek REST API uç noktaları geliştirildi.
+- `services/tools.py` ile FFmpeg/FFprobe/Deno/yt-dlp keşfi ve `shell=False` alt süreç çalıştırıcı eklendi.
+- Phase 2 tamamlandı: FFprobe medya analizi, SSRF korumalı YouTube URL politikası, izole `yt-dlp` analiz/indirici, FFmpeg çoklu format dönüştürme motoru (`mp3`, `wav`, `flac`, `m4a`, `aac`, `ogg`, `opus`, `Car Audio Compatibility`, `loudnorm` + `-ar`, sessizlik kesme, stream copy, FFprobe çıktı doğrulama) eklendi.
+- Mutagen tabanlı metadata yazıcı (`ID3v2.3`, `ID3v1`, MP4, FLAC, Vorbis, Opus, WAV) ve kapak hazırlama eklendi.
+- Windows uyumlu dosya yöneticisi, akış tabanlı dosya yükleme (`/api/v1/media/upload`), dönüştürme işlem hattı (`pipeline.py`) ve AsyncIO/thread kuyruk yöneticisi (`queue_manager.py`) eklendi.
+- Phase 3 tamamlandı: Flutter Web & masaüstü uyumlu Material 3 arayüzü (`#0B1019`/`#151D2B`/`#202938`, `#7C3AED`, `#06B6D4`), Dark/Light/System tema, paketli Inter v4.1 yazı tipi, Ant Studyo ses dalgası logosu, TR/EN ARB yerelleştirme, 10 rotalı `GoRouter` ve daraltılabilir `AppShell`, Dashboard, Dönüştürücü, Geçmiş, Ayarlar ve Sistem Durumu ekranları eklendi.
+- Phase 4 tamamlandı: Gerçek zamanlı WebSocket iş kuyruğu akışı (`/api/v1/ws/jobs`), toplu URL/playlist analizi (`/media/analyze-batch`), toplu kuyruğa ekleme/sıralama/yeniden deneme ve akış tabanlı ZIP dışa aktarma (`POST /jobs/export-zip`) eklendi.
+- Phase 5 tamamlandı: Müzik Kütüphanesi (liste/grid, arama, faset filtreleme, eksik dosya tespiti, çöp kutusu/kalıcı silme), tekli ve toplu Mutagen metadata editörü, Oynatma Listeleri CRUD/sıralama/M3U ve HTTP `Range` (206) destekli `MiniAudioPlayerBar` eklendi.
+- Phase 6 tamamlandı: Windows `DRIVE_REMOVABLE` USB bellek algılama (`usb_manager.py`), FAT32 & boş alan denetimi, araç uyumluluk aktarım seçenekleri, SHA-256 aktarım doğrulaması ve USB aktarım geçmişi eklendi.
+- Phase 7 tamamlandı: Güvenli `yt-dlp`/`FFmpeg` güncelleyici (`updater.py` + rollback), sıkı CSP ve Windows MIME sabitleme (`main.py`), kapsamlı güvenlik/performans testleri (`test_security_and_perf.py`) eklendi.
+- Phase 8 tamamlandı: `scripts/{setup.ps1,build.ps1,start.ps1,stop.ps1,update.ps1}` ve `start.bat`, `--no-web-resources-cdn` Flutter Web üretim derlemesi, PyInstaller Windows EXE (`dist/AntAudioConverter/AntAudioConverter.exe`) doğrulaması ve `README.md`/`ARCHITECTURE.md`/faz raporları tamamlandı.
