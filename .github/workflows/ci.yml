@@ -19,7 +19,7 @@ jobs:
     name: Repo Hygiene & Security Scan
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run repository hygiene check
         shell: pwsh
         run: .\scripts\verify-repo.ps1
@@ -31,7 +31,7 @@ jobs:
       audio_backend: ${{ steps.filter.outputs.audio_backend }}
       audio_frontend: ${{ steps.filter.outputs.audio_frontend }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v3
         id: filter
         with:
@@ -49,7 +49,7 @@ jobs:
     if: ${{ needs.detect-changes.outputs.audio_backend == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
@@ -75,7 +75,7 @@ jobs:
     if: ${{ needs.detect-changes.outputs.audio_frontend == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.1'
