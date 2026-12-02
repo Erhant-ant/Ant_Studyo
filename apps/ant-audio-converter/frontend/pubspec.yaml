@@ -17,7 +17,7 @@ dependencies:
   dio: ^5.11.1
   web_socket_channel: ^3.0.3
   audioplayers: ^6.8.1
-  intl: ^0.20.2
+  intl: ^0.20.3
   file_picker: ^13.4.1
   desktop_drop: ^0.8.4
   shared_preferences: ^2.5.6
