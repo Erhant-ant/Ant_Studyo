@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.0] - 2026-12-07
+### Added
+- **Phase 4 — Extended Format Codecs (`src/core/formats/extendedCodecs.ts`):**
+  - **OpenDocument Text (`.odt`)** native client-side import (Zip Bomb & path traversal audited) and export compatible with LibreOffice Writer and Microsoft Word.
+  - **DRM-Free EPUB 3 (`.epub`)** sanitized multi-chapter reader tab (all XHTML scripts/event handlers stripped) + EPUB 3 e-book exporter.
+  - **Rich Text Format (`.rtf`)** Unicode-safe exporter supporting full Turkish (`ğüşiöçĞÜŞİÖÇ`) escapes.
+  - **CSV / TSV** structured table preview tab + one-click import as editable Word/Tiptap table.
+- **Phase 3B — Advanced PDF Page Operations (`src/core/pdf/pdfAdvancedPages.ts`):**
+  - **Odd / Even Page Splitter**, **2-Up Landscape Sheet Imposition** (safely handles blank pages without `/Contents`), **Book Two-Page Spread Splitter**, and **Blank & Duplicate Page Audit Detector**, all wired into the **Advanced Pages** tab of `PdfToolsDialog`.
+- **Phase 7 — Professional Forms, Signatures, Physical Redaction, Batch Queue & Opt-In AI:**
+  - **Interactive PDF AcroForms (`pdfForms.ts`, `FormsSignDialog.tsx`):** Inspect, validate required fields, fill, export CSV, flatten (removing all editable widgets), and create new interactive fields (text, checkbox, dropdown, radio, date, signature box).
+  - **Visual Signatures & ECDSA P-256 Cryptographic Integrity Seal (`pdfSignatures.ts`):** Draw/upload/type visual signature stamps + offline WebCrypto ECDSA P-256 / SHA-256 tamper-detection seal (detects 1-byte edits mathematically) with explicit legal transparency disclaimer distinguishing local seals from Turkish Law 5070 e-İmza / eIDAS QES.
+  - **Verified Physical Redaction & PII Scanner (`pdfRedaction.ts`, `RedactionDialog.tsx`):** Detects Turkish T.C. Kimlik No (official 11-digit checksum), Turkish IBAN, email, mobile phone, Luhn payment cards, and Turkish-insensitive custom terms; physically rasterizes redacted pages with opaque black pixel masks, destroys underlying text streams + Info/XMP metadata + JavaScript/attachments, and runs a post-redaction binary + PDF.js clean audit (`VERIFIED CLEAN`).
+  - **Concurrent Batch Queue Manager (`batchQueue.ts`, `BatchManagerDialog.tsx`):** 1–4 worker concurrency, pause/resume/cancel, per-file error isolation, retry failed, non-destructive batch sanitize/watermark/page numbers/text extract/merge/custom rename pattern with ZIP archive output.
+  - **Strictly Opt-In AI Assistant (`aiConnector.ts`, `AiAssistantDialog.tsx`):** 100% disabled by default; supports local Ollama/LM Studio and opt-in OpenAI/Gemini/Anthropic with WebCrypto AES-GCM-256 + PBKDF2 (100,000 iterations) API key vault, `<untrusted_document_data>` prompt-injection delimiters, explicit per-action user consent, single-origin host permission prompt in MV3, and clear `[AI]` labeling on approved inserts.
+- **Verification:**
+  - Expanded Vitest suite to **50/50 passing tests** across 8 suites and **17/17 Microsoft Edge E2E checks** with zero console or CSP errors.
+
 ## [0.5.0] - 2026-12-07
 ### Added
 - **Phase 5 — 100% Offline TR+EN OCR & Scanned Document Engine:**

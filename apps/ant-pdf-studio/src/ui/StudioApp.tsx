@@ -4,6 +4,15 @@ import { BRAND } from '../config/brand';
 import { I18nProvider, useI18n, type LocaleCode } from '../i18n';
 import { platformAdapter } from '../platform/adapter';
 import { formatRegistry } from '../core/formats/registry';
+import {
+  exportEditorToEpub,
+  exportEditorToOdt,
+  exportEditorToRtf,
+  importEpubReadable,
+  importOdtEditable,
+  parseDelimitedTable,
+  registerExtendedFormatAdapters,
+} from '../core/formats/extendedCodecs';
 import { loadPdfFromBytes } from '../core/pdf/pdfViewerEngine';
 import { generateSampleAcademicPdf, sanitizePdfMetadataAndActions } from '../core/pdf/pdfTools';
 import {
@@ -91,6 +100,10 @@ import { OcrStudioDialog } from './ocr/OcrStudioDialog';
 import { LiteratureMatrixModal } from './research/LiteratureMatrixModal';
 import { VisualResearchBoardModal } from './research/VisualResearchBoardModal';
 import { DocumentCompareModal } from './research/DocumentCompareModal';
+import { FormsSignDialog } from './pro/FormsSignDialog';
+import { RedactionDialog } from './pro/RedactionDialog';
+import { BatchManagerDialog } from './pro/BatchManagerDialog';
+import { AiAssistantDialog } from './pro/AiAssistantDialog';
 import { TopMenuBar, type TopMenuDefinition } from './TopMenuBar';
 import { LeftSidebar } from './sidebar/LeftSidebar';
 import { PdfViewerPane } from './viewer/PdfViewerPane';
@@ -115,6 +128,9 @@ import type {
   TransferRequest,
   ViewerLayoutMode,
 } from './types';
+
+// Register Phase 4 extended format adapters (ODT, EPUB, RTF, CSV/TSV) once at module load
+registerExtendedFormatAdapters();
 
 const StudioInner: React.FC<{
   initialTheme: ThemeMode;
@@ -170,6 +186,10 @@ const StudioInner: React.FC<{
   const [matrixDialogOpen, setMatrixDialogOpen] = useState(false);
   const [boardDialogOpen, setBoardDialogOpen] = useState(false);
   const [compareDialogOpen, setCompareDialogOpen] = useState(false);
+  const [formsSignDialogOpen, setFormsSignDialogOpen] = useState(false);
+  const [redactionDialogOpen, setRedactionDialogOpen] = useState(false);
+  const [batchDialogOpen, setBatchDialogOpen] = useState(false);
+  const [aiDialogOpen, setAiDialogOpen] = useState(false);
   const [securityDialogOpen, setSecurityDialogOpen] = useState(false);
   const [editingSource, setEditingSource] = useState<SourceMetadata | null>(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -430,8 +450,109 @@ const StudioInner: React.FC<{
         return;
       }
 
+      // ODT editable import directly into working editor
+      if (formatId === 'odt') {
+        setActiveTaskLabel(`ODT: ${name}`);
+        try {
+          const { html, warnings } = await importOdtEditable(bytes);
+          const now = Date.now();
+          const stem = name.replace(/\.odt$/i, '');
+          const newDoc: WorkingDocumentRecord = {
+            id: createId('doc'),
+            workspaceId: activeWorkspace.id,
+            title: stem,
+            content: { type: 'doc', content: [{ type: 'paragraph' }] },
+            pageSetup: { ...DEFAULT_PAGE_SETUP },
+            wordCount: 0,
+            charCount: 0,
+            createdAt: now,
+            updatedAt: now,
+          };
+          await saveWorkingDocument(newDoc);
+          setWorkingDocs((prev) => [newDoc, ...prev]);
+          setActiveDocId(newDoc.id);
+          setShowRightEditor(true);
+          requestAnimationFrame(() => {
+            editorRef.current?.setHtmlContent(html);
+          });
+          notify(warnings.length > 0 ? `${t.common.success} (${warnings[0]})` : `${t.common.success}: ${name}`);
+        } catch (err) {
+          notify(`${t.common.error}: ${err instanceof Error ? err.message : String(err)}`);
+        } finally {
+          setActiveTaskLabel(null);
+        }
+        return;
+      }
+
       const fileHash = await sha256Hex(bytes);
       const docId = opts?.existingDocId ?? createId('pdf');
+
+      // DRM-free EPUB sanitized multi-chapter reader tab
+      if (formatId === 'epub') {
+        setActiveTaskLabel(`EPUB: ${name}`);
+        try {
+          const epub = await importEpubReadable(bytes);
+          const tab: OpenDocumentTab = {
+            docId,
+            name: epub.title ? `${epub.title} (${name})` : name,
+            formatId: 'epub',
+            mimeType: 'application/epub+zip',
+            fileHash,
+            bytes,
+            previewHtml: epub.combinedHtml,
+            previewText: epub.combinedText,
+            currentPage: 1,
+            zoom: 1,
+            rotation: 0,
+            openedAt: Date.now(),
+          };
+          setTabs((prev) => [...prev, tab]);
+          setActiveTabId(docId);
+          notify(`${t.common.success}: ${epub.chapters.length} ch.`);
+        } catch (err) {
+          notify(`${t.common.error}: ${err instanceof Error ? err.message : String(err)}`);
+        } finally {
+          setActiveTaskLabel(null);
+        }
+        return;
+      }
+
+      // CSV / TSV structured table preview + 1-click editable table import
+      if (formatId === 'csv') {
+        const text = new TextDecoder('utf-8').decode(bytes);
+        const delimiter = name.toLowerCase().endsWith('.tsv') ? '\t' : ',';
+        const rows = parseDelimitedTable(text, delimiter);
+        const esc = (s: string) =>
+          s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const tableHtml =
+          rows.length > 0
+            ? `<table><tbody>${rows
+                .map(
+                  (r, ri) =>
+                    `<tr>${r
+                      .map((c) => (ri === 0 ? `<th>${esc(c)}</th>` : `<td>${esc(c)}</td>`))
+                      .join('')}</tr>`,
+                )
+                .join('')}</tbody></table>`
+            : '<p></p>';
+        const tab: OpenDocumentTab = {
+          docId,
+          name,
+          formatId: 'csv',
+          mimeType: delimiter === '\t' ? 'text/tab-separated-values' : 'text/csv',
+          fileHash,
+          bytes,
+          previewText: text,
+          previewHtml: sanitizeHtmlToString(tableHtml),
+          currentPage: 1,
+          zoom: 1,
+          rotation: 0,
+          openedAt: Date.now(),
+        };
+        setTabs((prev) => [...prev, tab]);
+        setActiveTabId(docId);
+        return;
+      }
 
       // PDF opening
       if (formatId === 'pdf') {
@@ -764,6 +885,64 @@ const StudioInner: React.FC<{
     }
   };
 
+  const handleExportOdt = async () => {
+    if (!activeDoc || !editorRef.current) return;
+    setActiveTaskLabel('ODT Export');
+    try {
+      const bytes = await exportEditorToOdt(editorRef.current.getJson(), activeDoc.title);
+      await platformAdapter.saveBlob(
+        new Blob([new Uint8Array(bytes)], { type: 'application/vnd.oasis.opendocument.text' }),
+        {
+          suggestedName: `${activeDoc.title}.odt`,
+          mimeType: 'application/vnd.oasis.opendocument.text',
+          extension: '.odt',
+        },
+      );
+      notify(t.common.success);
+    } catch (err) {
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+        notify(`${t.common.error}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    } finally {
+      setActiveTaskLabel(null);
+    }
+  };
+
+  const handleExportRtf = async () => {
+    if (!activeDoc || !editorRef.current) return;
+    const rtf = exportEditorToRtf(editorRef.current.getJson(), activeDoc.title);
+    await platformAdapter.saveBlob(new Blob([rtf], { type: 'application/rtf;charset=utf-8' }), {
+      suggestedName: `${activeDoc.title}.rtf`,
+      mimeType: 'application/rtf',
+      extension: '.rtf',
+    });
+    notify(t.common.success);
+  };
+
+  const handleExportEpub = async () => {
+    if (!activeDoc || !editorRef.current) return;
+    setActiveTaskLabel('EPUB Export');
+    try {
+      const bytes = await exportEditorToEpub(
+        editorRef.current.getHtml(),
+        activeDoc.title,
+        locale.slice(0, 2),
+      );
+      await platformAdapter.saveBlob(new Blob([new Uint8Array(bytes)], { type: 'application/epub+zip' }), {
+        suggestedName: `${activeDoc.title}.epub`,
+        mimeType: 'application/epub+zip',
+        extension: '.epub',
+      });
+      notify(t.common.success);
+    } catch (err) {
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+        notify(`${t.common.error}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    } finally {
+      setActiveTaskLabel(null);
+    }
+  };
+
   const handleExportTextFormat = async (kind: 'md' | 'html' | 'txt') => {
     if (!activeDoc || !editorRef.current) return;
     const json = editorRef.current.getJson();
@@ -897,6 +1076,9 @@ const StudioInner: React.FC<{
           { id: 'new-doc', label: t.menu.newWorkingDoc, onSelect: () => handleCreateWorkingDoc() },
           { id: 'snap', label: t.menu.saveSnapshot, shortcut: 'Ctrl+S', separatorBefore: true, onSelect: () => void handleSaveManualSnapshot() },
           { id: 'exp-docx', label: t.menu.exportDocx, separatorBefore: true, onSelect: () => void handleExportDocx() },
+          { id: 'exp-odt', label: t.menu.exportOdt, onSelect: () => void handleExportOdt() },
+          { id: 'exp-rtf', label: t.menu.exportRtf, onSelect: () => void handleExportRtf() },
+          { id: 'exp-epub', label: t.menu.exportEpub, onSelect: () => void handleExportEpub() },
           { id: 'exp-pdf', label: t.menu.exportPdf, onSelect: () => void handleExportPdf() },
           { id: 'exp-md', label: t.menu.exportMarkdown, onSelect: () => void handleExportTextFormat('md') },
           { id: 'exp-html', label: t.menu.exportHtml, onSelect: () => void handleExportTextFormat('html') },
@@ -982,6 +1164,8 @@ const StudioInner: React.FC<{
         items: [
           { id: 'conv-docx-in', label: t.menu.convertDocxToEditor, onSelect: () => fileInputRef.current?.click() },
           { id: 'conv-docx-out', label: t.menu.exportDocx, onSelect: () => void handleExportDocx() },
+          { id: 'conv-odt-out', label: t.menu.exportOdt, onSelect: () => void handleExportOdt() },
+          { id: 'conv-epub-out', label: t.menu.exportEpub, onSelect: () => void handleExportEpub() },
           { id: 'conv-pdf-out', label: t.menu.exportPdf, onSelect: () => void handleExportPdf() },
           { id: 'conv-img-pdf', label: t.menu.convertImagesToPdf, separatorBefore: true, onSelect: () => setPdfToolsDialog({ open: true, tab: 'images' }) },
         ],
@@ -995,6 +1179,9 @@ const StudioInner: React.FC<{
           { id: 'tool-pages', label: t.menu.pdfPageManager, onSelect: () => setPdfToolsDialog({ open: true, tab: 'pages' }) },
           { id: 'tool-wm', label: t.menu.pdfWatermark, onSelect: () => setPdfToolsDialog({ open: true, tab: 'watermark' }) },
           { id: 'tool-num', label: t.menu.pdfPageNumbers, onSelect: () => setPdfToolsDialog({ open: true, tab: 'headers' }) },
+          { id: 'tool-adv', label: t.menu.pdfAdvancedPages, onSelect: () => setPdfToolsDialog({ open: true, tab: 'advanced' }) },
+          { id: 'tool-forms', label: t.menu.formsAndSignatures, separatorBefore: true, onSelect: () => setFormsSignDialogOpen(true) },
+          { id: 'tool-batch', label: t.menu.batchManager, onSelect: () => setBatchDialogOpen(true) },
           { id: 'tool-ocr', label: t.menu.offlineOcr, separatorBefore: true, onSelect: () => setOcrDialogOpen(true) },
         ],
       },
@@ -1052,6 +1239,12 @@ const StudioInner: React.FC<{
               if ('speechSynthesis' in window) window.speechSynthesis.cancel();
             },
           },
+          {
+            id: 'res-ai',
+            label: t.menu.optInAiAssistant,
+            separatorBefore: true,
+            onSelect: () => setAiDialogOpen(true),
+          },
         ],
       },
       {
@@ -1059,6 +1252,16 @@ const StudioInner: React.FC<{
         label: t.menu.security,
         items: [
           { id: 'sec-inspect', label: t.menu.securityInspector, onSelect: () => setSecurityDialogOpen(true) },
+          {
+            id: 'sec-redact',
+            label: t.menu.permanentRedaction,
+            onSelect: () => setRedactionDialogOpen(true),
+          },
+          {
+            id: 'sec-forms',
+            label: t.menu.formsAndSignatures,
+            onSelect: () => setFormsSignDialogOpen(true),
+          },
           {
             id: 'sec-strip',
             label: t.menu.metadataSanitizer,
@@ -1542,6 +1745,18 @@ const StudioInner: React.FC<{
             }}
             onImportNonPdfToEditor={(tab) => {
               setShowRightEditor(true);
+              if (tab.formatId === 'csv' && tab.previewText) {
+                const delim = tab.name.toLowerCase().endsWith('.tsv') ? '\t' : ',';
+                const rows = parseDelimitedTable(tab.previewText, delim);
+                if (rows.length > 0) {
+                  editorRef.current?.applyTransfer({
+                    mode: 'table',
+                    tableRows: rows,
+                    target: { kind: 'end' },
+                  });
+                  return;
+                }
+              }
               if (tab.previewImageUrl) {
                 const reader = new FileReader();
                 reader.onload = () => {
@@ -1803,6 +2018,53 @@ const StudioInner: React.FC<{
         activeTab={activeTab}
         onClose={() => setSecurityDialogOpen(false)}
         onOutputPdf={handleOutputPdfTool}
+      />
+
+      <FormsSignDialog
+        open={formsSignDialogOpen}
+        activeTab={activeTab}
+        onClose={() => setFormsSignDialogOpen(false)}
+        onOutputPdf={handleOutputPdfTool}
+        onNotify={notify}
+      />
+
+      <RedactionDialog
+        open={redactionDialogOpen}
+        activeTab={activeTab}
+        onClose={() => setRedactionDialogOpen(false)}
+        onOutputPdf={handleOutputPdfTool}
+      />
+
+      <BatchManagerDialog
+        open={batchDialogOpen}
+        onClose={() => setBatchDialogOpen(false)}
+        onNotify={notify}
+      />
+
+      <AiAssistantDialog
+        open={aiDialogOpen}
+        activeTab={activeTab}
+        onClose={() => setAiDialogOpen(false)}
+        onApproveInsert={(aiOut) => {
+          setShowRightEditor(true);
+          editorRef.current?.applyTransfer({
+            mode: 'with-source',
+            text: aiOut.content,
+            sourceLink: {
+              sourceDocId: activeTab?.docId ?? '',
+              sourceDocName: aiOut.sourceDocName,
+              fileHash: activeTab?.fileHash ?? '',
+              pageNumber: aiOut.sourcePage,
+              rects: [{ x: 0.06, y: 0.06, width: 0.88, height: 0.12 }],
+              quoteText: aiOut.content,
+              transferredAt: aiOut.generatedAt,
+              citationLabel: `[AI — ${aiOut.provider}/${aiOut.model}] ${aiOut.sourceDocName}, s. ${aiOut.sourcePage}`,
+            },
+            target: { kind: 'end' },
+          });
+          notify(t.common.success);
+        }}
+        onNotify={notify}
       />
 
       <SourceMetadataDialog

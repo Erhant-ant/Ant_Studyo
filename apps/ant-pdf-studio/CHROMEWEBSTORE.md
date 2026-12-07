@@ -54,7 +54,7 @@ English (with full built-in Turkish `tr-TR` and English `en-US` UI support)
 |---|---|---|
 | `storage` | permissions | Stores user UI preferences locally (selected interface language, visual theme, layout settings, and recent session pointers) across browser restarts. |
 | `contextMenus` | permissions | Adds a right-click context menu entry ("Open in Ant PDF Studio") on web links so users can explicitly open a linked PDF in the Ant PDF Studio viewer tab. |
-| `https://*/*`, `http://*/*` | optional_host_permissions | Never requested at install time. Requested on demand for a single origin only when the user clicks confirm to fetch a specific web PDF URL sent from the right-click menu. |
+| `https://*/*`, `http://*/*` | optional_host_permissions | Never requested at install time. Requested on demand for a single origin only when the user explicitly clicks confirm to fetch a specific web PDF link or sends an opt-in passage to a user-configured AI provider endpoint. |
 
 ## Privacy & Data Use
 
@@ -88,6 +88,7 @@ English (with full built-in Turkish `tr-TR` and English `en-US` UI support)
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
+| `0.7.0` | 2026-12-07 | Added Phase 4 extended codecs (ODT/EPUB/RTF/CSV), Phase 3B advanced page tools (Odd/Even, 2-Up, Book Spreads, Blank/Duplicate), and Phase 7 Pro Tools (AcroForms, Visual + ECDSA P-256 Integrity Seal, Verified Physical Redaction + PII Scanner, Concurrent Batch Manager, Strictly Opt-In AES-GCM-256 AI Connector) | Draft |
 | `0.5.0` | 2026-12-07 | Added Phase 5 offline TR+EN OCR & Searchable PDF and Phase 6 Academic Research Suite (Literature Matrix + XLSX, Visual Research Board, Multi-Doc Diff, Local Folder Index Search) | Draft |
 | `0.3.0` | 2026-12-07 | Phases 0–3A verified build: Edge MV3 extension, virtualized PDF viewer, bidirectional research transfer, Word-like DOCX editor, non-destructive PDF tools & security inspector | Draft |
 

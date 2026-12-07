@@ -16,7 +16,7 @@
 
 ---
 
-## Key Capabilities (Current Release `v0.5.0` — Phases 0–3A, 5 & 6)
+## Key Capabilities (Current Release `v0.7.0` — Phases 0–3B, 4, 5, 6 & 7)
 
 1. **Virtualized Multi-Tab PDF & Document Viewer (`pdfjs-dist`):**
    - Multi-tab viewing, drag-and-drop, File System Access API + fallback picker.
@@ -34,9 +34,10 @@
 3. **Word-Like Rich Document Editor (`Tiptap` / `ProseMirror`):**
    - Headings, fonts, sizes, bold/italic/underline/strike, sub/superscript, colors, highlight, alignment, spacing, lists, editable tables, images, links, footnotes, auto Table of Contents, Bibliography generator, Find & Replace, Page Setup (A4/A5/Letter), Split/Fullscreen/Focus/Paginated modes.
    - **True Editable DOCX Export & Import:** Generates genuine editable Word `.docx` files (never rasterized page images!) and imports `.docx` with an explicit Conversion Report flagging unsupported Word constructs.
-   - **Unicode-Safe PDF Export (`pdf-lib` + `@pdf-lib/fontkit`):** Embeds full unsubsetted Noto Sans TTF (`{ subset: true }`) so Turkish characters render and search accurately.
+   - **Unicode-Safe PDF Export (`pdf-lib` + `@pdf-lib/fontkit`):** Embeds full unsubsetted Noto Sans TTF so Turkish characters render and search accurately.
+   - **Extended Format Interoperability (Phase 4):** Native client-side `.odt` import/export, DRM-free sanitized `.epub` reader & EPUB 3 export, Unicode Turkish `.rtf` export, and `.csv`/`.tsv` editable table import.
 4. **Non-Destructive PDF Tools & Privacy Inspection:**
-   - Merge PDFs, Split/Extract Page Ranges, Delete/Duplicate/Insert Blank/Rotate/Reorder pages, Page Numbers, Headers/Footers, Text Watermark.
+   - Merge PDFs, Split/Extract Page Ranges, Delete/Duplicate/Insert Blank/Rotate/Reorder pages, Page Numbers, Headers/Footers, Text Watermark, plus **Phase 3B Advanced Page Tools** (Odd/Even split, 2-Up landscape imposition, Book two-page spread splitter, Blank & Duplicate page detector).
    - Metadata Inspector/Editor & Privacy Metadata Sanitizer; Security Inspector checking for PDF JavaScript, attachments, and external links.
 5. **100% Offline TR+EN OCR Studio & Searchable PDF (Phase 5):**
    - Bundled local `tesseract.js` v7 WASM worker + Turkish (`tur`) & English (`eng`) LSTM traineddata (zero CDN downloads, strict MV3 CSP compliant).
@@ -46,6 +47,12 @@
    - **Visual Research Board:** Infinite zoomable concept & quote canvas with draggable cards, clickable PDF quote backlinks, labeled SVG arrows, and PNG/PDF export.
    - **Multi-Document Comparison:** Side-by-side synchronized diff (PDF↔PDF, PDF↔DOCX, PDF↔Draft) with word/line statistics and Markdown report export.
    - **Local Multi-Folder Full-Text Search:** User-permitted local folder indexing in IndexedDB with instant Turkish (`I/İ/ı/i`) search, file-type, and author filters.
+7. **Professional PDF Forms, Signatures, Verified Physical Redaction, Batch Queue & Opt-In AI (Phase 7):**
+   - **Interactive AcroForms:** Inspect, validate required fields, fill, flatten to non-editable PDF, export CSV, and create new form fields (text, checkbox, dropdown, radio, date, signature box).
+   - **Visual Signatures & ECDSA P-256 Integrity Seal:** Draw/upload/type visual signatures + offline WebCrypto ECDSA P-256 / SHA-256 tamper-detection seal (explicitly distinguished from legally qualified 5070 e-İmza / eIDAS QES).
+   - **Verified Physical Redaction & PII Scanner:** Scans T.C. Kimlik (official checksum), TR IBAN, email, phone, Luhn card & custom terms; physically rasterizes black masks, strips underlying text streams/metadata, and runs a post-redaction PDF.js + binary leak audit.
+   - **Concurrent Batch Queue Manager:** Non-destructive multi-PDF queue (1–4 workers, pause/resume/cancel, retry failed, ZIP output).
+   - **Strictly Opt-In AI Assistant:** Disabled by default; supports local Ollama/LM Studio and optional cloud APIs with AES-GCM-256 PBKDF2 key encryption, prompt-injection delimiters, and mandatory per-action consent.
 
 ---
 

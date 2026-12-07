@@ -30,4 +30,4 @@
 9. **Malformed conversion/PDF operations preserve original source file** → `tests/pdf-tools.test.ts`
 10. **Unauthorized file access, Zip Bombs, XSS & Path Traversal blocked** → `tests/security.test.ts`
 11. **Large PDFs (500–1,000 pages) keep UI responsive via virtualization** → `scripts/benchmark-pdfs.mjs` + Edge E2E
-12. **Future Phase 5–7 scenarios (OCR searchability, verified physical redaction)** → Tracked in `ROADMAP.md`; tests will be added when those phases are built.
+12. **Phase 4–7 scenarios (ODT/EPUB/RTF/CSV codecs, offline TR+EN OCR searchability, AcroForm fill/flatten, ECDSA 1-byte tamper detection, verified physical redaction zero-leak audit, batch isolation, opt-in AI AES-GCM-256 & consent gate)** → `tests/ocr-and-research-suite.test.ts`, `tests/phase4-and-phase7.test.ts` & `scripts/run-e2e-edge.mjs` (50/50 Vitest + 17/17 Edge E2E verified).

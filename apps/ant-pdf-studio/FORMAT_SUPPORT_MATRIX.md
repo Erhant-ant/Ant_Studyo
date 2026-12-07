@@ -1,6 +1,6 @@
 # Format Support Matrix — Ant PDF Studio
 
-> **Transparency Standard (Section 11):** Opening or viewing a format does NOT imply full editing or lossless round-tripping. Every cell below reflects the **actual implemented behavior** in the current build (`v0.3.0`, Phases 0–3A), alongside planned roadmap phases.
+> **Transparency Standard (Section 11):** Opening or viewing a format does NOT imply full editing or lossless round-tripping. Every cell below reflects the **actual implemented behavior** in the current build (`v0.7.0`), alongside planned roadmap phases.
 
 Legend:
 - `Yes` = Fully implemented and tested
@@ -9,22 +9,24 @@ Legend:
 
 | Format | Open | View | Select Text | Extract Text | Edit | Convert | Export | Search | Read Metadata | Preserve Original Structure | Phase / Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| **PDF** (`.pdf`) | Yes | Yes | Yes | Yes | Partial | Partial | Yes | Yes | Yes | Partial | Full virtualized view, search, smart clean transfer, annotations, merge/split/rotate/reorder/watermark/metadata strip. Deep existing content-stream text reflow planned (Ph 3B). |
-| **PDF/A, PDF/X, PDF/UA** | Yes | Yes | Yes | Yes | Partial | Partial | Partial | Yes | Yes | Partial | Readable as standard PDF; strict PDF/A-2b archival compliance validator planned (Ph 4/7). |
+| **PDF** (`.pdf`) | Yes | Yes | Yes | Yes | Partial | Partial | Yes | Yes | Yes | Partial | Full virtualized view, search, smart clean transfer, annotations, merge/split/rotate/reorder/watermark/metadata strip, Odd/Even, 2-Up, Book Spread split, Blank/Duplicate audit, AcroForms (fill/create/flatten), visual + ECDSA P-256 seal, Verified Physical Redaction, offline TR+EN OCR Searchable PDF. Deep existing content-stream glyph reflow planned. |
+| **PDF/A, PDF/X, PDF/UA** | Yes | Yes | Yes | Yes | Partial | Partial | Partial | Yes | Yes | Partial | Readable as standard PDF; strict archival compliance validator planned (Ph 8). |
 | **DOCX** (`.docx`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Partial | True editable import (`mammoth` + OOXML inspector) & export (`docx`) with Conversion Report flagging unsupported Word features (SmartArt, macros, Track Changes). |
-| **Markdown** (`.md`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Partial | Yes | Native import/edit/export to DOCX, PDF, HTML, TXT. |
-| **Plain Text** (`.txt`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | No | Yes | Native import/edit/export to DOCX, PDF, MD, HTML. |
+| **ODT** (`.odt`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Partial | Partial | Native client-side OpenDocument Text import (Zip Bomb audited) & export compatible with LibreOffice Writer and Word. |
+| **EPUB** (`.epub`) | Yes | Yes | Yes | Yes | No | Yes | Yes | Yes | Yes | Partial | DRM-free sanitized multi-chapter EPUB reader with text transfer + EPUB 3 export. Untrusted XHTML scripts stripped. |
+| **RTF** (`.rtf`) | No | No | No | No | No | Yes | Yes | No | No | Partial | Unicode-safe RTF export supporting full Turkish (`ğüşiöçĞÜŞİÖÇ`) escapes. |
+| **Markdown** (`.md`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Partial | Yes | Native import/edit/export to DOCX, ODT, RTF, EPUB, PDF, HTML, TXT. |
+| **Plain Text** (`.txt`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | No | Yes | Native import/edit/export across all text formats. |
 | **HTML / HTM** (`.html`, `.htm`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Partial | Partial | Strictly sanitized via native Sanitizer API / DOMPurify before rendering or editing. Scripts/event handlers stripped. |
-| **Images** (`PNG`, `JPG`, `JPEG`, `WEBP`, `GIF`, `BMP`, `SVG`) | Yes | Yes | No | No | Partial | Yes | Yes | No | Partial | View, insert into editor, convert images → PDF. SVG rendered safely without script execution. OCR extraction planned (Ph 5). |
+| **Images** (`PNG`, `JPG`, `JPEG`, `WEBP`, `GIF`, `BMP`, `SVG`) | Yes | Yes | Partial | Yes | Partial | Yes | Yes | Partial | No | Partial | View, insert into editor, convert images → PDF, and run 100% offline TR+EN OCR extraction (`tesseract.js` WASM). SVG rendered safely without script execution. |
 | **BibTeX** (`.bib`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Native academic reference import/export & citation formatting. |
 | **RIS** (`.ris`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Native academic reference import/export & citation formatting. |
 | **CSL-JSON** (`.json`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Native structured academic citation interchange (Zotero compatible). |
-| **CSV / TSV** (`.csv`, `.tsv`) | Yes | Yes | Yes | Yes | Partial | Partial | Yes | Yes | No | Yes | Vocabulary/flashcard export (Anki TSV/CSV) & table import/export. |
+| **CSV / TSV** (`.csv`, `.tsv`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | No | Yes | Opens structured table preview, imports directly as editable Word table, exports Literature Matrix, AcroForm data, and Anki TSV/CSV flashcards. |
+| **XLSX** (`.xlsx`) | No | No | No | No | No | Partial | Yes | No | No | Yes | Standards-compliant zero-CVE OOXML `.xlsx` workbook export (Literature Review Matrix); spreadsheet import planned. |
 | **Ant Studio Project** (`.antstudio.zip`) | Yes | Yes | Yes | Yes | Yes | No | Yes | Yes | Yes | Yes | Portable workspace bundle with optional embedded source PDFs & Zip Bomb verification. |
-| **DOC** (legacy binary `.doc`) | No | No | No | No | No | No | No | No | No | No | Planned Phase 4 (optional LibreOffice companion) |
-| **ODT / RTF / XML / MHTML / LaTeX** | No | No | No | No | No | No | No | No | No | No | Planned Phase 4 format adapters |
-| **XLSX** (`.xlsx`) | No | No | No | No | No | Partial | Yes | No | No | Yes | Standards-compliant OOXML `.xlsx` workbook export (Literature Matrix); spreadsheet import planned Phase 4 |
-| **PPTX / PPT / ODP** | No | No | No | No | No | No | No | No | No | No | Planned Phase 4 |
-| **EPUB / MOBI / AZW3 / FB2 / DjVu** | No | No | No | No | No | No | No | No | No | No | Planned Phase 4 |
-| **TIFF / HEIC / AVIF** | Partial | Partial | No | No | No | Partial | No | No | No | No | AVIF/TIFF browser decode where natively supported; full codecs planned Phase 4 |
-| **EndNote XML** | No | No | No | No | No | No | No | No | No | No | Planned Phase 6 |
+| **DOC** (legacy binary `.doc`) | No | No | No | No | No | No | No | No | No | No | Requires optional local LibreOffice companion (Phase 8). |
+| **PPTX / PPT / ODP** | No | No | No | No | No | No | No | No | No | No | Planned (Phase 4B / 8). |
+| **MOBI / AZW3 / FB2 / DjVu** | No | No | No | No | No | No | No | No | No | No | Planned (Phase 4B / 8). |
+| **TIFF / HEIC / AVIF** | Partial | Partial | No | No | No | Partial | No | No | No | No | Browser-native decode where supported by Chromium/Edge. |
+| **EndNote XML** | No | No | No | No | No | No | No | No | No | No | Planned. |

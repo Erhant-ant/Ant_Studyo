@@ -28,6 +28,14 @@ import {
   type PagePlanItem,
   type PdfSecurityAuditReport,
 } from '../../core/pdf/pdfTools';
+import {
+  createTwoUpPdf,
+  detectBlankAndDuplicatePages,
+  splitBookSpreads,
+  splitOddAndEvenPages,
+  type PageAuditFinding,
+} from '../../core/pdf/pdfAdvancedPages';
+import { extractPageReadableText } from '../../core/pdf/pdfViewerEngine';
 import type { ConversionReport } from '../../core/docx/docxCodec';
 import type { SourceMetadata } from '../../core/storage/types';
 import type { OpenDocumentTab } from '../types';
@@ -81,7 +89,7 @@ export const NativeModalDialog: React.FC<{
   );
 };
 
-export type PdfToolTab = 'merge' | 'split' | 'pages' | 'watermark' | 'headers' | 'images';
+export type PdfToolTab = 'merge' | 'split' | 'pages' | 'watermark' | 'headers' | 'images' | 'advanced';
 
 export const PdfToolsDialog: React.FC<{
   open: boolean;
@@ -110,10 +118,13 @@ export const PdfToolsDialog: React.FC<{
   const [includePageNums, setIncludePageNums] = useState(true);
   // Images to PDF
   const [imgFiles, setImgFiles] = useState<Array<{ name: string; mimeType: string; bytes: Uint8Array }>>([]);
+  // Phase 3B Blank / Duplicate audit findings
+  const [pageAudit, setPageAudit] = useState<PageAuditFinding[] | null>(null);
 
   useEffect(() => {
     setToolTab(initialTab);
     setErrorMsg(null);
+    setPageAudit(null);
     if (activeTab?.pdf) {
       setPagePlan(
         Array.from({ length: activeTab.pdf.numPages }, (_, i) => ({
@@ -175,6 +186,7 @@ export const PdfToolsDialog: React.FC<{
           ['watermark', t.pdfTools.watermarkTitle],
           ['headers', t.pdfTools.pageNumbersTitle],
           ['images', t.pdfTools.imagesToPdfTitle],
+          ['advanced', t.proTools.advancedPagesTab],
         ] as Array<[PdfToolTab, string]>).map(([id, label]) => (
           <button
             key={id}
@@ -540,6 +552,115 @@ export const PdfToolsDialog: React.FC<{
           >
             {t.pdfTools.imagesToPdfRun}
           </button>
+        </div>
+      )}
+
+      {/* Phase 3B: Advanced Page Operations (Odd/Even, 2-Up, Book Spreads, Blank/Duplicate Audit) */}
+      {toolTab === 'advanced' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {!activeTab?.pdf ? (
+            <p>{t.sidebar.noDocumentOpen}</p>
+          ) : (
+            <>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setErrorMsg(null);
+                    try {
+                      const res = await splitOddAndEvenPages(activeTab.bytes);
+                      if (res.oddPdf) {
+                        await onOutputPdf(res.oddPdf, `${baseStem}-odd-pages.pdf`, true);
+                      }
+                      if (res.evenPdf) {
+                        await onOutputPdf(res.evenPdf, `${baseStem}-even-pages.pdf`, true);
+                      }
+                      onClose();
+                    } catch (err) {
+                      setErrorMsg(err instanceof Error ? err.message : String(err));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  {t.proTools.oddEvenSplit}
+                </button>
+
+                <button
+                  type="button"
+                  className="btn-pill"
+                  disabled={busy}
+                  onClick={() =>
+                    void runTool(async () => ({
+                      bytes: await createTwoUpPdf(activeTab.bytes),
+                      name: `${baseStem}-2up.pdf`,
+                    }))
+                  }
+                >
+                  {t.proTools.twoUpLayout}
+                </button>
+
+                <button
+                  type="button"
+                  className="btn-pill"
+                  disabled={busy}
+                  onClick={() =>
+                    void runTool(async () => ({
+                      bytes: await splitBookSpreads(activeTab.bytes),
+                      name: `${baseStem}-book-split.pdf`,
+                    }))
+                  }
+                >
+                  {t.proTools.bookSpreadSplit}
+                </button>
+
+                <button
+                  type="button"
+                  className="btn-pill"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setErrorMsg(null);
+                    try {
+                      const texts: string[] = [];
+                      for (let p = 1; p <= activeTab.pdf!.numPages; p++) {
+                        texts.push(await extractPageReadableText(activeTab.pdf!.proxy, p));
+                      }
+                      setPageAudit(detectBlankAndDuplicatePages(texts));
+                    } catch (err) {
+                      setErrorMsg(err instanceof Error ? err.message : String(err));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  {t.proTools.detectBlankDuplicate}
+                </button>
+              </div>
+
+              {pageAudit && (
+                <div className="sidebar-card" style={{ gap: '6px' }}>
+                  <div>
+                    <strong>{t.proTools.blankPagesFound}:</strong>{' '}
+                    {pageAudit
+                      .filter((f) => f.isLikelyBlank)
+                      .map((f) => f.pageNumber)
+                      .join(', ') || t.common.none}
+                  </div>
+                  <div>
+                    <strong>{t.proTools.duplicatePagesFound}:</strong>{' '}
+                    {pageAudit
+                      .filter((f) => f.duplicateOfPage !== null)
+                      .map((f) => `#${f.pageNumber} (= #${f.duplicateOfPage})`)
+                      .join(', ') || t.common.none}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
     </NativeModalDialog>

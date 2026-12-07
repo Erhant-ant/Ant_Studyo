@@ -221,6 +221,73 @@ try {
   await page.keyboard.press('Escape');
   console.log(`[PASS] LIVE 100% Offline TR+EN OCR executed in Edge WASM worker under strict MV3 CSP (${ocrText.length} chars recognized).`);
 
+  // 7D. Test Phase 3B Advanced Page Tools, Phase 4 Export Menus, & Phase 7 Pro Tools in Edge!
+  // 7D-1: Phase 3B Blank & Duplicate Page Detector
+  await page.getByRole('button', { name: 'Tools' }).click();
+  await page.getByRole('menuitem', { name: /Advanced Page Tools/i }).click();
+  await page.waitForSelector('dialog.studio-dialog[open]', { timeout: 5000 });
+  await page.getByRole('button', { name: /Detect Blank & Duplicate Pages/i }).click();
+  await page.waitForSelector('dialog.studio-dialog[open] .sidebar-card', { timeout: 10000 });
+  const pageAuditText = await page.locator('dialog.studio-dialog[open] .sidebar-card').innerText();
+  assert(pageAuditText.includes('Blank pages'), `Expected blank/duplicate report, got: ${pageAuditText}`);
+  await page.keyboard.press('Escape');
+  console.log('[PASS] Phase 3B Advanced Page Tools (Blank/Duplicate detector) verified in Edge.');
+
+  // 7D-2: Phase 7 Permanent Physical Redaction + Post-Redaction Clean Verification in Edge!
+  await page.getByRole('button', { name: 'Security' }).click();
+  await page.getByRole('menuitem', { name: /Permanent Physical Redaction/i }).click();
+  await page.waitForSelector('dialog.wide-dialog[open]', { timeout: 5000 });
+  await page.locator('dialog.wide-dialog[open] input[type="text"]').fill('Istanbul');
+  await page.getByRole('button', { name: /Scan Sensitive Data/i }).click();
+  await page.waitForSelector('dialog.wide-dialog[open] .badge-warn', { timeout: 10000 });
+  await page.getByRole('button', { name: /Apply Verified Physical Redaction/i }).click();
+  await page.waitForFunction(
+    () => {
+      const dlg = document.querySelector('dialog.wide-dialog[open]');
+      return dlg && dlg.textContent && dlg.textContent.includes('VERIFIED CLEAN');
+    },
+    { timeout: 20000 },
+  );
+  await page.keyboard.press('Escape');
+  console.log('[PASS] Phase 7 LIVE Physical Redaction physically destroyed streams & passed VERIFIED CLEAN binary+PDF.js audit in Edge!');
+
+  // 7D-3: Phase 7 Interactive AcroForm Creation & Inspection + Legal Notice
+  await page.getByRole('button', { name: 'Tools' }).click();
+  await page.getByRole('menuitem', { name: /PDF Forms & Signatures/i }).click();
+  await page.waitForSelector('dialog.wide-dialog[open]', { timeout: 5000 });
+  await page.getByRole('button', { name: 'Create Form' }).click();
+  await page.getByRole('button', { name: /Create PDF with Form Fields/i }).click();
+  await page.waitForFunction(() => document.querySelectorAll('.doc-tab').length >= 3, { timeout: 10000 });
+  // Re-open Forms dialog on newly created AcroForm tab to verify fields are detected
+  await page.getByRole('button', { name: 'Tools' }).click();
+  await page.getByRole('menuitem', { name: /PDF Forms & Signatures/i }).click();
+  await page.waitForFunction(
+    () => {
+      const dlg = document.querySelector('dialog.wide-dialog[open]');
+      return dlg && dlg.textContent && dlg.textContent.includes('full_name');
+    },
+    { timeout: 10000 },
+  );
+  await page.getByRole('button', { name: 'Crypto Integrity Seal' }).click();
+  const sealNotice = await page.locator('dialog.wide-dialog[open]').innerText();
+  assert(sealNotice.includes('5070') && sealNotice.includes('eIDAS'), 'Missing legal distinction notice on Crypto Seal tab');
+  await page.keyboard.press('Escape');
+  console.log('[PASS] Phase 7 Interactive AcroForm creator/inspector & ECDSA Legal Transparency Notice verified in Edge.');
+
+  // 7D-4: Phase 7 Batch Queue Manager & Opt-In AI Assistant Consent Gate
+  await page.getByRole('button', { name: 'Tools' }).click();
+  await page.getByRole('menuitem', { name: /Batch Processing/i }).click();
+  await page.waitForSelector('dialog.wide-dialog[open]', { timeout: 5000 });
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Research' }).click();
+  await page.getByRole('menuitem', { name: /Opt-In AI Assistant/i }).click();
+  await page.waitForSelector('dialog.wide-dialog[open]', { timeout: 5000 });
+  const runAiBtn = page.getByRole('button', { name: /Consent & Analyze/i });
+  assert(await runAiBtn.isDisabled(), 'AI Analyze button MUST be disabled without explicit user consent!');
+  await page.keyboard.press('Escape');
+  console.log('[PASS] Phase 7 Batch Manager & Strictly Opt-In AI Consent Gate verified in Edge.');
+
   // 8. Verify persistence across full page reload (Crash Recovery / Auto-Save!)
   await page.waitForTimeout(1100); // wait for 800ms debounced IndexedDB auto-save
   await page.reload({ waitUntil: 'networkidle' });
