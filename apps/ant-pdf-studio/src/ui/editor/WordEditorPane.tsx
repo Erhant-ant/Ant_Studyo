@@ -527,18 +527,20 @@ export const WordEditorPane = forwardRef<WordEditorHandle, WordEditorPaneProps>(
             value={activeDoc.title}
             onChange={(e) => onRenameDoc(activeDoc.id, e.target.value)}
           />
-          <select
-            aria-label={t.editor.switchDoc}
-            value={activeDoc.id}
-            onChange={(e) => onSelectDoc(e.target.value)}
-            style={{ maxInlineSize: '140px', padding: '3px 6px' }}
-          >
-            {documents.map((doc) => (
-              <option key={doc.id} value={doc.id}>
-                {doc.title}
-              </option>
-            ))}
-          </select>
+          {documents.length > 1 && (
+            <select
+              aria-label={t.editor.switchDoc}
+              value={activeDoc.id}
+              onChange={(e) => onSelectDoc(e.target.value)}
+              style={{ maxInlineSize: '150px', padding: '3px 6px' }}
+            >
+              {documents.map((doc) => (
+                <option key={doc.id} value={doc.id}>
+                  {doc.title}
+                </option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
             className="btn-icon"

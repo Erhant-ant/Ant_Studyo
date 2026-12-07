@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.1] - 2026-12-07
+### Fixed
+- **Critical High-DPI PDF Clipping (`src/core/pdf/pdfViewerEngine.ts`):** Removed duplicate `ctx.setTransform(dpr, ...)` before `page.render({ transform: [dpr, ...] })` which previously scaled canvases by `dpr²` on 125%–200% Windows/macOS displays and chopped off the right & bottom edges of PDF pages. Verified mathematically in real Microsoft Edge at `deviceScaleFactor: 1.5`.
+- **PDF.js v6 TextLayer Selection Alignment (`src/ui/styles/studio.css`):** Added official PDF.js v6 `.textLayer` CSS scaling variables (`--text-scale-factor`, `--font-height`, `--scale-x`, `--rotate`, `.markedContent`) so mouse text selection aligns pixel-for-pixel over rendered glyphs.
+- **PDF Render Cancellation & Virtualization Stability (`PdfViewerPane.tsx`, `pdfViewerEngine.ts`, `LeftSidebar.tsx`):** Added synchronous cancel registration (`onRegisterCancel`), sequential per-canvas render queuing (eliminating concurrent canvas errors on fast zoom/rotate), white backdrop initialization on pages & thumbnails, and decoupled visible `currentPage` overlap tracking from the `±900px` virtualization preload buffer so off-screen pages never hijack the displayed page number.
+- **Auto Fit-Width, Real Page Dimensions & CropBox Coordinates (`PdfViewerPane.tsx`, `pdfViewerEngine.ts`):** Newly opened PDFs now auto-fit cleanly to the real center pane width; `Fit Width` / `Fit Page` read true rotated page dimensions instead of hardcoded A4; text/link extraction uses `viewport.convertToViewportPoint` to support non-zero CropBox offsets (e.g., DergiPark journals).
+- **Layout, Selection Popover & Shortcuts (`StudioApp.tsx`, `WordEditorPane.tsx`, `PdfViewerPane.tsx`):** Responsive initial pane widths for `<= 1400px` laptops, clean non-duplicated document switcher header, smarter floating selection popover placement, and wired `Ctrl++`/`Ctrl+-`/`Ctrl+0`/`PageUp`/`PageDown` shortcuts.
+
 ## [1.0.0] - 2026-12-07
 ### Added
 - **Phase 4B — Native Client-Side XLSX & PPTX Codecs (`src/core/formats/extendedCodecs.ts`):**

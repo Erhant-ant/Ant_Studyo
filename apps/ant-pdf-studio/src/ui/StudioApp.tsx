@@ -181,8 +181,8 @@ const StudioInner: React.FC<{
   const [theme, setTheme] = useState<ThemeMode>(initialTheme);
   const [showLeftSidebar, setShowLeftSidebar] = useState(true);
   const [showRightEditor, setShowRightEditor] = useState(true);
-  const [leftWidth, setLeftWidth] = useState(290);
-  const [rightWidth, setRightWidth] = useState(490);
+  const [leftWidth, setLeftWidth] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 1400 ? 245 : 285));
+  const [rightWidth, setRightWidth] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 1400 ? 410 : 480));
   const [sidebarTab, setSidebarTab] = useState<SidebarTabId>('thumbnails');
   const [viewerLayout, setViewerLayout] = useState<ViewerLayoutMode>('continuous');
   const [nightReading, setNightReading] = useState(false);
@@ -1120,9 +1120,18 @@ const StudioInner: React.FC<{
     window.addEventListener('pointerup', onUp);
   };
 
-  // Global keyboard shortcuts
+  // Global keyboard shortcuts (Ctrl+K, Ctrl+O, Ctrl+S, Ctrl+F, Ctrl+/-/0, PageUp/PageDown)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inEditable = Boolean(
+        target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable),
+      );
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCommandPaletteOpen((v) => !v);
@@ -1138,11 +1147,48 @@ const StudioInner: React.FC<{
           setShowLeftSidebar(true);
           setSidebarTab('search');
         }
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '=')) {
+        if (activeTab?.pdf) {
+          e.preventDefault();
+          setTabs((prev) =>
+            prev.map((tb) =>
+              tb.docId === activeTab.docId ? { ...tb, zoom: Number(Math.min(3, tb.zoom + 0.15).toFixed(2)) } : tb,
+            ),
+          );
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key === '-') {
+        if (activeTab?.pdf) {
+          e.preventDefault();
+          setTabs((prev) =>
+            prev.map((tb) =>
+              tb.docId === activeTab.docId ? { ...tb, zoom: Number(Math.max(0.4, tb.zoom - 0.15).toFixed(2)) } : tb,
+            ),
+          );
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key === '0') {
+        if (activeTab?.pdf) {
+          e.preventDefault();
+          setTabs((prev) => prev.map((tb) => (tb.docId === activeTab.docId ? { ...tb, zoom: 1 } : tb)));
+        }
+      } else if (!inEditable && !e.ctrlKey && !e.metaKey && !e.altKey && activeTab?.pdf) {
+        if (e.key === 'PageDown') {
+          const next = Math.min(activeTab.pdf.numPages, activeTab.currentPage + 1);
+          if (next !== activeTab.currentPage) {
+            e.preventDefault();
+            setScrollCommand({ docId: activeTab.docId, pageNumber: next, nonce: Date.now() });
+          }
+        } else if (e.key === 'PageUp') {
+          const prev = Math.max(1, activeTab.currentPage - 1);
+          if (prev !== activeTab.currentPage) {
+            e.preventDefault();
+            setScrollCommand({ docId: activeTab.docId, pageNumber: prev, nonce: Date.now() });
+          }
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTab?.pdf, handleSaveManualSnapshot]);
+  }, [activeTab, handleSaveManualSnapshot]);
 
   // Top Menu Bar Definition — EVERY item executes real working logic!
   const menus: TopMenuDefinition[] = useMemo(

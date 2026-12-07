@@ -16,7 +16,7 @@
 
 ---
 
-## Key Capabilities (Current Release `v1.0.0` — Phases 0–8 Production Release)
+## Key Capabilities (Current Release `v1.0.1` — Phases 0–8 Production Release)
 
 1. **Virtualized Multi-Tab PDF & Document Viewer (`pdfjs-dist`):**
    - Multi-tab viewing, drag-and-drop, File System Access API + fallback picker.

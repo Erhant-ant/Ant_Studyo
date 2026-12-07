@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Ant PDF Studio",
   "short_name": "AntPDF",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Offline-first professional PDF viewer, non-destructive PDF editor, Word-compatible DOCX studio, and bidirectional academic research workspace.",
   "icons": {
     "16": "icons/icon-16.png",

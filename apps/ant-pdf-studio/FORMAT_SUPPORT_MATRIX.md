@@ -1,6 +1,6 @@
 # Format Support Matrix — Ant PDF Studio
 
-> **Transparency Standard (Section 11):** Opening or viewing a format does NOT imply full editing or lossless round-tripping. Every cell below reflects the **actual implemented behavior** in the current build (`v1.0.0`), alongside planned optional companion extensions.
+> **Transparency Standard (Section 11):** Opening or viewing a format does NOT imply full editing or lossless round-tripping. Every cell below reflects the **actual implemented behavior** in the current build (`v1.0.1`), alongside planned optional companion extensions.
 
 Legend:
 - `Yes` = Fully implemented and tested

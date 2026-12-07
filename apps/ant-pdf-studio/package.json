@@ -1,6 +1,6 @@
 {
   "name": "ant-pdf-studio",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Offline-first professional PDF editing, Word-compatible authoring, offline TR+EN OCR, and academic research studio (Microsoft Edge MV3 extension & multi-platform web core).",

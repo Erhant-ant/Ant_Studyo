@@ -148,6 +148,7 @@ async function resolveOutlineNodes(
 
 /**
  * Extracts positioned text items from a PDF page in visual top-down coordinates (0..width, 0..height).
+ * Uses PDF.js viewport transform so non-zero CropBox/MediaBox origins and page rotations map accurately.
  */
 export async function extractPositionedTextItems(
   page: PDFPageProxy,
@@ -161,9 +162,9 @@ export async function extractPositionedTextItems(
     if (!raw.str) continue;
     const tx = raw.transform;
     const fontHeight = Math.max(6, Math.hypot(tx[2], tx[3]) || raw.height || 10);
-    const x = tx[4];
-    // Convert PDF bottom-up Y to visual top-down Y
-    const y = viewport.height - tx[5] - fontHeight;
+    const [vx, vy] = viewport.convertToViewportPoint(tx[4], tx[5]);
+    const x = Math.max(0, vx);
+    const y = Math.max(0, vy - fontHeight);
     items.push({
       str: raw.str,
       x,
@@ -225,17 +226,19 @@ export async function extractPageExternalLinks(page: PDFPageProxy): Promise<PdfP
     const rawUrl = typeof ann.url === 'string' ? ann.url : typeof ann.unsafeUrl === 'string' ? ann.unsafeUrl : null;
     if (!rawUrl || !Array.isArray(ann.rect) || ann.rect.length !== 4) continue;
     const [x1, y1, x2, y2] = ann.rect as [number, number, number, number];
-    const left = Math.min(x1, x2);
-    const right = Math.max(x1, x2);
-    const bottom = Math.min(y1, y2);
-    const top = Math.max(y1, y2);
+    const [vx1, vy1] = viewport.convertToViewportPoint(x1, y1);
+    const [vx2, vy2] = viewport.convertToViewportPoint(x2, y2);
+    const left = Math.min(vx1, vx2);
+    const right = Math.max(vx1, vx2);
+    const top = Math.min(vy1, vy2);
+    const bottom = Math.max(vy1, vy2);
     links.push({
       url: rawUrl,
       rect: {
         x: Math.max(0, left / viewport.width),
-        y: Math.max(0, (viewport.height - top) / viewport.height),
-        width: Math.min(1, (right - left) / viewport.width),
-        height: Math.min(1, (top - bottom) / viewport.height),
+        y: Math.max(0, top / viewport.height),
+        width: Math.min(1, Math.max(0.005, (right - left) / viewport.width)),
+        height: Math.min(1, Math.max(0.005, (bottom - top) / viewport.height)),
       },
     });
   }
@@ -291,7 +294,9 @@ export async function searchPdfDocument(
 }
 
 /**
- * Renders a PDF page canvas and aligned selectable PDF.js TextLayer with capped DPR.
+ * Renders a PDF page canvas and aligned selectable PDF.js v6 TextLayer with capped DPR.
+ * IMPORTANT: Never pre-scale ctx with setTransform(dpr, ...) while also passing transform:[dpr,...]
+ * to page.render(), as PDF.js applies `transform` itself — doubling DPR would clip high-DPI pages!
  */
 export async function renderPdfPageToDom(
   page: PDFPageProxy,
@@ -299,6 +304,7 @@ export async function renderPdfPageToDom(
   textLayerDiv: HTMLDivElement | null,
   scale: number,
   rotation: number,
+  onRegisterCancel?: (cancelFn: () => void) => void,
 ): Promise<{ width: number; height: number; cancel: () => void }> {
   const viewport = page.getViewport({ scale, rotation });
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -312,7 +318,10 @@ export async function renderPdfPageToDom(
   if (!ctx) {
     throw new Error('Failed to acquire 2D canvas context.');
   }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Identity matrix + crisp white page backdrop; PDF.js applies `transform` exactly ONCE
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const renderTask = page.render({
     canvas,
@@ -321,8 +330,29 @@ export async function renderPdfPageToDom(
   });
 
   let textLayer: TextLayer | null = null;
+  let aborted = false;
+
+  const cancelAll = () => {
+    aborted = true;
+    try {
+      renderTask.cancel();
+    } catch {
+      // Ignore already finished task
+    }
+    try {
+      textLayer?.cancel();
+    } catch {
+      // Ignore
+    }
+  };
+
+  // Register cancellation hook IMMEDIATELY before awaiting renderTask.promise
+  onRegisterCancel?.(cancelAll);
 
   await renderTask.promise;
+  if (aborted) {
+    return { width: viewport.width, height: viewport.height, cancel: cancelAll };
+  }
 
   if (textLayerDiv) {
     textLayerDiv.replaceChildren();
@@ -332,6 +362,9 @@ export async function renderPdfPageToDom(
     textLayerDiv.style.height = `${viewport.height}px`;
 
     const textContent = await page.getTextContent();
+    if (aborted) {
+      return { width: viewport.width, height: viewport.height, cancel: cancelAll };
+    }
     textLayer = new TextLayer({
       textContentSource: textContent,
       container: textLayerDiv,
@@ -343,17 +376,6 @@ export async function renderPdfPageToDom(
   return {
     width: viewport.width,
     height: viewport.height,
-    cancel: () => {
-      try {
-        renderTask.cancel();
-      } catch {
-        // Ignore already finished task
-      }
-      try {
-        textLayer?.cancel();
-      } catch {
-        // Ignore
-      }
-    },
+    cancel: cancelAll,
   };
 }

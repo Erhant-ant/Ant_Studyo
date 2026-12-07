@@ -116,6 +116,7 @@ const LazyPageThumbnail: React.FC<{
   useEffect(() => {
     if (!rendered || !tab.pdf || !canvasRef.current) return;
     let cancelled = false;
+    let cancelTask: (() => void) | null = null;
     (async () => {
       try {
         const page = await tab.pdf!.proxy.getPage(pageNumber);
@@ -124,13 +125,28 @@ const LazyPageThumbnail: React.FC<{
         const canvas = canvasRef.current;
         canvas.width = Math.max(1, Math.floor(vp.width));
         canvas.height = Math.max(1, Math.floor(vp.height));
-        await page.render({ canvas, viewport: vp }).promise;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        const task = page.render({ canvas, viewport: vp });
+        cancelTask = () => {
+          try {
+            task.cancel();
+          } catch {
+            // Ignore
+          }
+        };
+        await task.promise;
       } catch {
         // Ignore cancelled thumbnail renders
       }
     })();
     return () => {
       cancelled = true;
+      cancelTask?.();
     };
   }, [rendered, tab.pdf, pageNumber]);
 

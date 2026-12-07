@@ -109,6 +109,7 @@ interface PdfPageCanvasProps {
   rotation: number;
   nightReading: boolean;
   isAreaTool: boolean;
+  scrollRootRef: React.RefObject<HTMLDivElement | null>;
   pageAnnotations: PdfAnnotationRecord[];
   pulseRects: NormalizedRect[] | null;
   onVisible: (pageNumber: number) => void;
@@ -123,6 +124,7 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
   rotation,
   nightReading,
   isAreaTool,
+  scrollRootRef,
   pageAnnotations,
   pulseRects,
   onVisible,
@@ -132,12 +134,25 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const textLayerRef = useRef<HTMLDivElement | null>(null);
-  const [inWindow, setInWindow] = useState(pageNumber <= 3);
-  const [dimensions, setDimensions] = useState({ width: Math.round(595 * scale), height: Math.round(842 * scale) });
+  const onVisibleRef = useRef(onVisible);
+  onVisibleRef.current = onVisible;
+  void onVisibleRef;
+  const activeRenderRef = useRef<{ cancel: () => void; settled: Promise<void> } | null>(null);
+
+  const [inWindow, setInWindow] = useState(Math.abs(pageNumber - tab.currentPage) <= 2);
+  // Store true unscaled (scale=1) page dimensions so zoom/rotation updates ALL page boxes immediately
+  const [baseSize, setBaseSize] = useState({ width: 595.28, height: 841.89 });
   const [links, setLinks] = useState<PdfPageLink[]>([]);
   const [dragBox, setDragBox] = useState<{ startX: number; startY: number; curX: number; curY: number } | null>(null);
 
-  // Viewport-driven virtualization: keep canvases only near visible viewport, evict distant pages
+  const isRotatedQuarter = ((rotation % 360) + 360) % 180 === 90;
+  const dimensions = {
+    width: Math.round((isRotatedQuarter ? baseSize.height : baseSize.width) * scale),
+    height: Math.round((isRotatedQuarter ? baseSize.width : baseSize.height) * scale),
+  };
+
+  // Viewport-driven virtualization scoped to the PDF scroll container (±900px preload buffer).
+  // Intentionally decoupled from currentPage tracking so preloaded off-screen pages never hijack currentPage!
   useEffect(() => {
     const el = wrapperRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') {
@@ -148,31 +163,24 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setInWindow(true);
-            if (entry.intersectionRatio > 0.35) {
-              onVisible(pageNumber);
-            }
-          } else {
-            // Release off-screen page canvas memory when scrolled far away
-            setInWindow(false);
-          }
+          setInWindow(entry.isIntersecting);
         }
       },
-      { rootMargin: '900px 0px 900px 0px', threshold: [0, 0.36] },
+      { root: scrollRootRef.current, rootMargin: '900px 0px 900px 0px', threshold: 0 },
     );
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [pageNumber, onVisible]);
+  }, [pageNumber, scrollRootRef]);
 
-  // Render canvas & textLayer when inside active render window; evict bitmap when leaving
+  // Render canvas & textLayer sequentially (never overlapping two render() calls on one canvas)
   useEffect(() => {
     const proxy = tab.pdf?.proxy;
     const canvas = canvasRef.current;
     if (!proxy || !canvas) return;
 
     if (!inWindow) {
+      activeRenderRef.current?.cancel();
       canvas.width = 0;
       canvas.height = 0;
       if (textLayerRef.current) textLayerRef.current.replaceChildren();
@@ -180,30 +188,65 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
     }
 
     let cancelled = false;
-    let cancelRender: (() => void) | null = null;
+    let cancelCurrent: () => void = () => {
+      cancelled = true;
+    };
 
-    (async () => {
+    const previous = activeRenderRef.current;
+    if (previous) {
+      previous.cancel();
+    }
+
+    const run = (async () => {
+      if (previous) {
+        await previous.settled.catch(() => undefined);
+      }
+      if (cancelled) return;
       try {
         const page = await proxy.getPage(pageNumber);
         if (cancelled) return;
-        const vp = page.getViewport({ scale, rotation });
-        setDimensions({ width: vp.width, height: vp.height });
+        const vp1 = page.getViewport({ scale: 1, rotation: 0 });
+        setBaseSize((prev) =>
+          Math.abs(prev.width - vp1.width) > 0.5 || Math.abs(prev.height - vp1.height) > 0.5
+            ? { width: vp1.width, height: vp1.height }
+            : prev,
+        );
 
-        const rendered = await renderPdfPageToDom(page, canvas, textLayerRef.current, scale, rotation);
-        cancelRender = rendered.cancel;
+        await renderPdfPageToDom(
+          page,
+          canvas,
+          textLayerRef.current,
+          scale,
+          rotation,
+          (cancelFn) => {
+            cancelCurrent = () => {
+              cancelled = true;
+              cancelFn();
+            };
+            if (cancelled) cancelFn();
+          },
+        );
+        if (cancelled) return;
 
         const pageLinks = await extractPageExternalLinks(page);
         if (!cancelled) setLinks(pageLinks);
       } catch (err) {
-        if (!cancelled && err && (err as { name?: string }).name !== 'RenderingCancelledException') {
+        const name = (err as { name?: string })?.name;
+        if (!cancelled && name !== 'RenderingCancelledException') {
           console.error(`[AntPDF] Page ${pageNumber} render error:`, err);
         }
       }
     })();
 
+    const entry = {
+      cancel: () => cancelCurrent(),
+      settled: run,
+    };
+    activeRenderRef.current = entry;
+
     return () => {
       cancelled = true;
-      cancelRender?.();
+      entry.cancel();
     };
   }, [tab.pdf, pageNumber, scale, rotation, inWindow]);
 
@@ -480,14 +523,18 @@ export const PdfViewerPane: React.FC<PdfViewerPaneProps> = ({
     }
 
     const menuX = Math.max(12, Math.min(window.innerWidth - 540, bounding.left));
-    const menuY = bounding.top > 180 ? bounding.top - 12 : Math.min(window.innerHeight - 240, bounding.bottom + 10);
+    const spaceBelow = window.innerHeight - bounding.bottom;
+    const menuY =
+      spaceBelow >= 210
+        ? Math.min(window.innerHeight - 200, bounding.bottom + 10)
+        : Math.max(48, bounding.top - 175);
 
     setSelectionState({
       rawText,
       pageNumber,
       rects: rects.length > 0 ? rects : [{ x: 0.08, y: 0.1, width: 0.84, height: 0.05 }],
       x: menuX,
-      y: Math.max(46, menuY),
+      y: menuY,
     });
     setNoteInputOpen(false);
     setShowCleanDiff(false);
@@ -602,6 +649,35 @@ export const PdfViewerPane: React.FC<PdfViewerPaneProps> = ({
     [activeTab?.docId, activeTab?.currentPage, onUpdateTab],
   );
 
+  // Accurate visible-viewport currentPage tracker (strictly measures visible overlap, never ±900px preload buffer)
+  const scrollRafRef = useRef<number | null>(null);
+  const handleScrollContainerScroll = useCallback(() => {
+    if (!activeTab?.pdf || layoutMode !== 'continuous') return;
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const container = scrollContainerRef.current;
+      if (!container) return;
+      const containerRect = container.getBoundingClientRect();
+      let bestPage = activeTab.currentPage;
+      let bestOverlap = -1;
+
+      const pageNodes = container.querySelectorAll<HTMLElement>('[data-pdf-page]');
+      for (const el of pageNodes) {
+        const r = el.getBoundingClientRect();
+        const overlap = Math.min(r.bottom, containerRect.bottom) - Math.max(r.top, containerRect.top);
+        if (overlap > bestOverlap) {
+          bestOverlap = overlap;
+          const num = Number(el.dataset.pdfPage);
+          if (num >= 1) bestPage = num;
+        }
+      }
+      if (bestOverlap > 0 && bestPage !== activeTab.currentPage) {
+        onUpdateTab(activeTab.docId, { currentPage: bestPage });
+      }
+    });
+  }, [activeTab?.docId, activeTab?.currentPage, activeTab?.pdf, layoutMode, onUpdateTab]);
+
   const jumpToPage = (target: number) => {
     if (!activeTab?.pdf) return;
     const clamped = Math.max(1, Math.min(activeTab.pdf.numPages, target));
@@ -610,19 +686,63 @@ export const PdfViewerPane: React.FC<PdfViewerPaneProps> = ({
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const autoFittedTabsRef = useRef<Set<string>>(new Set());
+
+  const computeFitWidth = useCallback(async (tab: OpenDocumentTab): Promise<number | null> => {
+    if (!tab.pdf || !scrollContainerRef.current) return null;
+    try {
+      const page = await tab.pdf.proxy.getPage(Math.max(1, Math.min(tab.pdf.numPages, tab.currentPage)));
+      const vp = page.getViewport({ scale: 1, rotation: tab.rotation });
+      const available = Math.max(280, scrollContainerRef.current.clientWidth - 48);
+      return Number(Math.max(0.4, Math.min(3, available / vp.width)).toFixed(2));
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // Auto-fit newly opened PDFs cleanly to actual center pane width so pages never open clipped
+  useEffect(() => {
+    if (!activeTab?.pdf) return;
+    if (autoFittedTabsRef.current.has(activeTab.docId)) return;
+    autoFittedTabsRef.current.add(activeTab.docId);
+    let cancelled = false;
+    requestAnimationFrame(() => {
+      void computeFitWidth(activeTab).then((fit) => {
+        if (!cancelled && fit !== null) {
+          const comfortable = Number(Math.min(1.25, fit).toFixed(2));
+          if (Math.abs(comfortable - activeTab.zoom) >= 0.03) {
+            onUpdateTab(activeTab.docId, { zoom: comfortable });
+          }
+        }
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab?.docId, activeTab?.pdf, computeFitWidth, onUpdateTab]);
+
   const fitWidth = () => {
-    if (!activeTab || !scrollContainerRef.current) return;
-    const available = Math.max(300, scrollContainerRef.current.clientWidth - 64);
-    const nextZoom = Number(Math.max(0.4, Math.min(3, available / 595)).toFixed(2));
-    onUpdateTab(activeTab.docId, { zoom: nextZoom });
+    if (!activeTab?.pdf) return;
+    void computeFitWidth(activeTab).then((nextZoom) => {
+      if (nextZoom !== null) {
+        onUpdateTab(activeTab.docId, { zoom: nextZoom });
+      }
+    });
   };
 
   const fitPage = () => {
-    if (!activeTab || !scrollContainerRef.current) return;
-    const availH = Math.max(300, scrollContainerRef.current.clientHeight - 48);
-    const availW = Math.max(300, scrollContainerRef.current.clientWidth - 64);
-    const nextZoom = Number(Math.max(0.4, Math.min(3, Math.min(availH / 842, availW / 595))).toFixed(2));
-    onUpdateTab(activeTab.docId, { zoom: nextZoom });
+    if (!activeTab?.pdf || !scrollContainerRef.current) return;
+    const container = scrollContainerRef.current;
+    void activeTab.pdf.proxy
+      .getPage(Math.max(1, Math.min(activeTab.pdf.numPages, activeTab.currentPage)))
+      .then((page) => {
+        const vp = page.getViewport({ scale: 1, rotation: activeTab.rotation });
+        const availH = Math.max(260, container.clientHeight - 44);
+        const availW = Math.max(260, container.clientWidth - 48);
+        const nextZoom = Number(Math.max(0.4, Math.min(3, Math.min(availH / vp.height, availW / vp.width))).toFixed(2));
+        onUpdateTab(activeTab.docId, { zoom: nextZoom });
+      })
+      .catch(() => undefined);
   };
 
   const toggleFullscreen = async () => {
@@ -879,6 +999,7 @@ export const PdfViewerPane: React.FC<PdfViewerPaneProps> = ({
         ref={scrollContainerRef}
         className={`pdf-scroll-container ${layoutMode === 'two-page' ? 'two-page' : ''}`}
         onMouseUp={handleContainerMouseUp}
+        onScroll={handleScrollContainerScroll}
       >
         {!activeTab && (
           <div className="dropzone-empty">
@@ -911,6 +1032,7 @@ export const PdfViewerPane: React.FC<PdfViewerPaneProps> = ({
               rotation={activeTab.rotation}
               nightReading={nightReading}
               isAreaTool={isAreaTool}
+              scrollRootRef={scrollContainerRef}
               pageAnnotations={annotations.filter((a) => a.docId === activeTab.docId && a.pageNumber === pageNum)}
               pulseRects={
                 activePulse && activePulse.docId === activeTab.docId && activePulse.pageNumber === pageNum

@@ -406,6 +406,86 @@ try {
   assert(consoleErrors.length === 0, `Console errors encountered:\n${consoleErrors.join('\n')}`);
   assert(pageErrors.length === 0, `Uncaught page errors encountered:\n${pageErrors.join('\n')}`);
   console.log('[PASS] Zero console errors and zero CSP violations in Microsoft Edge!');
+
+  // 9. High-DPI (150% Windows Display Scaling — deviceScaleFactor: 1.5) Regression Check!
+  // Mathematically verifies PDF canvas renders the FULL page width & height with ZERO double-DPR clipping.
+  const hiDpiContext = await browser.newContext({
+    viewport: { width: 1366, height: 768 },
+    deviceScaleFactor: 1.5,
+  });
+  const hiDpiPage = await hiDpiContext.newPage();
+  const hiDpiErrors = [];
+  hiDpiPage.on('console', (m) => { if (m.type() === 'error') hiDpiErrors.push(m.text()); });
+  hiDpiPage.on('pageerror', (e) => hiDpiErrors.push(e.message));
+
+  await hiDpiPage.goto(url, { waitUntil: 'networkidle' });
+  await hiDpiPage.getByRole('button', { name: /Örnek Akademik PDF|Generate & Open Sample Academic PDF/i }).click();
+  await hiDpiPage.waitForSelector('[data-pdf-page="1"] .textLayer span', { timeout: 15000 });
+  await hiDpiPage.waitForTimeout(500);
+
+  const hiDpiAudit = await hiDpiPage.evaluate(() => {
+    const canvas = document.querySelector('[data-pdf-page="1"] canvas');
+    const wrapper = document.querySelector('[data-pdf-page="1"]');
+    if (!canvas || !wrapper) return null;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const w = canvas.width;
+    const h = canvas.height;
+    const img = ctx.getImageData(0, 0, w, h).data;
+
+    const countDarkPixels = (x0Frac, y0Frac, x1Frac, y1Frac) => {
+      let dark = 0;
+      const x0 = Math.floor(w * x0Frac);
+      const x1 = Math.floor(w * x1Frac);
+      const y0 = Math.floor(h * y0Frac);
+      const y1 = Math.floor(h * y1Frac);
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = (y * w + x) * 4;
+          const lum = 0.299 * img[i] + 0.587 * img[i + 1] + 0.114 * img[i + 2];
+          if (lum < 210) dark++;
+        }
+      }
+      return dark;
+    };
+
+    return {
+      dpr: window.devicePixelRatio,
+      canvasW: w,
+      canvasH: h,
+      cssW: Math.round(wrapper.getBoundingClientRect().width),
+      containerW: Math.round(document.querySelector('.pdf-scroll-container')?.clientWidth || 0),
+      // Right column ("ABSTRACT (ENGLISH)") sits at x: 52%..88%, y: 20%..55%
+      rightColumnInk: countDarkPixels(0.52, 0.20, 0.88, 0.55),
+      // Bottom-right footer ("Sayfa 1") sits at x: 80%..95%, y: 93%..99%
+      bottomRightFooterInk: countDarkPixels(0.80, 0.93, 0.95, 0.99),
+      // Outer right margin (x: 96%..99.5%) must be clean white (zero clipped text slamming edge!)
+      outerRightMarginInk: countDarkPixels(0.96, 0.15, 0.995, 0.90),
+    };
+  });
+
+  assert(hiDpiAudit && hiDpiAudit.dpr === 1.5, `Expected DPR 1.5, got ${JSON.stringify(hiDpiAudit)}`);
+  assert(
+    hiDpiAudit.rightColumnInk > 500,
+    `High-DPI right column missing/clipped! Audit: ${JSON.stringify(hiDpiAudit)}`,
+  );
+  assert(
+    hiDpiAudit.bottomRightFooterInk > 20,
+    `High-DPI bottom-right footer ("Sayfa 1") clipped off canvas! Audit: ${JSON.stringify(hiDpiAudit)}`,
+  );
+  assert(
+    hiDpiAudit.outerRightMarginInk === 0,
+    `High-DPI text overflowed into outer right margin! Audit: ${JSON.stringify(hiDpiAudit)}`,
+  );
+  assert(
+    hiDpiAudit.cssW <= hiDpiAudit.containerW,
+    `Auto Fit-Width failed on 1366px laptop: page width ${hiDpiAudit.cssW}px > container ${hiDpiAudit.containerW}px`,
+  );
+  assert(hiDpiErrors.length === 0, `High-DPI console/page errors: ${hiDpiErrors.join('\n')}`);
+  await hiDpiContext.close();
+  console.log(
+    `[PASS] High-DPI 150% (DPR=1.5) full-page render verified: rightColumnInk=${hiDpiAudit.rightColumnInk}, footerInk=${hiDpiAudit.bottomRightFooterInk}, marginClip=${hiDpiAudit.outerRightMarginInk}, autoFit=${hiDpiAudit.cssW}px/${hiDpiAudit.containerW}px.`,
+  );
 } finally {
   if (browser) await browser.close();
   server.close();
