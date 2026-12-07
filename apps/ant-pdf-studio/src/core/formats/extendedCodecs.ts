@@ -464,6 +464,255 @@ export function parseDelimitedTable(rawText: string, delimiter: ',' | '\t' = ','
   return rows;
 }
 
+function decodeXmlEntities(raw: string): string {
+  return raw
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+      const cp = parseInt(hex, 16);
+      return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
+    })
+    .replace(/&#(\d+);/g, (_, dec) => {
+      const cp = parseInt(dec, 10);
+      return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
+    })
+    .replace(/&amp;/g, '&');
+}
+
+function columnLettersToIndex(letters: string): number {
+  let idx = 0;
+  for (let i = 0; i < letters.length; i++) {
+    idx = idx * 26 + (letters.charCodeAt(i) - 64);
+  }
+  return Math.max(0, idx - 1);
+}
+
+export interface ParsedXlsxWorkbook {
+  sheets: Array<{ name: string; rows: string[][] }>;
+  primaryRows: string[][];
+  combinedHtml: string;
+  combinedText: string;
+}
+
+/**
+ * Safely imports an OOXML Excel Spreadsheet (.xlsx) after Zip Bomb & Path Traversal auditing.
+ * Supports sharedStrings, inlineStr, and numeric/cached formula values across all sheets.
+ */
+export async function importXlsxEditable(data: ArrayBuffer | Uint8Array): Promise<ParsedXlsxWorkbook> {
+  const { zip } = await loadAndAuditZip(data);
+
+  // 1. Parse optional sharedStrings table
+  const sharedStrings: string[] = [];
+  const ssFile = zip.file('xl/sharedStrings.xml');
+  if (ssFile) {
+    const ssXml = await ssFile.async('string');
+    const siRe = /<si\b[^>]*>([\s\S]*?)<\/si>/gi;
+    let m: RegExpExecArray | null;
+    while ((m = siRe.exec(ssXml)) !== null) {
+      const texts: string[] = [];
+      const tRe = /<t\b[^>]*>([\s\S]*?)<\/t>/gi;
+      let tm: RegExpExecArray | null;
+      while ((tm = tRe.exec(m[1])) !== null) {
+        texts.push(decodeXmlEntities(tm[1]));
+      }
+      sharedStrings.push(texts.join(''));
+    }
+  }
+
+  // 2. Discover sheet names from xl/workbook.xml if present
+  const sheetNames: string[] = [];
+  const wbFile = zip.file('xl/workbook.xml');
+  if (wbFile) {
+    const wbXml = await wbFile.async('string');
+    const sheetRe = /<sheet\b[^>]*name="([^"]+)"/gi;
+    let sm: RegExpExecArray | null;
+    while ((sm = sheetRe.exec(wbXml)) !== null) {
+      sheetNames.push(decodeXmlEntities(sm[1]));
+    }
+  }
+
+  // 3. Collect and numerically sort worksheet XML files
+  const sheetPaths = Object.keys(zip.files)
+    .filter((p) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(p))
+    .sort((a, b) => {
+      const na = Number(a.match(/sheet(\d+)\.xml$/i)?.[1] ?? 0);
+      const nb = Number(b.match(/sheet(\d+)\.xml$/i)?.[1] ?? 0);
+      return na - nb;
+    });
+
+  if (sheetPaths.length === 0) {
+    throw new Error('Invalid XLSX workbook: no worksheet XML entries found.');
+  }
+
+  const sheets: ParsedXlsxWorkbook['sheets'] = [];
+
+  for (let sIdx = 0; sIdx < sheetPaths.length; sIdx++) {
+    const xml = await zip.file(sheetPaths[sIdx])!.async('string');
+    const rows: string[][] = [];
+    const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/gi;
+    let rm: RegExpExecArray | null;
+    while ((rm = rowRe.exec(xml)) !== null) {
+      const rowCells: string[] = [];
+      const cellRe = /<c\b([^>]*)(?:\/>|>([\s\S]*?)<\/c>)/gi;
+      let cm: RegExpExecArray | null;
+      while ((cm = cellRe.exec(rm[1])) !== null) {
+        const attrs = cm[1] || '';
+        const body = cm[2] || '';
+        const refLetters = attrs.match(/\br="([A-Z]+)\d+"/i)?.[1]?.toUpperCase();
+        const typeAttr = attrs.match(/\bt="([^"]+)"/i)?.[1] ?? '';
+
+        let val = '';
+        if (typeAttr === 'inlineStr') {
+          const tParts: string[] = [];
+          const tRe = /<t\b[^>]*>([\s\S]*?)<\/t>/gi;
+          let tm: RegExpExecArray | null;
+          while ((tm = tRe.exec(body)) !== null) tParts.push(decodeXmlEntities(tm[1]));
+          val = tParts.join('');
+        } else {
+          const vMatch = body.match(/<v\b[^>]*>([\s\S]*?)<\/v>/i);
+          if (vMatch) {
+            const rawVal = decodeXmlEntities(vMatch[1].trim());
+            if (typeAttr === 's') {
+              const ssIdx = Number(rawVal);
+              val = Number.isInteger(ssIdx) && ssIdx >= 0 && ssIdx < sharedStrings.length ? sharedStrings[ssIdx] : '';
+            } else if (typeAttr === 'b') {
+              val = rawVal === '1' ? 'TRUE' : 'FALSE';
+            } else {
+              val = rawVal;
+            }
+          }
+        }
+
+        const targetCol = refLetters ? columnLettersToIndex(refLetters) : rowCells.length;
+        while (rowCells.length < targetCol) rowCells.push('');
+        rowCells[targetCol] = val;
+      }
+
+      if (rowCells.some((c) => c.trim().length > 0)) {
+        rows.push(rowCells);
+      }
+    }
+
+    // Normalize column count per sheet so HTML/Tiptap tables remain rectangular
+    const maxCols = rows.reduce((m, r) => Math.max(m, r.length), 0);
+    const normalizedRows = rows.map((r) => {
+      const padded = [...r];
+      while (padded.length < maxCols) padded.push('');
+      return padded;
+    });
+
+    sheets.push({
+      name: sheetNames[sIdx] || `Sheet ${sIdx + 1}`,
+      rows: normalizedRows,
+    });
+  }
+
+  const htmlBlocks = sheets.map((sh) => {
+    if (sh.rows.length === 0) return `<h2>${escapeXml(sh.name)}</h2><p>(Empty sheet)</p>`;
+    const trHtml = sh.rows
+      .map(
+        (r, ri) =>
+          `<tr>${r
+            .map((c) => (ri === 0 ? `<th>${escapeXml(c)}</th>` : `<td>${escapeXml(c)}</td>`))
+            .join('')}</tr>`,
+      )
+      .join('');
+    return `<section><h2>${escapeXml(sh.name)}</h2><table><tbody>${trHtml}</tbody></table></section>`;
+  });
+
+  const textBlocks = sheets.map(
+    (sh) => `# ${sh.name}\n${sh.rows.map((r) => r.join('\t')).join('\n')}`,
+  );
+
+  return {
+    sheets,
+    primaryRows: sheets[0]?.rows ?? [],
+    combinedHtml: sanitizeHtmlToString(htmlBlocks.join('\n')),
+    combinedText: textBlocks.join('\n\n'),
+  };
+}
+
+export interface ParsedPptxPresentation {
+  slides: Array<{ slideNumber: number; title: string; paragraphs: string[]; notes: string }>;
+  combinedHtml: string;
+  combinedText: string;
+}
+
+/**
+ * Safely imports an OOXML PowerPoint Presentation (.pptx) after Zip Bomb & Path Traversal auditing.
+ * Extracts slide text in exact slide order alongside optional speaker notes, with full HTML sanitization.
+ */
+export async function importPptxReadable(data: ArrayBuffer | Uint8Array): Promise<ParsedPptxPresentation> {
+  const { zip } = await loadAndAuditZip(data);
+
+  const slidePaths = Object.keys(zip.files)
+    .filter((p) => /^ppt\/slides\/slide\d+\.xml$/i.test(p))
+    .sort((a, b) => {
+      const na = Number(a.match(/slide(\d+)\.xml$/i)?.[1] ?? 0);
+      const nb = Number(b.match(/slide(\d+)\.xml$/i)?.[1] ?? 0);
+      return na - nb;
+    });
+
+  if (slidePaths.length === 0) {
+    throw new Error('Invalid PPTX presentation: no slide XML entries found.');
+  }
+
+  const extractParagraphs = (xml: string): string[] => {
+    const paragraphs: string[] = [];
+    const pRe = /<a:p\b[^>]*>([\s\S]*?)<\/a:p>/gi;
+    let pm: RegExpExecArray | null;
+    while ((pm = pRe.exec(xml)) !== null) {
+      const runs: string[] = [];
+      const tRe = /<a:t\b[^>]*>([\s\S]*?)<\/a:t>/gi;
+      let tm: RegExpExecArray | null;
+      while ((tm = tRe.exec(pm[1])) !== null) {
+        runs.push(decodeXmlEntities(tm[1]));
+      }
+      const line = runs.join('').trim();
+      if (line) paragraphs.push(line);
+    }
+    return paragraphs;
+  };
+
+  const slides: ParsedPptxPresentation['slides'] = [];
+
+  for (let i = 0; i < slidePaths.length; i++) {
+    const slideNum = i + 1;
+    const slideXml = await zip.file(slidePaths[i])!.async('string');
+    const paragraphs = extractParagraphs(slideXml);
+    const title = paragraphs[0] || `Slide ${slideNum}`;
+
+    const notesFile = zip.file(`ppt/notesSlides/notesSlide${slideNum}.xml`);
+    const notes = notesFile ? extractParagraphs(await notesFile.async('string')).join('\n') : '';
+
+    slides.push({ slideNumber: slideNum, title, paragraphs, notes });
+  }
+
+  const htmlParts = slides.map((s) => {
+    const body = s.paragraphs
+      .slice(1)
+      .map((p) => `<p>${escapeXml(p)}</p>`)
+      .join('');
+    const notesHtml = s.notes
+      ? `<blockquote><strong>Notes:</strong> ${escapeXml(s.notes)}</blockquote>`
+      : '';
+    return `<section><h2>Slide ${s.slideNumber}: ${escapeXml(s.title)}</h2>${body}${notesHtml}</section>`;
+  });
+
+  const textParts = slides.map(
+    (s) =>
+      `[Slide ${s.slideNumber}] ${s.paragraphs.join('\n')}${s.notes ? `\nNotes: ${s.notes}` : ''}`,
+  );
+
+  return {
+    slides,
+    combinedHtml: sanitizeHtmlToString(htmlParts.join('\n<hr/>\n')),
+    combinedText: textParts.join('\n\n'),
+  };
+}
+
 /**
  * Registers Phase 4 extended format adapters into the central FormatAdapterRegistry.
  */
@@ -554,5 +803,49 @@ export function registerExtendedFormatAdapters(): void {
       preserveStructure: 'full',
     },
     notes: 'Imports as editable table into working editor; exports Literature Matrix & flashcards.',
+  });
+
+  formatRegistry.register({
+    id: 'xlsx',
+    name: 'Excel Spreadsheet (XLSX)',
+    category: 'spreadsheet',
+    extensions: ['.xlsx'],
+    mimeTypes: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    implemented: true,
+    capabilities: {
+      open: true,
+      view: true,
+      selectText: true,
+      extractText: true,
+      edit: false,
+      convert: true,
+      export: true,
+      search: true,
+      readMetadata: false,
+      preserveStructure: 'partial',
+    },
+    notes: 'Zip-audited native OOXML multi-sheet reader (1-click editable Word table import) + Literature Matrix XLSX export.',
+  });
+
+  formatRegistry.register({
+    id: 'pptx',
+    name: 'PowerPoint Presentation (PPTX)',
+    category: 'presentation',
+    extensions: ['.pptx'],
+    mimeTypes: ['application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+    implemented: true,
+    capabilities: {
+      open: true,
+      view: true,
+      selectText: true,
+      extractText: true,
+      edit: false,
+      convert: true,
+      export: false,
+      search: true,
+      readMetadata: false,
+      preserveStructure: 'partial',
+    },
+    notes: 'Zip-audited sanitized slide-by-slide & speaker notes reader with text transfer into working editor.',
   });
 }

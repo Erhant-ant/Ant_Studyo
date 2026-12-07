@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/core';
 import { BRAND } from '../config/brand';
 import { I18nProvider, useI18n, type LocaleCode } from '../i18n';
@@ -10,6 +10,8 @@ import {
   exportEditorToRtf,
   importEpubReadable,
   importOdtEditable,
+  importPptxReadable,
+  importXlsxEditable,
   parseDelimitedTable,
   registerExtendedFormatAdapters,
 } from '../core/formats/extendedCodecs';
@@ -96,14 +98,30 @@ import {
 import { appendTextToMatrixCell, createEmptyMatrix } from '../core/research/literatureMatrix';
 import { createEmptyResearchBoard } from '../core/research/visualBoard';
 import { indexSingleLocalFile } from '../core/search/localFolderIndexer';
-import { OcrStudioDialog } from './ocr/OcrStudioDialog';
-import { LiteratureMatrixModal } from './research/LiteratureMatrixModal';
-import { VisualResearchBoardModal } from './research/VisualResearchBoardModal';
-import { DocumentCompareModal } from './research/DocumentCompareModal';
-import { FormsSignDialog } from './pro/FormsSignDialog';
-import { RedactionDialog } from './pro/RedactionDialog';
-import { BatchManagerDialog } from './pro/BatchManagerDialog';
-import { AiAssistantDialog } from './pro/AiAssistantDialog';
+const OcrStudioDialog = lazy(() =>
+  import('./ocr/OcrStudioDialog').then((m) => ({ default: m.OcrStudioDialog })),
+);
+const LiteratureMatrixModal = lazy(() =>
+  import('./research/LiteratureMatrixModal').then((m) => ({ default: m.LiteratureMatrixModal })),
+);
+const VisualResearchBoardModal = lazy(() =>
+  import('./research/VisualResearchBoardModal').then((m) => ({ default: m.VisualResearchBoardModal })),
+);
+const DocumentCompareModal = lazy(() =>
+  import('./research/DocumentCompareModal').then((m) => ({ default: m.DocumentCompareModal })),
+);
+const FormsSignDialog = lazy(() =>
+  import('./pro/FormsSignDialog').then((m) => ({ default: m.FormsSignDialog })),
+);
+const RedactionDialog = lazy(() =>
+  import('./pro/RedactionDialog').then((m) => ({ default: m.RedactionDialog })),
+);
+const BatchManagerDialog = lazy(() =>
+  import('./pro/BatchManagerDialog').then((m) => ({ default: m.BatchManagerDialog })),
+);
+const AiAssistantDialog = lazy(() =>
+  import('./pro/AiAssistantDialog').then((m) => ({ default: m.AiAssistantDialog })),
+);
 import { TopMenuBar, type TopMenuDefinition } from './TopMenuBar';
 import { LeftSidebar } from './sidebar/LeftSidebar';
 import { PdfViewerPane } from './viewer/PdfViewerPane';
@@ -544,6 +562,7 @@ const StudioInner: React.FC<{
           bytes,
           previewText: text,
           previewHtml: sanitizeHtmlToString(tableHtml),
+          previewTableRows: rows,
           currentPage: 1,
           zoom: 1,
           rotation: 0,
@@ -551,6 +570,67 @@ const StudioInner: React.FC<{
         };
         setTabs((prev) => [...prev, tab]);
         setActiveTabId(docId);
+        return;
+      }
+
+      // XLSX native multi-sheet preview + 1-click editable table import
+      if (formatId === 'xlsx') {
+        setActiveTaskLabel(`XLSX: ${name}`);
+        try {
+          const wb = await importXlsxEditable(bytes);
+          const tab: OpenDocumentTab = {
+            docId,
+            name,
+            formatId: 'xlsx',
+            mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            fileHash,
+            bytes,
+            previewHtml: wb.combinedHtml,
+            previewText: wb.combinedText,
+            previewTableRows: wb.primaryRows,
+            currentPage: 1,
+            zoom: 1,
+            rotation: 0,
+            openedAt: Date.now(),
+          };
+          setTabs((prev) => [...prev, tab]);
+          setActiveTabId(docId);
+          notify(`${t.common.success}: ${wb.sheets.length} sheet(s)`);
+        } catch (err) {
+          notify(`${t.common.error}: ${err instanceof Error ? err.message : String(err)}`);
+        } finally {
+          setActiveTaskLabel(null);
+        }
+        return;
+      }
+
+      // PPTX sanitized slide-by-slide & speaker notes reader
+      if (formatId === 'pptx') {
+        setActiveTaskLabel(`PPTX: ${name}`);
+        try {
+          const deck = await importPptxReadable(bytes);
+          const tab: OpenDocumentTab = {
+            docId,
+            name,
+            formatId: 'pptx',
+            mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            fileHash,
+            bytes,
+            previewHtml: deck.combinedHtml,
+            previewText: deck.combinedText,
+            currentPage: 1,
+            zoom: 1,
+            rotation: 0,
+            openedAt: Date.now(),
+          };
+          setTabs((prev) => [...prev, tab]);
+          setActiveTabId(docId);
+          notify(`${t.common.success}: ${deck.slides.length} slide(s)`);
+        } catch (err) {
+          notify(`${t.common.error}: ${err instanceof Error ? err.message : String(err)}`);
+        } finally {
+          setActiveTaskLabel(null);
+        }
         return;
       }
 
@@ -1745,6 +1825,14 @@ const StudioInner: React.FC<{
             }}
             onImportNonPdfToEditor={(tab) => {
               setShowRightEditor(true);
+              if (tab.previewTableRows && tab.previewTableRows.length > 0) {
+                editorRef.current?.applyTransfer({
+                  mode: 'table',
+                  tableRows: tab.previewTableRows,
+                  target: { kind: 'end' },
+                });
+                return;
+              }
               if (tab.formatId === 'csv' && tab.previewText) {
                 const delim = tab.name.toLowerCase().endsWith('.tsv') ? '\t' : ',';
                 const rows = parseDelimitedTable(tab.previewText, delim);
@@ -1918,153 +2006,167 @@ const StudioInner: React.FC<{
         onOutputPdf={handleOutputPdfTool}
       />
 
-      <OcrStudioDialog
-        open={ocrDialogOpen}
-        activeTab={activeTab}
-        onClose={() => setOcrDialogOpen(false)}
-        onOutputSearchablePdf={(bytes, name) => handleOutputPdfTool(bytes, name, true)}
-        onTransferText={(text, sourceDocName, pageNumber) => {
-          setShowRightEditor(true);
-          editorRef.current?.applyTransfer({
-            mode: 'with-source',
-            text,
-            sourceLink: {
-              sourceDocId: activeTab?.docId ?? '',
-              sourceDocName,
-              fileHash: activeTab?.fileHash ?? '',
-              pageNumber,
-              rects: [{ x: 0.06, y: 0.06, width: 0.88, height: 0.12 }],
-              quoteText: text,
-              transferredAt: Date.now(),
-              citationLabel: `[OCR] ${sourceDocName}, s. ${pageNumber}`,
-            },
-            target: { kind: 'end' },
-          });
-        }}
-        onTransferTable={(rows, sourceDocName, pageNumber) => {
-          setShowRightEditor(true);
-          editorRef.current?.applyTransfer({
-            mode: 'table',
-            tableRows: rows,
-            sourceLink: {
-              sourceDocId: activeTab?.docId ?? '',
-              sourceDocName,
-              fileHash: activeTab?.fileHash ?? '',
-              pageNumber,
-              rects: [{ x: 0.06, y: 0.06, width: 0.88, height: 0.2 }],
-              quoteText: `[OCR Table — ${sourceDocName}, s. ${pageNumber}]`,
-              transferredAt: Date.now(),
-              citationLabel: `[OCR] ${sourceDocName}, s. ${pageNumber}`,
-            },
-            target: { kind: 'end' },
-          });
-        }}
-        onNotify={notify}
-      />
+      <Suspense fallback={null}>
+        {ocrDialogOpen && (
+          <OcrStudioDialog
+            open={ocrDialogOpen}
+            activeTab={activeTab}
+            onClose={() => setOcrDialogOpen(false)}
+            onOutputSearchablePdf={(bytes, name) => handleOutputPdfTool(bytes, name, true)}
+            onTransferText={(text, sourceDocName, pageNumber) => {
+              setShowRightEditor(true);
+              editorRef.current?.applyTransfer({
+                mode: 'with-source',
+                text,
+                sourceLink: {
+                  sourceDocId: activeTab?.docId ?? '',
+                  sourceDocName,
+                  fileHash: activeTab?.fileHash ?? '',
+                  pageNumber,
+                  rects: [{ x: 0.06, y: 0.06, width: 0.88, height: 0.12 }],
+                  quoteText: text,
+                  transferredAt: Date.now(),
+                  citationLabel: `[OCR] ${sourceDocName}, s. ${pageNumber}`,
+                },
+                target: { kind: 'end' },
+              });
+            }}
+            onTransferTable={(rows, sourceDocName, pageNumber) => {
+              setShowRightEditor(true);
+              editorRef.current?.applyTransfer({
+                mode: 'table',
+                tableRows: rows,
+                sourceLink: {
+                  sourceDocId: activeTab?.docId ?? '',
+                  sourceDocName,
+                  fileHash: activeTab?.fileHash ?? '',
+                  pageNumber,
+                  rects: [{ x: 0.06, y: 0.06, width: 0.88, height: 0.2 }],
+                  quoteText: `[OCR Table — ${sourceDocName}, s. ${pageNumber}]`,
+                  transferredAt: Date.now(),
+                  citationLabel: `[OCR] ${sourceDocName}, s. ${pageNumber}`,
+                },
+                target: { kind: 'end' },
+              });
+            }}
+            onNotify={notify}
+          />
+        )}
 
-      {literatureMatrix && (
-        <LiteratureMatrixModal
-          open={matrixDialogOpen}
-          matrix={literatureMatrix}
-          sources={sources}
-          onClose={() => setMatrixDialogOpen(false)}
-          onChangeMatrix={(updated) => {
-            setLiteratureMatrix(updated);
-            void saveLiteratureMatrix(updated);
-          }}
-          onJumpToSourceDoc={(docId, docName, pageNumber) => {
-            void handleJumpToSource({
-              sourceDocId: docId,
-              sourceDocName: docName,
-              fileHash: '',
-              pageNumber,
-              rects: [{ x: 0.08, y: 0.1, width: 0.84, height: 0.08 }],
-              quoteText: '',
-              transferredAt: Date.now(),
-            });
-          }}
-          onNotify={notify}
-        />
-      )}
+        {matrixDialogOpen && literatureMatrix && (
+          <LiteratureMatrixModal
+            open={matrixDialogOpen}
+            matrix={literatureMatrix}
+            sources={sources}
+            onClose={() => setMatrixDialogOpen(false)}
+            onChangeMatrix={(updated) => {
+              setLiteratureMatrix(updated);
+              void saveLiteratureMatrix(updated);
+            }}
+            onJumpToSourceDoc={(docId, docName, pageNumber) => {
+              void handleJumpToSource({
+                sourceDocId: docId,
+                sourceDocName: docName,
+                fileHash: '',
+                pageNumber,
+                rects: [{ x: 0.08, y: 0.1, width: 0.84, height: 0.08 }],
+                quoteText: '',
+                transferredAt: Date.now(),
+              });
+            }}
+            onNotify={notify}
+          />
+        )}
 
-      {visualBoard && (
-        <VisualResearchBoardModal
-          open={boardDialogOpen}
-          board={visualBoard}
-          onClose={() => setBoardDialogOpen(false)}
-          onChangeBoard={(updated) => {
-            setVisualBoard(updated);
-            void saveVisualBoard(updated);
-          }}
-          onJumpToSource={(payload) => void handleJumpToSource(payload)}
-          onNotify={notify}
-        />
-      )}
+        {boardDialogOpen && visualBoard && (
+          <VisualResearchBoardModal
+            open={boardDialogOpen}
+            board={visualBoard}
+            onClose={() => setBoardDialogOpen(false)}
+            onChangeBoard={(updated) => {
+              setVisualBoard(updated);
+              void saveVisualBoard(updated);
+            }}
+            onJumpToSource={(payload) => void handleJumpToSource(payload)}
+            onNotify={notify}
+          />
+        )}
 
-      <DocumentCompareModal
-        open={compareDialogOpen}
-        tabs={tabs}
-        workingDocs={workingDocs}
-        onClose={() => setCompareDialogOpen(false)}
-        onTransferText={(text) => {
-          setShowRightEditor(true);
-          editorRef.current?.applyTransfer({ mode: 'plain', text, target: { kind: 'end' } });
-        }}
-        onNotify={notify}
-      />
+        {compareDialogOpen && (
+          <DocumentCompareModal
+            open={compareDialogOpen}
+            tabs={tabs}
+            workingDocs={workingDocs}
+            onClose={() => setCompareDialogOpen(false)}
+            onTransferText={(text) => {
+              setShowRightEditor(true);
+              editorRef.current?.applyTransfer({ mode: 'plain', text, target: { kind: 'end' } });
+            }}
+            onNotify={notify}
+          />
+        )}
+
+        {formsSignDialogOpen && (
+          <FormsSignDialog
+            open={formsSignDialogOpen}
+            activeTab={activeTab}
+            onClose={() => setFormsSignDialogOpen(false)}
+            onOutputPdf={handleOutputPdfTool}
+            onNotify={notify}
+          />
+        )}
+
+        {redactionDialogOpen && (
+          <RedactionDialog
+            open={redactionDialogOpen}
+            activeTab={activeTab}
+            onClose={() => setRedactionDialogOpen(false)}
+            onOutputPdf={handleOutputPdfTool}
+          />
+        )}
+
+        {batchDialogOpen && (
+          <BatchManagerDialog
+            open={batchDialogOpen}
+            onClose={() => setBatchDialogOpen(false)}
+            onNotify={notify}
+          />
+        )}
+
+        {aiDialogOpen && (
+          <AiAssistantDialog
+            open={aiDialogOpen}
+            activeTab={activeTab}
+            onClose={() => setAiDialogOpen(false)}
+            onApproveInsert={(aiOut) => {
+              setShowRightEditor(true);
+              editorRef.current?.applyTransfer({
+                mode: 'with-source',
+                text: aiOut.content,
+                sourceLink: {
+                  sourceDocId: activeTab?.docId ?? '',
+                  sourceDocName: aiOut.sourceDocName,
+                  fileHash: activeTab?.fileHash ?? '',
+                  pageNumber: aiOut.sourcePage,
+                  rects: [{ x: 0.06, y: 0.06, width: 0.88, height: 0.12 }],
+                  quoteText: aiOut.content,
+                  transferredAt: aiOut.generatedAt,
+                  citationLabel: `[AI — ${aiOut.provider}/${aiOut.model}] ${aiOut.sourceDocName}, s. ${aiOut.sourcePage}`,
+                },
+                target: { kind: 'end' },
+              });
+              notify(t.common.success);
+            }}
+            onNotify={notify}
+          />
+        )}
+      </Suspense>
 
       <SecurityInspectorDialog
         open={securityDialogOpen}
         activeTab={activeTab}
         onClose={() => setSecurityDialogOpen(false)}
         onOutputPdf={handleOutputPdfTool}
-      />
-
-      <FormsSignDialog
-        open={formsSignDialogOpen}
-        activeTab={activeTab}
-        onClose={() => setFormsSignDialogOpen(false)}
-        onOutputPdf={handleOutputPdfTool}
-        onNotify={notify}
-      />
-
-      <RedactionDialog
-        open={redactionDialogOpen}
-        activeTab={activeTab}
-        onClose={() => setRedactionDialogOpen(false)}
-        onOutputPdf={handleOutputPdfTool}
-      />
-
-      <BatchManagerDialog
-        open={batchDialogOpen}
-        onClose={() => setBatchDialogOpen(false)}
-        onNotify={notify}
-      />
-
-      <AiAssistantDialog
-        open={aiDialogOpen}
-        activeTab={activeTab}
-        onClose={() => setAiDialogOpen(false)}
-        onApproveInsert={(aiOut) => {
-          setShowRightEditor(true);
-          editorRef.current?.applyTransfer({
-            mode: 'with-source',
-            text: aiOut.content,
-            sourceLink: {
-              sourceDocId: activeTab?.docId ?? '',
-              sourceDocName: aiOut.sourceDocName,
-              fileHash: activeTab?.fileHash ?? '',
-              pageNumber: aiOut.sourcePage,
-              rects: [{ x: 0.06, y: 0.06, width: 0.88, height: 0.12 }],
-              quoteText: aiOut.content,
-              transferredAt: aiOut.generatedAt,
-              citationLabel: `[AI — ${aiOut.provider}/${aiOut.model}] ${aiOut.sourceDocName}, s. ${aiOut.sourcePage}`,
-            },
-            target: { kind: 'end' },
-          });
-          notify(t.common.success);
-        }}
-        onNotify={notify}
       />
 
       <SourceMetadataDialog

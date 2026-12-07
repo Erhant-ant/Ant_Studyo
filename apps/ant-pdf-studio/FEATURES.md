@@ -54,9 +54,10 @@
 | **Academic Suite** | Infinite Visual Research Board (draggable quote/note/hypothesis cards + arrows) | Implemented | Clickable backlinks to PDF pages + PNG/PDF export |
 | **Academic Suite** | Multi-Document Side-by-Side Comparison (PDF↔PDF, PDF↔DOCX, PDF↔Draft) | Implemented | Synchronized scroll, word/line diff stats, Markdown report |
 | **Academic Suite** | Local Multi-Folder Full-Text Document Indexer & Search (Turkish-aware) | Implemented | User-permitted folders only; type/author/title filters |
-| **Extended Formats** | ODT Import/Export, DRM-Free EPUB 3 Reader/Export, Unicode RTF Export, CSV/TSV Tables | Implemented | Zip Bomb & XSS audited; 1-click CSV → editable Word table |
+| **Extended Formats** | ODT Import/Export, DRM-Free EPUB 3 Reader/Export, Unicode RTF Export, CSV/TSV Tables, XLSX Multi-Sheet Reader/Export, PPTX Slide & Notes Reader | Implemented | Zip Bomb & XSS audited; 1-click CSV/XLSX → editable Word table; local folder indexed |
 | **Pro Tools (Phase 7)** | Interactive AcroForms (Fill, Validate, Create, Flatten, Export CSV) | Implemented | Supports text, checkbox, dropdown, radio, date & signature fields |
 | **Pro Tools (Phase 7)** | Visual Signatures & ECDSA P-256 Cryptographic Integrity Seal | Implemented | Detects 1-byte tampering mathematically; explicit 5070 / eIDAS QES legal disclaimer |
 | **Pro Tools (Phase 7)** | Verified Physical Redaction & PII Scanner (T.C. Kimlik, IBAN, Email, Phone, Card, Custom) | Implemented | Destroys underlying text streams + metadata via rasterized masking & runs clean binary/PDF.js audit |
 | **Pro Tools (Phase 7)** | Concurrent Batch Processing & Task Queue Manager (1–4 Workers, Pause/Cancel/ZIP) | Implemented | Non-destructive batch sanitize, watermark, page numbers, text extract, merge & rename |
 | **Optional AI (Phase 7)** | Strictly Opt-In AI Assistant (Ollama, LM Studio, OpenAI, Gemini, Claude) | Implemented | 100% disabled by default; AES-GCM-256 key vault, prompt-injection defense, per-action consent |
+| **Production & Packaging (Phase 8)** | Code-Split Lazy Chunks (-91% Entry JS), Security Fuzz Corpus, Live WCAG 2.2 AA Audit, Multi-Browser Edge/Chrome/Firefox MV3 Packager & Tauri v2 Config | Implemented | Verified `1280×800` store screenshots, `npm run package:all` SHA-256 ZIP archives, `2.25 ms` 500-doc search |

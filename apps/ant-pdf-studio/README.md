@@ -16,7 +16,7 @@
 
 ---
 
-## Key Capabilities (Current Release `v0.7.0` — Phases 0–3B, 4, 5, 6 & 7)
+## Key Capabilities (Current Release `v1.0.0` — Phases 0–8 Production Release)
 
 1. **Virtualized Multi-Tab PDF & Document Viewer (`pdfjs-dist`):**
    - Multi-tab viewing, drag-and-drop, File System Access API + fallback picker.
@@ -35,7 +35,7 @@
    - Headings, fonts, sizes, bold/italic/underline/strike, sub/superscript, colors, highlight, alignment, spacing, lists, editable tables, images, links, footnotes, auto Table of Contents, Bibliography generator, Find & Replace, Page Setup (A4/A5/Letter), Split/Fullscreen/Focus/Paginated modes.
    - **True Editable DOCX Export & Import:** Generates genuine editable Word `.docx` files (never rasterized page images!) and imports `.docx` with an explicit Conversion Report flagging unsupported Word constructs.
    - **Unicode-Safe PDF Export (`pdf-lib` + `@pdf-lib/fontkit`):** Embeds full unsubsetted Noto Sans TTF so Turkish characters render and search accurately.
-   - **Extended Format Interoperability (Phase 4):** Native client-side `.odt` import/export, DRM-free sanitized `.epub` reader & EPUB 3 export, Unicode Turkish `.rtf` export, and `.csv`/`.tsv` editable table import.
+   - **Extended Format Interoperability (Phase 4):** Native client-side `.odt` import/export, DRM-free sanitized `.epub` reader & EPUB 3 export, Unicode Turkish `.rtf` export, `.csv`/`.tsv` and multi-sheet `.xlsx` editable table import, and `.pptx` slide & speaker notes reader.
 4. **Non-Destructive PDF Tools & Privacy Inspection:**
    - Merge PDFs, Split/Extract Page Ranges, Delete/Duplicate/Insert Blank/Rotate/Reorder pages, Page Numbers, Headers/Footers, Text Watermark, plus **Phase 3B Advanced Page Tools** (Odd/Even split, 2-Up landscape imposition, Book two-page spread splitter, Blank & Duplicate page detector).
    - Metadata Inspector/Editor & Privacy Metadata Sanitizer; Security Inspector checking for PDF JavaScript, attachments, and external links.
@@ -53,6 +53,8 @@
    - **Verified Physical Redaction & PII Scanner:** Scans T.C. Kimlik (official checksum), TR IBAN, email, phone, Luhn card & custom terms; physically rasterizes black masks, strips underlying text streams/metadata, and runs a post-redaction PDF.js + binary leak audit.
    - **Concurrent Batch Queue Manager:** Non-destructive multi-PDF queue (1–4 workers, pause/resume/cancel, retry failed, ZIP output).
    - **Strictly Opt-In AI Assistant:** Disabled by default; supports local Ollama/LM Studio and optional cloud APIs with AES-GCM-256 PBKDF2 key encryption, prompt-injection delimiters, and mandatory per-action consent.
+8. **Production Optimization, Accessibility & Multi-Platform Packaging (Phase 8):**
+   - Modular code-splitting & lazy dialogs (-91% startup JS chunk), `2.25 ms` 500-document Turkish local search, live WCAG 2.2 AA Edge accessibility audit, automated Edge/Chrome/Firefox MV3 release packaging (`npm run package:all`), and Tauri v2 desktop configuration (`desktop/tauri.conf.json`).
 
 ---
 
@@ -71,11 +73,14 @@ npm run build
 # Run unit, integration, security & round-trip tests
 npm test
 
-# Run real synthetic PDF performance benchmarks (10, 100, 500, 1000 pages)
+# Run real synthetic PDF & 500-doc search benchmarks
 npm run bench
+
+# Generate verified Edge, Chrome & Firefox MV3 store ZIP packages + SHA256SUMS
+npm run package:all
 ```
 
-To load the unpacked extension into Microsoft Edge, follow [`EDGE_INSTALLATION.md`](EDGE_INSTALLATION.md).
+To load the unpacked extension into Microsoft Edge, follow [`EDGE_INSTALLATION.md`](EDGE_INSTALLATION.md). For Chrome, Firefox MV3, and Tauri v2 desktop builds, see [`MULTI_PLATFORM_PACKAGING.md`](MULTI_PLATFORM_PACKAGING.md).
 
 ---
 

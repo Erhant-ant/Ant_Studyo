@@ -45,8 +45,8 @@ English (with full built-in Turkish `tr-TR` and English `en-US` UI support)
 | Toolbar Icon 48 | 48×48 PNG | ✅ Ready | `public/icons/icon-48.png` |
 | Toolbar Icon 32 | 32×32 PNG | ✅ Ready | `public/icons/icon-32.png` |
 | Toolbar Icon 16 | 16×16 PNG | ✅ Ready | `public/icons/icon-16.png` |
-| Screenshot 1 [REQUIRED] | 1280×800 PNG | ⬜ Not created | TBD after UI verification |
-| Screenshot 2 [RECOMMENDED] | 1280×800 PNG | ⬜ Not created | TBD after UI verification |
+| Screenshot 1 [REQUIRED] | 1280×800 PNG | ✅ Ready | `docs/screenshots/store-studio-split-tr.png` |
+| Screenshot 2 [RECOMMENDED] | 1280×800 PNG | ✅ Ready | `docs/screenshots/store-studio-dark-en.png` |
 
 ## Permissions Justification
 
@@ -88,6 +88,7 @@ English (with full built-in Turkish `tr-TR` and English `en-US` UI support)
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
+| `1.0.0` | 2026-12-07 | Production release: XLSX/PPTX readers, 91% smaller code-split startup bundle, 2.25ms 500-doc Turkish search, security fuzz corpus, live WCAG 2.2 AA audit, verified 1280×800 store screenshots, and automated Edge/Chrome/Firefox MV3 + Tauri v2 multi-platform packaging | Release Ready |
 | `0.7.0` | 2026-12-07 | Added Phase 4 extended codecs (ODT/EPUB/RTF/CSV), Phase 3B advanced page tools (Odd/Even, 2-Up, Book Spreads, Blank/Duplicate), and Phase 7 Pro Tools (AcroForms, Visual + ECDSA P-256 Integrity Seal, Verified Physical Redaction + PII Scanner, Concurrent Batch Manager, Strictly Opt-In AES-GCM-256 AI Connector) | Draft |
 | `0.5.0` | 2026-12-07 | Added Phase 5 offline TR+EN OCR & Searchable PDF and Phase 6 Academic Research Suite (Literature Matrix + XLSX, Visual Research Board, Multi-Doc Diff, Local Folder Index Search) | Draft |
 | `0.3.0` | 2026-12-07 | Phases 0–3A verified build: Edge MV3 extension, virtualized PDF viewer, bidirectional research transfer, Word-like DOCX editor, non-destructive PDF tools & security inspector | Draft |

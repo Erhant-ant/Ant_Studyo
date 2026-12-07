@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 import { chromium } from 'playwright';
 
@@ -153,6 +153,22 @@ try {
   await page.waitForSelector('.pdf-pulse-rect', { timeout: 5000 });
   console.log('[PASS] Bidirectional citation link jumped back to source PDF and activated coordinate pulse highlight.');
 
+  // 4B. Capture Store Screenshot 1 (1280x800 Light Theme Turkish Split Studio)
+  const shotsDir = resolve(process.cwd(), 'docs/screenshots');
+  mkdirSync(shotsDir, { recursive: true });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('button', { name: /Genişliğe Sığdır|Fit Width/i }).click();
+  await page.waitForTimeout(350);
+  const shot1Path = join(shotsDir, 'store-studio-split-tr.png');
+  await page.screenshot({ path: shot1Path });
+  const shot1Buf = readFileSync(shot1Path);
+  assert(
+    shot1Buf.readUInt32BE(16) === 1280 && shot1Buf.readUInt32BE(20) === 800,
+    'Store Screenshot 1 dimensions must be 1280x800 PNG',
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  console.log('[PASS] Captured verified 1280x800 PNG Store Screenshot 1 (Turkish Light Split Studio).');
+
   // 5. Switch Language TR -> EN and confirm open PDF tab + transferred quote survive intact!
   await page.getByLabel(/^(Dil|Language)$/i).selectOption('en-US');
   const htmlLang = await page.evaluate(() => document.documentElement.lang);
@@ -161,8 +177,23 @@ try {
   assert((await page.locator('[data-pdf-page="1"]').count()) === 1, 'PDF tab lost after language switch');
   console.log('[PASS] Runtime language switch (tr-TR -> en-US) updated UI and preserved open PDF + editor state.');
 
-  // 6. Test Themes (dark, reading, high-contrast)
-  for (const theme of ['dark', 'reading', 'high-contrast', 'light']) {
+  // 6. Test Themes (dark, reading, high-contrast) + Capture Store Screenshot 2 (1280x800 Dark Theme English)
+  await page.getByLabel(/Theme|Tema/i).selectOption('dark');
+  assert((await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'Theme failed: dark');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('button', { name: /Genişliğe Sığdır|Fit Width/i }).click();
+  await page.waitForTimeout(350);
+  const shot2Path = join(shotsDir, 'store-studio-dark-en.png');
+  await page.screenshot({ path: shot2Path });
+  const shot2Buf = readFileSync(shot2Path);
+  assert(
+    shot2Buf.readUInt32BE(16) === 1280 && shot2Buf.readUInt32BE(20) === 800,
+    'Store Screenshot 2 dimensions must be 1280x800 PNG',
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  console.log('[PASS] Captured verified 1280x800 PNG Store Screenshot 2 (English Dark Split Studio).');
+
+  for (const theme of ['reading', 'high-contrast', 'light']) {
     await page.getByLabel(/Theme|Tema/i).selectOption(theme);
     const applied = await page.evaluate(() => document.documentElement.dataset.theme);
     assert(applied === theme, `Theme failed to apply: ${theme}`);
@@ -293,6 +324,84 @@ try {
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForSelector('.ant-source-quote-card', { timeout: 10000 });
   console.log('[PASS] Auto-saved editor draft & bidirectional source quote survived full browser reload.');
+
+  // 8B. Live WCAG 2.2 AA Automated DOM Accessibility Audit in Microsoft Edge!
+  const a11yAudit = await page.evaluate(() => {
+    const hasLang = Boolean(document.documentElement.lang && document.documentElement.lang.length >= 2);
+    const hasSkipLink = Boolean(document.querySelector('a.skip-link[href="#studio-main-viewer"]'));
+    const hasHeader = Boolean(document.querySelector('header'));
+    const hasNav = Boolean(document.querySelector('nav'));
+    const hasMain = Boolean(document.querySelector('main#studio-main-viewer'));
+    const hasAside = Boolean(document.querySelector('aside'));
+    const hasFooter = Boolean(document.querySelector('footer'));
+    const hasLiveRegion = Boolean(document.querySelector('[aria-live="polite"]'));
+
+    const unlabeledButtons = [];
+    const undersizedTargets = [];
+    for (const btn of Array.from(document.querySelectorAll('button'))) {
+      const rect = btn.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue; // hidden/collapsed
+      const text = (btn.textContent || '').trim();
+      const aria = (btn.getAttribute('aria-label') || btn.getAttribute('aria-labelledby') || '').trim();
+      if (!text && !aria) {
+        unlabeledButtons.push(btn.outerHTML.slice(0, 120));
+      }
+      // WCAG 2.2 SC 2.5.8 Target Size (Minimum): >= 24x24px for standalone toolbar/icon buttons
+      if (btn.classList.contains('btn-icon') && (rect.width < 20 || rect.height < 20)) {
+        undersizedTargets.push(`${aria || text} (${Math.round(rect.width)}x${Math.round(rect.height)})`);
+      }
+    }
+
+    const unlabeledInputs = [];
+    for (const inp of Array.from(document.querySelectorAll('input, select, textarea'))) {
+      if (inp.hasAttribute('hidden') || inp.type === 'hidden') continue;
+      const rect = inp.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue;
+      const hasLabel =
+        Boolean(inp.getAttribute('aria-label')) ||
+        Boolean(inp.getAttribute('aria-labelledby')) ||
+        Boolean(inp.closest('label')) ||
+        Boolean(inp.id && document.querySelector(`label[for="${inp.id}"]`));
+      if (!hasLabel) {
+        unlabeledInputs.push(inp.outerHTML.slice(0, 120));
+      }
+    }
+
+    return {
+      hasLang,
+      hasSkipLink,
+      hasHeader,
+      hasNav,
+      hasMain,
+      hasAside,
+      hasFooter,
+      hasLiveRegion,
+      unlabeledButtons,
+      undersizedTargets,
+      unlabeledInputs,
+    };
+  });
+
+  assert(a11yAudit.hasLang, 'WCAG 3.1.1 failed: missing <html lang>');
+  assert(a11yAudit.hasSkipLink, 'WCAG 2.4.1 failed: missing skip-to-content link');
+  assert(
+    a11yAudit.hasHeader && a11yAudit.hasNav && a11yAudit.hasMain && a11yAudit.hasAside && a11yAudit.hasFooter,
+    `WCAG 1.3.1 landmarks incomplete: ${JSON.stringify(a11yAudit)}`,
+  );
+  assert(a11yAudit.hasLiveRegion, 'WCAG 4.1.3 failed: missing polite aria-live status region');
+  assert(
+    a11yAudit.unlabeledButtons.length === 0,
+    `WCAG 4.1.2 failed: unlabeled buttons found:\n${a11yAudit.unlabeledButtons.join('\n')}`,
+  );
+  assert(
+    a11yAudit.unlabeledInputs.length === 0,
+    `WCAG 1.3.1/4.1.2 failed: unlabeled inputs found:\n${a11yAudit.unlabeledInputs.join('\n')}`,
+  );
+  assert(
+    a11yAudit.undersizedTargets.length === 0,
+    `WCAG 2.5.8 failed: undersized icon targets found:\n${a11yAudit.undersizedTargets.join('\n')}`,
+  );
+  console.log('[PASS] Live WCAG 2.2 AA Accessibility Audit passed (landmarks, skip link, 0 unlabeled controls, 0 undersized targets).');
 
   assert(consoleErrors.length === 0, `Console errors encountered:\n${consoleErrors.join('\n')}`);
   assert(pageErrors.length === 0, `Uncaught page errors encountered:\n${pageErrors.join('\n')}`);

@@ -1,6 +1,6 @@
 # Format Support Matrix — Ant PDF Studio
 
-> **Transparency Standard (Section 11):** Opening or viewing a format does NOT imply full editing or lossless round-tripping. Every cell below reflects the **actual implemented behavior** in the current build (`v0.7.0`), alongside planned roadmap phases.
+> **Transparency Standard (Section 11):** Opening or viewing a format does NOT imply full editing or lossless round-tripping. Every cell below reflects the **actual implemented behavior** in the current build (`v1.0.0`), alongside planned optional companion extensions.
 
 Legend:
 - `Yes` = Fully implemented and tested
@@ -23,10 +23,11 @@ Legend:
 | **RIS** (`.ris`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Native academic reference import/export & citation formatting. |
 | **CSL-JSON** (`.json`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Native structured academic citation interchange (Zotero compatible). |
 | **CSV / TSV** (`.csv`, `.tsv`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | No | Yes | Opens structured table preview, imports directly as editable Word table, exports Literature Matrix, AcroForm data, and Anki TSV/CSV flashcards. |
-| **XLSX** (`.xlsx`) | No | No | No | No | No | Partial | Yes | No | No | Yes | Standards-compliant zero-CVE OOXML `.xlsx` workbook export (Literature Review Matrix); spreadsheet import planned. |
+| **XLSX** (`.xlsx`) | Yes | Yes | Yes | Yes | Partial | Yes | Yes | Yes | No | Partial | Zip-audited native multi-sheet OOXML reader (sharedStrings, inlineStr, numbers, booleans, 1-click editable Word table import) + zero-CVE OOXML `.xlsx` Literature Matrix export. |
+| **PPTX** (`.pptx`) | Yes | Yes | Yes | Yes | No | Yes | No | Yes | No | Partial | Zip-audited sanitized slide-by-slide & speaker notes reader with text transfer into working editor + local multi-folder indexing. |
 | **Ant Studio Project** (`.antstudio.zip`) | Yes | Yes | Yes | Yes | Yes | No | Yes | Yes | Yes | Yes | Portable workspace bundle with optional embedded source PDFs & Zip Bomb verification. |
-| **DOC** (legacy binary `.doc`) | No | No | No | No | No | No | No | No | No | No | Requires optional local LibreOffice companion (Phase 8). |
-| **PPTX / PPT / ODP** | No | No | No | No | No | No | No | No | No | No | Planned (Phase 4B / 8). |
+| **DOC** (legacy binary `.doc`) | No | No | No | No | No | No | No | No | No | No | Reserved for optional local LibreOffice companion (`MULTI_PLATFORM_PACKAGING.md`). |
+| **PPT / ODP** | No | No | No | No | No | No | No | No | No | No | Reserved for optional local LibreOffice companion. |
 | **MOBI / AZW3 / FB2 / DjVu** | No | No | No | No | No | No | No | No | No | No | Planned (Phase 4B / 8). |
 | **TIFF / HEIC / AVIF** | Partial | Partial | No | No | No | Partial | No | No | No | No | Browser-native decode where supported by Chromium/Edge. |
 | **EndNote XML** | No | No | No | No | No | No | No | No | No | No | Planned. |

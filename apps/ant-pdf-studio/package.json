@@ -1,6 +1,6 @@
 {
   "name": "ant-pdf-studio",
-  "version": "0.7.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Offline-first professional PDF editing, Word-compatible authoring, offline TR+EN OCR, and academic research studio (Microsoft Edge MV3 extension & multi-platform web core).",
@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "node scripts/run-e2e-edge.mjs",
-    "bench": "node scripts/benchmark-pdfs.mjs"
+    "bench": "node scripts/benchmark-pdfs.mjs",
+    "package:all": "node scripts/package-releases.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/noto-sans": "^0.4.2",

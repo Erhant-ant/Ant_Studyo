@@ -8,6 +8,7 @@ dist/
 dist-extension/
 public/ocr/
 release/
+releases/
 *.crx
 *.pem
 *.zip

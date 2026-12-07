@@ -35,6 +35,7 @@ export interface OpenDocumentTab {
   previewText?: string;
   previewHtml?: string;
   previewImageUrl?: string;
+  previewTableRows?: string[][];
   currentPage: number;
   zoom: number;
   rotation: number;

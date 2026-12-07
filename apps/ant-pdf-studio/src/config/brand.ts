@@ -7,7 +7,7 @@ export const BRAND = {
   id: 'ant-pdf-studio',
   name: 'Ant PDF Studio',
   shortName: 'AntPDF',
-  version: '0.7.0',
+  version: '1.0.0',
   projectFileExtension: '.antstudio.zip',
   projectMimeType: 'application/vnd.antpdfstudio.workspace+zip',
   dbName: 'ant_pdf_studio_db',

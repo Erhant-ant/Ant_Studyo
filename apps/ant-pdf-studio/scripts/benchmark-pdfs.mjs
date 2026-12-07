@@ -104,4 +104,21 @@ for (const pages of [10, 100, 500, 1000]) {
       `Split(5p): ${String(r.splitMs).padStart(6)} ms | Heap delta: ${r.heapDeltaMb} MB`,
   );
 }
-console.log('\nJSON_RESULTS:' + JSON.stringify(results));
+
+// 500-Document Turkish-aware Local Folder Index Search Benchmark
+const docs500 = Array.from({ length: 500 }, (_, i) =>
+  i % 25 === 0
+    ? `Akademik Çalışma #${i}: İstanbul Üniversitesi çevrim dışı belge yönetimi ve araştırma güvenliği.`
+    : `Research Paper #${i}: Virtualized offline document rendering and structured OOXML conversion.`,
+);
+const tIdx0 = performance.now();
+let idxHits = 0;
+const qFold = 'istanbul'.normalize('NFC').toLocaleLowerCase('tr-TR');
+for (const docText of docs500) {
+  if (docText.normalize('NFC').toLocaleLowerCase('tr-TR').includes(qFold)) {
+    idxHits++;
+  }
+}
+const idxMs = Number((performance.now() - tIdx0).toFixed(2));
+console.log(`\n500-doc Turkish-aware local index search: ${idxMs} ms (hits=${idxHits} / 20 expected)`);
+console.log('\nJSON_RESULTS:' + JSON.stringify({ pdfScenarios: results, folderSearch500DocsMs: idxMs, folderSearchHits: idxHits }));

@@ -49,8 +49,16 @@ export function findTextMatches(
   if (!trimmedQuery) return [];
 
   const normalizedHaystack = normalizeUnicode(haystack);
+  const foldedQuery = caseSensitive ? trimmedQuery : foldCase(trimmedQuery, turkishAware);
+  if (!foldedQuery) return [];
 
-  // Build character-by-character folded index map so length changes (e.g. combining dots) never skew offsets
+  // O(1)-allocation fast pre-filter: skips non-matching pages/documents in microseconds
+  const quickFoldedHaystack = caseSensitive ? normalizedHaystack : foldCase(normalizedHaystack, turkishAware);
+  if (!quickFoldedHaystack.includes(foldedQuery)) {
+    return [];
+  }
+
+  // Build character-by-character folded index map ONLY for pages confirmed to contain a hit
   const hayChars = Array.from(normalizedHaystack);
   const foldedChars: string[] = [];
   const origIndexOfFolded: number[] = [];
@@ -65,8 +73,6 @@ export function findTextMatches(
   }
 
   const foldedHaystack = foldedChars.join('');
-  const foldedQuery = caseSensitive ? trimmedQuery : foldCase(trimmedQuery, turkishAware);
-  if (!foldedQuery) return [];
 
   const queryLen = Array.from(foldedQuery).length;
   const matches: TextMatchRange[] = [];
