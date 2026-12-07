@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build outputs
+dist/
+dist-extension/
+public/ocr/
+release/
+*.crx
+*.pem
+*.zip
+!tests/fixtures/synthetic-*.zip
+
+# Local env and secrets (NEVER commit API keys or credentials)
+.env
+.env.*
+*.key
+*.p12
+*.pfx
+secrets/
+
+# Test and coverage artifacts
+coverage/
+test-results/
+playwright-report/
+blob-report/
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+.vite/
+.cache/
+
+# Personal/user documents must never be committed
+user-docs/
+local-pdfs/

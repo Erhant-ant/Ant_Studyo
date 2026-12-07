@@ -1,0 +1,46 @@
+# Changelog — Ant PDF Studio
+
+All notable changes to this project will be documented in this file.
+
+## [0.5.0] - 2026-12-07
+### Added
+- **Phase 5 — 100% Offline TR+EN OCR & Scanned Document Engine:**
+  - Local bundled `tesseract.js` v7 WASM worker + `tur.traineddata.gz` & `eng.traineddata.gz` (`Apache-2.0` / `MIT`, zero CDN requests, strict MV3 CSP compliant).
+  - Pure Canvas image preprocessing pipeline: grayscale, shadow normalization, contrast stretch, 3×3 median denoise, Otsu optimal binarization, and horizontal-projection auto-deskew estimation.
+  - Interactive OCR Studio dialog (`OcrStudioDialog.tsx`) with current page / page range / full document / image file modes, pause/resume/cancel controls, per-word confidence scoring, `< 75%` low-confidence warning flags, manual verification editor, automatic table detection, Searchable PDF generation (invisible Unicode Noto Sans text layer overlaid on original scan), Editor transfer, and editable DOCX export.
+- **Phase 6 — Academic Research Suite:**
+  - **Literature Review Matrix:** 13 default academic columns, add/delete/reorder columns, direct PDF-to-cell transfer from the floating selection toolbar, clickable source page backlinks, and real multi-format export to **XLSX** (custom zero-CVE OOXML writer), **CSV**, **DOCX**, **Landscape PDF**, and **JSON**.
+  - **Visual Research Board:** Infinite zoomable dot-grid concept canvas supporting draggable Quote/Note/Hypothesis/Group cards, one-click PDF selection pinning with clickable PDF page backlinks, labeled SVG relationship arrows, and PNG/PDF export.
+  - **Multi-Document Side-by-Side Comparison:** Word & line-level diff engine (`diff`, BSD-3-Clause) comparing open PDFs, Working Editor drafts, or local PDF/DOCX/MD/TXT files with synchronized scrolling, similarity stats, editor transfer, and Markdown report export.
+  - **Local Multi-Folder Full-Text Indexer & Search:** Indexes explicitly user-selected local folders into IndexedDB v2 with instant Turkish (`I/İ/ı/i`) search, file type filter, author filter, and title-only mode.
+- **Verification:**
+  - Expanded Vitest suite to **40/40 passing tests** across 7 files, plus live Microsoft Edge E2E execution of offline TR+EN WASM OCR and all Phase 6 academic dialogs.
+
+## [0.3.0] - 2026-12-07
+### Added
+- **Phase 1 — Core Platform & Edge Manifest V3 Extension:**
+  - Centralized brand configuration (`src/config/brand.ts`), platform adapter (`src/platform/adapter.ts`), MV3 service worker (`src/extension/background.ts`) with minimal permissions (`storage`, `contextMenus`, on-demand `optional_host_permissions`), real pixel-exact PNG icons (`16/32/48/128`), strict CSP (`script-src 'self' 'wasm-unsafe-eval'`).
+  - Desktop-class resizable 3-pane Studio UI (Top Menu Bar, 8-panel Left Navigation Sidebar, Center Multi-Tab Virtualized PDF & Multi-Format Viewer, Right Word-Like Editor, Bottom Status Bar, Command Palette `Ctrl+K`).
+  - Full Turkish (`tr-TR`) & English (`en-US`) centralized i18n with RTL-ready logical CSS and 5 themes (Light, Dark, System, Reading Sepia, High Contrast).
+- **Phase 2 — Bidirectional Research Transfer & Word-Like Editor:**
+  - Floating Quick-Action Selection Menu on PDF selection with Smart Text Cleaner (rejoins hyphenated TR/EN words, unwraps hard line breaks, reconstructs 2-column reading order, strips optional headers/footers, Original vs Cleaned diff view).
+  - Direct 1-click transfer (at cursor, end, start, under heading, new doc) with verified non-fabricated source metadata (PDF Info + DOI/ISBN/Year heuristics).
+  - Clickable Bidirectional Source Quote cards inside Tiptap v3 Word Editor jumping directly back to exact PDF tab, page, and pulsed bounding-box coordinates (with Relocate Source flow if file was moved).
+  - Rectangular Area Selection capturing high-DPI PNG images or coordinate-clustered editable tables.
+  - Full Tiptap Word-like editor (formatting ribbon, tables, images, footnotes, auto TOC, APA 7/MLA/Chicago/Harvard/IEEE/Vancouver bibliography, Find & Replace, Page Setup, Paginated/Continuous/Focus modes, Print).
+  - True editable OOXML `.docx` export & import with transparent Conversion Report (flagging VBA macros, SmartArt, Track Changes).
+  - Unicode-safe PDF export with bundled unsubsetted Noto Sans TTF (`MIT AND OFL-1.1`) guaranteeing exact Turkish (`ğüşiöçĞÜŞİÖÇ`) visual rendering & text searchability.
+  - Offline EN-TR academic glossary, Anki TSV & CSV flashcards, local Web Speech Read Aloud, BibTeX/RIS/CSL-JSON import/export.
+  - IndexedDB auto-save, version snapshots, crash recovery, Recovery Trash bin, and portable `.antstudio.zip` workspace backups.
+- **Phase 3A — Non-Destructive PDF Tools & Security Hardening:**
+  - Merge PDFs, Split/Extract page ranges, Page Manager (reorder, rotate, delete, duplicate, insert blank), Unicode Watermark, Page Numbers & Headers/Footers, Images → PDF.
+  - PDF Security & Metadata Inspector (detects `/JavaScript`, attachments, external links) and Privacy Metadata Sanitizer (strips Info dict, XMP metadata stream & `/OpenAction`).
+  - Security guards: Native Sanitizer API / DOMPurify HTML sanitization, external URL allowlist + confirmation modal, path traversal guard, and Zip Bomb pre-decompression auditor.
+- **Verification & Benchmarks:**
+  - 34 automated Vitest unit, integration, round-trip, security & crash-recovery tests.
+  - Real measured 10/100/500/1,000-page hardware benchmarks (`PERFORMANCE.md`).
+  - Automated Microsoft Edge E2E verification suite (`scripts/run-e2e-edge.mjs`).
+
+## [0.1.0-phase0] - 2026-12-07
+### Added
+- Phase 0 competitor research (19 products), 6 ADRs, threat model, privacy policy, license audit, and baseline project documentation.

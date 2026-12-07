@@ -1,29 +1,87 @@
-# Ant PDF Studio *(Coming Soon — Architecture & Spec Ready)*
+# Ant PDF Studio
 
-> **Status:** 🚧 Planned — Architecture & Engineering Specification Published  
-> **Replaces Paid Software:** Adobe Acrobat Pro, SmallPDF, iLovePDF, DocHub  
-> **Privacy Model:** 100% Local (`127.0.0.1`), zero cloud uploads, temporary RAM/disk wipe after export.
+**Offline-first professional PDF editing, Word-compatible document authoring, and academic research workspace — built first as a Microsoft Edge Manifest V3 extension and architected for Chrome, Firefox, and standalone desktop apps.**
 
-🇹🇷 **Türkçe Özet:** **Ant PDF Studio**, normalde abonelik veya dosya sınırı koyan online PDF sitelerinin (SmallPDF, iLovePDF, Adobe Acrobat Pro) yerine geçmek üzere tasarlanan, belgelerinizi internete yüklemeden bilgisayarınızda birleştiren, bölen, sıkıştıran, OCR (Türkçe/İngilizce metin tanıma) yapan ve kalıcı sansürleme (redaction) uygulayan ücretsiz açık kaynak stüdyodur.
+> **Centralized Brand Configuration:** The temporary product name **Ant PDF Studio** is managed centrally in [`src/config/brand.ts`](src/config/brand.ts) and can be updated across the entire application from one location.
 
 ---
 
-## Core Capabilities (Planned v1.0)
+## Core Principles
 
-- **Lossless Organize & Merge:** Drag-and-drop page reordering, multi-PDF merge, split by page range / bookmarks / fixed chunk count.
-- **Smart Size Compression:** Vector stream optimization + configurable DPI image re-sampling with estimated output preview before saving.
-- **Offline Multilingual OCR:** Local **Tesseract OCR** (`tur` + `eng`) embedding searchable invisible text layers onto scanned documents.
-- **Permanent Visual Redaction:** True underlying glyph/bitmap removal (never superficial black boxes) for ID numbers, IBANs, and PII.
-- **Security & Signatures:** Local AES-256 PDF encryption, permission locks, known-password removal, and local image signature placement.
-- **Format Bridges:** PDF → PNG/WebP/TIFF high-DPI export, Image bundle → PDF, and clean Markdown/plain-text extraction.
+- **100% Offline-First:** Core viewing, text extraction, editing, DOCX/PDF export, citation formatting, and PDF manipulation run completely on your device.
+- **Zero Subscriptions & Zero Mandatory Accounts:** No sign-in walls, no telemetry, no unauthorized document uploads.
+- **Honest Engineering:** Every button, menu item, and format capability exposed in the UI genuinely works. Planned roadmap features are clearly marked in [`ROADMAP.md`](ROADMAP.md) and [`FORMAT_SUPPORT_MATRIX.md`](FORMAT_SUPPORT_MATRIX.md) rather than faked.
+- **Data Safety First:** Continuous debounced auto-save to IndexedDB, version snapshots, soft-delete trash recovery, crash recovery, non-destructive PDF operations, and portable `.antstudio.zip` workspace backups.
+- **Full Turkish (`tr-TR`) & English (`en-US`) Support:** Built-in i18n with Turkish `I / İ / ı / i` locale-aware search, Unicode Turkish PDF font embedding, and RTL-ready layout tokens.
 
-## Planned Tech Stack
+---
 
-| Layer | Technology | Rationale |
-| :--- | :--- | :--- |
-| **Frontend** | Flutter Web (Material 3, Riverpod, GoRouter, bundled `Inter`) | Consistent Ant Studyo UI, offline canvas thumbnails, drag-and-drop page sorting |
-| **API & Workers** | Python 3.13, FastAPI, Uvicorn, Pydantic v2, AsyncIO | Loopback-isolated REST + WebSocket job progress |
-| **PDF Engines** | PyMuPDF (`fitz`), `qpdf` (`shell=False`), `pikepdf`, `pytesseract` | Fast native rendering, lossless structural manipulation, local OCR |
-| **Persistence** | SQLite (optional job history) + ephemeral `storage/temp/` auto-purge | Zero residual document leaks when sessions close |
+## Key Capabilities (Current Release `v0.5.0` — Phases 0–3A, 5 & 6)
 
-See **[SPEC.md](SPEC.md)** for full API endpoints, module layout, security invariants, and test strategy.
+1. **Virtualized Multi-Tab PDF & Document Viewer (`pdfjs-dist`):**
+   - Multi-tab viewing, drag-and-drop, File System Access API + fallback picker.
+   - Viewport-virtualized lazy canvas rendering for smooth performance on 500–1,000+ page documents.
+   - Zoom, Fit Width/Page, Single/Two-Page/Continuous Scroll, Rotate, Presentation Mode, Night Reading Mode.
+   - Full-text search (case-sensitive, whole-word, Turkish locale folding) with match list & jump-to-highlight.
+   - Rectangular Area Selection tool (extract crisp image snippet or coordinate-clustered editable table directly into the editor).
+2. **Research & Bidirectional Text Transfer System (Core Differentiator):**
+   - Floating Quick-Action Selection Menu on PDF text selection.
+   - **Smart Text Cleaning Engine:** Fixes broken PDF line wraps, rejoins hyphenated words (EN & TR), reconstructs multi-column reading order, strips headers/footers/page numbers, preserves Turkish Unicode, with toggleable side-by-side Original vs. Cleaned diff preview.
+   - **Verified Metadata Extraction (Zero Fabrication):** Reads PDF Info/XMP + heuristic DOI/ISBN/Year extraction, clearly distinguishes auto-detected vs. verified fields, never invents missing metadata.
+   - **Bidirectional Source Backlinks:** Clicking any transferred quote/citation in the right editor immediately opens the source PDF, navigates to the exact page, and highlights the exact bounding-box region—with source file relocation if moved.
+   - **Citations & Reference Exchange:** APA 7, MLA, Chicago, Harvard, IEEE, Vancouver formatters + BibTeX (`.bib`), RIS (`.ris`), CSL-JSON import/export.
+   - **Local Read Aloud & EN-TR Vocabulary Deck:** Offline Web Speech API narration + personal flashcard glossary with CSV/Anki TSV export.
+3. **Word-Like Rich Document Editor (`Tiptap` / `ProseMirror`):**
+   - Headings, fonts, sizes, bold/italic/underline/strike, sub/superscript, colors, highlight, alignment, spacing, lists, editable tables, images, links, footnotes, auto Table of Contents, Bibliography generator, Find & Replace, Page Setup (A4/A5/Letter), Split/Fullscreen/Focus/Paginated modes.
+   - **True Editable DOCX Export & Import:** Generates genuine editable Word `.docx` files (never rasterized page images!) and imports `.docx` with an explicit Conversion Report flagging unsupported Word constructs.
+   - **Unicode-Safe PDF Export (`pdf-lib` + `@pdf-lib/fontkit`):** Embeds full unsubsetted Noto Sans TTF (`{ subset: true }`) so Turkish characters render and search accurately.
+4. **Non-Destructive PDF Tools & Privacy Inspection:**
+   - Merge PDFs, Split/Extract Page Ranges, Delete/Duplicate/Insert Blank/Rotate/Reorder pages, Page Numbers, Headers/Footers, Text Watermark.
+   - Metadata Inspector/Editor & Privacy Metadata Sanitizer; Security Inspector checking for PDF JavaScript, attachments, and external links.
+5. **100% Offline TR+EN OCR Studio & Searchable PDF (Phase 5):**
+   - Bundled local `tesseract.js` v7 WASM worker + Turkish (`tur`) & English (`eng`) LSTM traineddata (zero CDN downloads, strict MV3 CSP compliant).
+   - Pure Canvas scan preprocessing (contrast stretch, shadow normalization, 3×3 median denoise, Otsu binarization, auto-deskew), pause/resume/cancel, per-word confidence verification editor flagging `< 75%` words, automatic table detection, invisible-layer **Searchable PDF** creation, and DOCX/Editor transfer.
+6. **Academic Research Suite (Phase 6):**
+   - **Literature Review Matrix:** 13 default academic columns, add/delete/reorder columns, direct PDF-to-cell transfer, clickable PDF backlinks, and exports to **XLSX**, **CSV**, **DOCX**, **PDF**, and **JSON**.
+   - **Visual Research Board:** Infinite zoomable concept & quote canvas with draggable cards, clickable PDF quote backlinks, labeled SVG arrows, and PNG/PDF export.
+   - **Multi-Document Comparison:** Side-by-side synchronized diff (PDF↔PDF, PDF↔DOCX, PDF↔Draft) with word/line statistics and Markdown report export.
+   - **Local Multi-Folder Full-Text Search:** User-permitted local folder indexing in IndexedDB with instant Turkish (`I/İ/ı/i`) search, file-type, and author filters.
+
+---
+
+## Quick Start
+
+```bash
+# Install dependencies
+npm install
+
+# Run local web development studio
+npm run dev
+
+# Build unpacked Microsoft Edge Manifest V3 extension into dist/
+npm run build
+
+# Run unit, integration, security & round-trip tests
+npm test
+
+# Run real synthetic PDF performance benchmarks (10, 100, 500, 1000 pages)
+npm run bench
+```
+
+To load the unpacked extension into Microsoft Edge, follow [`EDGE_INSTALLATION.md`](EDGE_INSTALLATION.md).
+
+---
+
+## Project Documentation Map
+
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — System design, data flows, and ADRs (`docs/adr/`)
+- [`docs/COMPETITOR_ANALYSIS.md`](docs/COMPETITOR_ANALYSIS.md) — 19-product competitor research & feature matrix
+- [`ROADMAP.md`](ROADMAP.md) — Phased delivery plan (Phases 0–8) & acceptance criteria
+- [`FEATURES.md`](FEATURES.md) — Honest inventory of implemented vs. planned capabilities
+- [`FORMAT_SUPPORT_MATRIX.md`](FORMAT_SUPPORT_MATRIX.md) — Per-format capability matrix (10 dimensions)
+- [`SECURITY.md`](SECURITY.md) / [`PRIVACY.md`](PRIVACY.md) / [`THREAT_MODEL.md`](THREAT_MODEL.md) — Security controls, privacy guarantees & threat model
+- [`TEST_PLAN.md`](TEST_PLAN.md) & [`PERFORMANCE.md`](PERFORMANCE.md) — Verification suite & measured hardware benchmarks
+- [`DEVELOPMENT_STATUS.md`](DEVELOPMENT_STATUS.md) & [`CHANGELOG.md`](CHANGELOG.md) — Live progress report & change history
+- [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) — Audited open-source dependency license register
+- [`USER_GUIDE_TR.md`](USER_GUIDE_TR.md) & [`USER_GUIDE_EN.md`](USER_GUIDE_EN.md) — User guides in Turkish and English
+- [`EDGE_INSTALLATION.md`](EDGE_INSTALLATION.md) & [`CHROMEWEBSTORE.md`](CHROMEWEBSTORE.md) — Extension loading & store readiness

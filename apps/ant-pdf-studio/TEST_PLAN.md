@@ -1,0 +1,33 @@
+# Test & Quality Assurance Plan — Ant PDF Studio
+
+> **Policy:** Zero fake tests, zero skipped regressions, zero personal/sensitive files in test fixtures. All test fixtures are generated synthetically at test time.
+
+---
+
+## 1. Test Pyramid & Suites
+
+| Layer | Runner / Tool | Scope |
+|---|---|---|
+| **Type Safety** | `tsc --noEmit` | Strict TypeScript across `src/`, i18n key parity (`tr-TR` ↔ `en-US`), zero implicit `any`. |
+| **Unit Tests** | Vitest | Smart Text Cleaner (line wraps, hyphenation, multi-column sorting, Turkish Unicode), Turkish locale search (`I/İ/ı/i`), Citation engine (APA7/MLA/Chicago/Harvard/IEEE/Vancouver), BibTeX/RIS/CSL-JSON parsers, Format Registry, Path/URL/Zip guards. |
+| **Integration & Round-Trip Tests** | Vitest | True DOCX export → OOXML inspection → DOCX re-import fidelity (proves real editable paragraphs/headings/tables, zero rasterized page hacks); Unicode Turkish PDF export (`ğüşiöçĞÜŞİÖÇ`) → PDF text verification; Non-destructive PDF merge/split/rotate/reorder/watermark/metadata strip; IndexedDB auto-save, version snapshots, crash recovery, trash restore, `.antstudio.zip` round-trip. |
+| **Security & Fuzz Tests** | Vitest | XSS HTML/SVG sanitization payloads, `javascript:`/`vbscript:`/`data:` link blocking, Zip Bomb high-ratio & entry-count rejection, Path Traversal corpus (`../`, `C:\`, `CON`, `\0`), malformed/truncated/random-byte PDF fuzz resilience, DOCX macro (`vbaProject.bin`) detection, PDF JavaScript dictionary detection. |
+| **E2E & UI Tests** | Playwright (Microsoft Edge) | Launch Studio in real Microsoft Edge, switch language (`tr-TR` ↔ `en-US`) verifying state preservation, switch themes, open synthetic Turkish+English PDF, search Turkish `İstanbul`/`Işık`, select text, transfer to Right Editor with citation, click bidirectional source link back to PDF page, export DOCX & PDF, verify keyboard shortcuts & Command Palette, zero console errors & zero CSP violations. |
+| **Performance Benchmarks** | `scripts/benchmark-pdfs.mjs` | Real measured timing & heap usage on synthetic 10, 100, 500, and 1,000-page PDFs (generation, parsing, search, merge, split, text extraction). |
+
+---
+
+## 2. Priority Scenario Verification Matrix (Section 31)
+
+1. **PDF selected text accurately transfers to Right Editor** → Unit + Edge E2E
+2. **Source metadata & page/coordinate links preserved (zero fabrication)** → Unit + Edge E2E
+3. **Turkish characters (`ğüşiöçĞÜŞİÖÇ`, `I/İ/ı/i`) never corrupted** → Unit + DOCX/PDF Round-Trip + Edge E2E
+4. **DOCX import & export prevent silent data loss + emit Conversion Report** → `tests/docx.test.ts`
+5. **Tables & visual regions transfer cleanly (editable table or crisp image)** → `tests/text-cleaner.test.ts` & Edge E2E
+6. **Multi-column academic articles follow correct reading order** → `tests/text-cleaner.test.ts`
+7. **Multiple source PDFs transfer into one working document with distinct links** → Integration + Edge E2E
+8. **Unsaved prose survives simulated crash/reload via IndexedDB recovery** → `tests/storage.test.ts` + Edge E2E
+9. **Malformed conversion/PDF operations preserve original source file** → `tests/pdf-tools.test.ts`
+10. **Unauthorized file access, Zip Bombs, XSS & Path Traversal blocked** → `tests/security.test.ts`
+11. **Large PDFs (500–1,000 pages) keep UI responsive via virtualization** → `scripts/benchmark-pdfs.mjs` + Edge E2E
+12. **Future Phase 5–7 scenarios (OCR searchability, verified physical redaction)** → Tracked in `ROADMAP.md`; tests will be added when those phases are built.
