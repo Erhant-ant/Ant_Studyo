@@ -1,0 +1,25 @@
+[package]
+name = "ant-formats"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Platform-independent Rust UYAP (.udf) codec and OOXML (.docx) structural pre-flight engine for Ant PDF Studio (zero new external crates)"
+
+[dependencies]
+ant-core = { path = "../ant-core" }
+ant-archive = { path = "../ant-archive" }
+crc32fast = { workspace = true }
+flate2 = { workspace = true }
+memchr = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+criterion = { workspace = true }
+proptest = { workspace = true }
+
+[[bench]]
+name = "formats_bench"
+harness = false

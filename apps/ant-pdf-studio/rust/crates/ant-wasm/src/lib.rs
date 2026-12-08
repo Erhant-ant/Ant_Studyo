@@ -8,6 +8,7 @@ use ant_archive::{
     ZipAuditSummary, ZipGuardLimits,
 };
 use ant_core::{AntError, EngineLimits, ENGINE_VERSION};
+use ant_formats::{build_udf_archive, inspect_docx_archive, parse_udf_archive};
 use ant_pdf_content::{
     analyze_content_stream, excise_text_operators, ExciseTarget, TargetExciseOutcome,
     XObjectInvocation,
@@ -177,6 +178,9 @@ pub fn engine_info_json() -> String {
             "xml-entity-guard",
             "pdf-structural-security-inspect",
             "pdf-deep-action-sanitize",
+            "uyap-udf-import",
+            "uyap-udf-export",
+            "docx-structural-preflight",
         ],
     };
     serde_json::to_string(&info).unwrap_or_else(|_| "{}".to_string())
@@ -727,5 +731,60 @@ pub fn extract_zip_entries_wasm(
     Ok(WasmArchiveExtractOutput {
         packed_bytes: res.packed_bytes,
         metadata_json,
+    })
+}
+
+/// Single-pass Turkish UYAP `.udf` archive security audit + streaming XML parse + UTF-16 offset render.
+#[wasm_bindgen(js_name = parseUdfWasm)]
+pub fn parse_udf_wasm(archive_bytes: &[u8], limits_json: &str) -> Result<String, JsValue> {
+    let limits: ZipGuardLimits = if limits_json.trim().is_empty() {
+        ZipGuardLimits::default()
+    } else {
+        serde_json::from_str(limits_json).map_err(|e| {
+            to_js_err(AntError::InvalidInput {
+                message: format!("Invalid ZipGuardLimits JSON: {e}"),
+            })
+        })?
+    };
+    REGISTRY.with(|c| {
+        c.borrow_mut().total_operations += 1;
+    });
+    let parsed = parse_udf_archive(archive_bytes, &limits).map_err(to_js_err)?;
+    serde_json::to_string(&parsed).map_err(|e| {
+        to_js_err(AntError::InvalidInput {
+            message: e.to_string(),
+        })
+    })
+}
+
+/// Serializes Tiptap JSON + PageSetupConfig directly into a DEFLATE-compressed UYAP `.udf` archive.
+#[wasm_bindgen(js_name = buildUdfWasm)]
+pub fn build_udf_wasm(doc_json: &str, page_setup_json: &str) -> Result<Vec<u8>, JsValue> {
+    REGISTRY.with(|c| {
+        c.borrow_mut().total_operations += 1;
+    });
+    build_udf_archive(doc_json, page_setup_json).map_err(to_js_err)
+}
+
+/// Single-pass OOXML `.docx` ZIP security audit + structural pre-flight (VBA, SmartArt, Comments, Track Changes, VML).
+#[wasm_bindgen(js_name = inspectDocxWasm)]
+pub fn inspect_docx_wasm(archive_bytes: &[u8], limits_json: &str) -> Result<String, JsValue> {
+    let limits: ZipGuardLimits = if limits_json.trim().is_empty() {
+        ZipGuardLimits::default()
+    } else {
+        serde_json::from_str(limits_json).map_err(|e| {
+            to_js_err(AntError::InvalidInput {
+                message: format!("Invalid ZipGuardLimits JSON: {e}"),
+            })
+        })?
+    };
+    REGISTRY.with(|c| {
+        c.borrow_mut().total_operations += 1;
+    });
+    let report = inspect_docx_archive(archive_bytes, &limits).map_err(to_js_err)?;
+    serde_json::to_string(&report).map_err(|e| {
+        to_js_err(AntError::InvalidInput {
+            message: e.to_string(),
+        })
     })
 }

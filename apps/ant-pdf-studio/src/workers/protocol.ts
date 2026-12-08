@@ -146,6 +146,24 @@ export type RustWorkerRequest =
       archiveBuffer: ArrayBuffer;
       filter?: ArchiveExtractFilter;
       limits?: ArchiveAuditLimits;
+    }
+  | {
+      id: number;
+      type: 'PARSE_UDF';
+      archiveBuffer: ArrayBuffer;
+      limits?: ArchiveAuditLimits;
+    }
+  | {
+      id: number;
+      type: 'BUILD_UDF';
+      docJson: string;
+      pageSetupJson: string;
+    }
+  | {
+      id: number;
+      type: 'INSPECT_DOCX';
+      archiveBuffer: ArrayBuffer;
+      limits?: ArchiveAuditLimits;
     };
 
 export type RustWorkerResponse =
@@ -272,6 +290,27 @@ export type RustWorkerResponse =
       type: 'EXTRACT_ZIP_ENTRIES';
       packedBuffer: ArrayBuffer;
       metadataJson: string;
+      workerDurationMs: number;
+    }
+  | {
+      id: number;
+      ok: true;
+      type: 'PARSE_UDF';
+      parsedJson: string;
+      workerDurationMs: number;
+    }
+  | {
+      id: number;
+      ok: true;
+      type: 'BUILD_UDF';
+      outputBuffer: ArrayBuffer;
+      workerDurationMs: number;
+    }
+  | {
+      id: number;
+      ok: true;
+      type: 'INSPECT_DOCX';
+      reportJson: string;
       workerDurationMs: number;
     }
   | {

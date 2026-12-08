@@ -207,6 +207,33 @@ export function auditZipWasm(archive_bytes, limits_json) {
 }
 
 /**
+ * Serializes Tiptap JSON + PageSetupConfig directly into a DEFLATE-compressed UYAP `.udf` archive.
+ * @param {string} doc_json
+ * @param {string} page_setup_json
+ * @returns {Uint8Array}
+ */
+export function buildUdfWasm(doc_json, page_setup_json) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(doc_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(page_setup_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.buildUdfWasm(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v3;
+}
+
+/**
  * Clears cached page streams for a specific page on an open document handle (e.g. after save/reload).
  * @param {number} handle
  * @param {number} page_number
@@ -386,6 +413,42 @@ export function extractZipEntriesWasm(archive_bytes, filter_json, limits_json) {
 }
 
 /**
+ * Single-pass OOXML `.docx` ZIP security audit + structural pre-flight (VBA, SmartArt, Comments, Track Changes, VML).
+ * @param {Uint8Array | number[]} archive_bytes
+ * @param {string} limits_json
+ * @returns {string}
+ */
+export function inspectDocxWasm(archive_bytes, limits_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(archive_bytes, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(limits_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.inspectDocxWasm(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * Performs deep structural PDF security & object-graph inspection (decompressing `/ObjStm`
  * streams, decoding `#XX` hex-escaped names, reading Turkish UTF-16BE metadata in a single pass,
  * plus zero-copy raw-byte polyglot scanning).
@@ -496,6 +559,42 @@ export function optimizePdfWasm(source_bytes, options_json) {
         throw takeFromExternrefTable0(ret[1]);
     }
     return WasmPdfOpOutput.__wrap(ret[0]);
+}
+
+/**
+ * Single-pass Turkish UYAP `.udf` archive security audit + streaming XML parse + UTF-16 offset render.
+ * @param {Uint8Array | number[]} archive_bytes
+ * @param {string} limits_json
+ * @returns {string}
+ */
+export function parseUdfWasm(archive_bytes, limits_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(archive_bytes, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(limits_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.parseUdfWasm(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
 }
 
 /**

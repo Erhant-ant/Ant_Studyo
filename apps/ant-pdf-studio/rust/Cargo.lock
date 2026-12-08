@@ -77,6 +77,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ant-formats"
+version = "0.1.0"
+dependencies = [
+ "ant-archive",
+ "ant-core",
+ "crc32fast",
+ "criterion",
+ "flate2",
+ "memchr",
+ "proptest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ant-pdf-content"
 version = "0.1.0"
 dependencies = [
@@ -121,6 +136,7 @@ version = "0.1.0"
 dependencies = [
  "ant-archive",
  "ant-core",
+ "ant-formats",
  "ant-pdf-content",
  "ant-pdf-operations",
  "ant-search",

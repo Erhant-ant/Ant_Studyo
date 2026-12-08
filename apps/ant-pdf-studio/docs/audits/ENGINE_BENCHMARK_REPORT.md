@@ -56,13 +56,22 @@ Measured via `cargo bench -p ant-pdf-operations --bench pdf_ops_bench -- securit
 | `500p` (`133.9 KB`) | **`5.13 ms`** (`44.33 MiB/s`) | **`8.50 ms`** (`26.74 MiB/s`) |
 | `1,000p` (`269.1 KB`) | **`11.31 ms`** (`40.65 MiB/s`) | **`18.58 ms`** (`24.73 MiB/s`) |
 
+### A.6 Candidate #06 — UYAP `.udf` Codec & DOCX Structural Pre-Flight (`ant-formats`)
+Measured via `cargo bench -p ant-formats --bench formats_bench` (`20` statistical samples, `1s` warmup, `2s` measurement):
+
+| Codec Workload | Small (`40p+10r` / `100p`) | Medium (`400p+80r` / `1,000p`) | Large (`2000p+300r` / `5,000p`) |
+|---|---:|---:|---:|
+| `udf_import` (`parse_udf_archive`) | **`253.32 µs`** | **`2.19 ms`** | **`11.76 ms`** |
+| `udf_export` (`build_udf_archive`) | **`389.50 µs`** (`51.3 MiB/s`) | **`3.50 ms`** (`54.7 MiB/s`) | **`17.09 ms`** (`53.9 MiB/s`) |
+| `docx_inspect` (`inspect_docx_archive`) | **`14.90 µs`** (`42.2 MiB/s`) | **`84.11 µs`** (`37.0 MiB/s`) | **`546.78 µs`** (`25.0 MiB/s`) |
+
 ---
 
 ## Layer B — Real Browser WASM Benchmark in Microsoft Edge (`scripts/benchmark-hybrid-browser.mjs`)
 
 Executed inside real Microsoft Edge `158.0.4370.45` serving the production MV3 `dist/` bundle under strict CSP (`script-src 'self' 'wasm-unsafe-eval'`).
 
-- **Cold Initialization (Combined Candidates #01–#05 WASM `1,268.45 KiB` raw / `544.50 KiB` gzip):** Direct WASM = **`16.9 ms`** | Dedicated Web Worker + WASM = **`22.7 ms`** *(lazy loaded — **`0 ms`** impact on initial PDF open!)*.
+- **Cold Initialization (Combined Candidates #01–#06 WASM `1,355.06 KiB` raw / `579.70 KiB` gzip):** Direct WASM = **`19.3 ms`** | Dedicated Web Worker + WASM = **`29.0 ms`** *(lazy loaded — **`0 ms`** impact on initial PDF open!)*.
 
 ### Content-Stream Operator Excision (`exciseStream` & Cached Handle `exciseRegisteredStream`)
 
@@ -122,12 +131,26 @@ Executed inside real Microsoft Edge `158.0.4370.45` serving the production MV3 `
 
 | Scenario (Input / Objects) | TS `pdf-lib`+Regex Med / p95 | Rust WASM Direct Med / p95 | Rust WASM Worker Med / p95 (Xfer, LT) | Speedup (Worker vs TS) |
 |---|---:|---:|---:|---:|
-| `inspect_100p` (`27.2 KB`, `208` objs) | `11.50 / 14.80 ms` | `0.85 / 2.90 ms` | **`2.15 / 2.70 ms`** (`0.30 ms`, `0` LT) | **`-81.3%` (5.3×)** |
-| `inspect_500p` (`133.9 KB`, `1,016` objs) | `64.85 / 69.50 ms` | `2.70 / 5.70 ms` | **`5.10 / 7.50 ms`** (`0.35 ms`, `0` LT) | **`-92.1%` (12.7×)** |
-| `inspect_1000p` (`269.1 KB`, `2,026` objs) | `122.05 / 130.80 ms` | `6.20 / 13.90 ms` | **`6.60 / 8.80 ms`** (`0.30 ms`, `0` LT) | **`-94.6%` (18.5×)** |
-| `sanitize_100p` (`27.2 KB`) | `41.45 / 46.10 ms` | `2.40 / 4.00 ms` | **`2.90 / 4.10 ms`** (`0.20 ms`, `0` LT) | **`-93.0%` (14.3×)** |
-| `sanitize_500p` (`133.9 KB`) | `215.35 / 224.70 ms` | `5.20 / 12.40 ms` | **`5.00 / 15.70 ms`** (`0.25 ms`, `0` LT) | **`-97.7%` (43.1×)** |
-| `sanitize_1000p` (`269.1 KB`) | `424.90 / 441.50 ms` | `10.40 / 11.10 ms` | **`12.70 / 19.10 ms`** (`0.40 ms`, `0` LT) | **`-97.0%` (33.5×)** |
+| `inspect_100p` (`27.2 KB`, `208` objs) | `12.25 / 15.80 ms` | `1.70 / 2.60 ms` | **`1.60 / 4.20 ms`** (`0.20 ms`, `0` LT) | **`-86.9%` (7.7×)** |
+| `inspect_500p` (`133.9 KB`, `1,016` objs) | `58.70 / 68.10 ms` | `2.65 / 8.70 ms` | **`3.10 / 9.40 ms`** (`0.20 ms`, `0` LT) | **`-94.7%` (18.9×)** |
+| `inspect_1000p` (`269.1 KB`, `2,026` objs) | `120.60 / 128.30 ms` | `7.25 / 16.70 ms` | **`9.25 / 15.50 ms`** (`0.40 ms`, `0` LT) | **`-92.3%` (13.0×)** |
+| `sanitize_100p` (`27.2 KB`) | `42.25 / 43.60 ms` | `2.70 / 3.20 ms` | **`2.55 / 2.90 ms`** (`0.20 ms`, `0` LT) | **`-94.0%` (16.6×)** |
+| `sanitize_500p` (`133.9 KB`) | `217.75 / 228.70 ms` | `5.15 / 11.20 ms` | **`6.00 / 14.20 ms`** (`0.30 ms`, `0` LT) | **`-97.2%` (36.3×)** |
+| `sanitize_1000p` (`269.1 KB`) | `436.00 / 463.90 ms` | `9.30 / 15.10 ms` | **`9.90 / 19.30 ms`** (`0.40 ms`, `0` LT) | **`-97.7%` (44.0×)** |
+
+### Candidate #06 — UYAP `.udf` Codec & DOCX Structural Pre-Flight (`JSZip`+`DOMParser` vs Rust/WASM `ant-formats`)
+
+| Scenario (ZIP Size) | TS (`JSZip`+`DOMParser`) Med / p95 (LT) | Rust WASM Direct Med / p95 | Rust WASM Worker Med / p95 (Xfer, LT) | Speedup (Worker vs TS) |
+|---|---:|---:|---:|---:|
+| `udf_import_40p_10r` (`2.0 KB`) | `2.15 / 8.10 ms` (`0` LT) | `0.95 / 1.80 ms` | **`1.30 / 3.50 ms`** (`0.25 ms`, `0` LT) | **`-39.5%` (1.7×)** |
+| `udf_import_400p_80r` (`10.3 KB`) | `18.15 / 30.00 ms` (`0` LT) | `5.40 / 10.00 ms` | **`4.80 / 9.50 ms`** (`0.40 ms`, `0` LT) | **`-73.6%` (3.8×)** |
+| `udf_import_2000p_300r` (`39.9 KB`) | `75.15 / 80.30 ms` (**`6` LT**) | `14.25 / 19.30 ms` | **`16.75 / 35.50 ms`** (`1.35 ms`, **`0` LT**) | **`-77.7%` (4.5×)** |
+| `udf_export_40p_10r` (`2.0 KB`) | `1.75 / 3.50 ms` (`0` LT) | `0.80 / 1.20 ms` | **`1.50 / 2.60 ms`** (`0.30 ms`, `0` LT) | **`-14.3%` (1.2×)** |
+| `udf_export_400p_80r` (`10.3 KB`) | `8.05 / 9.10 ms` (`0` LT) | `3.45 / 9.00 ms` | `8.05 / 9.70 ms` (`1.20 ms`, `0` LT) | `0.0%` *(1.2 ms JSON IPC)* |
+| `udf_export_2000p_300r` (`39.9 KB`) | `32.90 / 42.10 ms` (`0` LT) | `17.10 / 30.30 ms` | **`22.40 / 26.90 ms`** (`3.60 ms`, `0` LT) | **`-31.9%` (1.5×)** |
+| `docx_inspect_100p` (`0.7 KB`) | `0.50 / 1.00 ms` (`0` LT) | `0.15 / 0.40 ms` | **`0.45 / 0.90 ms`** (`0.30 ms`, `0` LT) | **`-10.0%` (1.1×)** |
+| `docx_inspect_1000p` (`3.3 KB`) | `1.30 / 5.10 ms` (`0` LT) | `0.70 / 0.80 ms` | **`0.70 / 1.00 ms`** (`0.15 ms`, `0` LT) | **`-46.2%` (1.9×)** |
+| `docx_inspect_5000p` (`14.3 KB`) | `4.90 / 10.10 ms` (`0` LT) | `2.00 / 4.20 ms` | **`2.25 / 4.10 ms`** (`0.25 ms`, `0` LT) | **`-54.1%` (2.2×)** |
 
 ---
 
@@ -148,12 +171,14 @@ Executed inside real Microsoft Edge `158.0.4370.45` serving the production MV3 `
 | **Multi-doc common-word whole-word search (`10 MB`, 10k pages hit)** | Linear JSX scan | `89.70 ms` | **`20.35 ms`** | **`-77.3%` (4.4×)** vs Optimized TS |
 | **ZIP security audit + extract (`85 KB` / `1.67 MB` / `9.98 MB`)** | `2.25 / 10.25 / 50.95 ms` (`JSZip`, header-only) | Same (`JSZip`) | **`0.45 / 3.30 / 17.10 ms`** (+ real Deflate/CRC/XXE) | **`-80.0%` / `-67.8%` / `-66.4%`** (`3.0×`–`5.0×`) |
 | **PDF security audit (`100p` / `500p` / `1,000p`)** | Double `pdf-lib` load + raw Latin-1 regex | Single load `11.50 / 64.85 / 122.05 ms` | **`2.15 / 5.10 / 6.60 ms`** (+ `/ObjStm` & `#XX` decode, `0` LT) | **`-81.3%` / `-92.1%` / `-94.6%`** (`5.3×`–`18.5×`) |
-| **PDF deep sanitization (`100p` / `500p` / `1,000p`)** | `41.45 / 215.35 / 424.90 ms` (Catalog-only) | Same (`pdf-lib`) | **`2.90 / 5.00 / 12.70 ms`** (Catalog+Pages+Annots+Prune, `0` LT) | **`-93.0%` / `-97.7%` / `-97.0%`** (`14.3×`–`43.1×`) |
-| **Peak memory (20-cycle leak audit after full stress suite)** | Not separately isolated | `jsHeapMB` bounded | `jsHeapMB = 89.3 MB`, `openHandles = 0`, `storedStreamBytes = 0` | **0 handle leaks** |
+| **PDF deep sanitization (`100p` / `500p` / `1,000p`)** | `42.25 / 217.75 / 436.00 ms` (Catalog-only) | Same (`pdf-lib`) | **`2.55 / 6.00 / 9.90 ms`** (Catalog+Pages+Annots+Prune, `0` LT) | **`-94.0%` / `-97.2%` / `-97.7%`** (`16.6×`–`44.0×`) |
+| **UYAP `.udf` import (`40p+10r` / `400p+80r` / `2000p+300r`)** | `2.15 / 18.15 / 75.15 ms` (`6` LT, `JSZip`+`DOMParser`) | Same (`JSZip`+`DOMParser`) | **`1.30 / 4.80 / 16.75 ms`** (`0` LT, zero DOM tree) | **`-39.5%` / `-73.6%` / `-77.7%`** (`1.7×`–`4.5×`) |
+| **UYAP `.udf` export (`2000p+300r`) & DOCX pre-flight (`5,000p`)** | `32.90 ms` / `4.90 ms` (`JSZip`) | Same (`JSZip`) | **`22.40 ms` / `2.25 ms`** (`0` LT, `JSZip` removed) | **`-31.9%` / `-54.1%`** (`1.5×` / `2.2×`) |
+| **Peak memory (20-cycle leak audit after full stress suite)** | Not separately isolated | `jsHeapMB` bounded | `jsHeapMB = 138.3 MB` (after 6-suite stress), `openHandles = 0`, `storedStreamBytes = 0` | **0 handle leaks** |
 | **CPU usage (process profiler)** | Not directly measured | Not directly measured | Not directly measured | Explicitly marked unmeasured |
-| **Main-thread long tasks (search 500d/2000d, `rebuild_500p`, security)** | `1` per keystroke + `1` | `1` per keystroke + `1` | **`0` Long Tasks** | Offloaded to Web Worker |
-| **WASM initialization (cold)** | N/A | N/A | **`16.9 ms` direct / `22.7 ms` Worker** | Lazy on demand only (`0 ms` startup penalty) |
-| **Binary transfer overhead (Transferable / Query IPC)** | `0 ms` | `0 ms` | **`0.15–0.65 ms` (archive/search/security) / `0.2–0.9 ms` (PDF ops)** | `< 5%` of speedup |
-| **MV3 release package size (`edge-mv3.zip`)** | `11.76 MB` | `11.76 MB` | **`12.32 MB`** (`1,268.45 KiB` raw / `544.50 KiB` gzip WASM) | **`+4.8%` vs v1.1.0 baseline** (`+0.02 MB` over Candidate #04) |
-| **Regression tests** | `68 / 68` Vitest + `23 / 23` Edge E2E | `68 / 68` Vitest | **`90 / 90` Vitest + `26 / 26` Rust + `23 / 23` Edge E2E** | **0 regressions** |
-| **Correctness & security tests** | `7` PDF edit/UDF tests | `7` PDF edit/UDF tests | **`30` parity + correctness + 640-case `proptest` fuzz** | Added compressed `/ObjStm` JS, `#XX` & deep action sanitization |
+| **Main-thread long tasks (search 500d/2000d, security, UYAP 2000p)** | `1` per keystroke + `6` on large `.udf` | Same | **`0` Long Tasks** | Offloaded to Web Worker |
+| **WASM initialization (cold)** | N/A | N/A | **`19.3 ms` direct / `29.0 ms` Worker** | Lazy on demand only (`0 ms` startup penalty) |
+| **Binary transfer overhead (Transferable / Query IPC)** | `0 ms` | `0 ms` | **`0.15–1.35 ms` (search/archive/security/UDF import)** | `< 8%` of speedup |
+| **MV3 release package size (`edge-mv3.zip`)** | `11.76 MB` | `11.76 MB` | **`12.36 MB`** (`1,355.06 KiB` raw / `579.70 KiB` gzip WASM) | **`+5.1%` vs v1.1.0 baseline** (`+0.04 MB` over Candidate #05) |
+| **Regression tests** | `68 / 68` Vitest + `23 / 23` Edge E2E | `68 / 68` Vitest | **`94 / 94` Vitest + `31 / 31` Rust + `23 / 23` Edge E2E** | **0 regressions** |
+| **Correctness & security tests** | `7` PDF edit/UDF tests | `7` PDF edit/UDF tests | **`34` parity + correctness + 768-case `proptest` fuzz** | Added UYAP UTF-16/CDATA/e-İmza/XXE & DOCX pre-flight parity |

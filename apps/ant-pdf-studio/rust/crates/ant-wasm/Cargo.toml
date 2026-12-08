@@ -14,6 +14,7 @@ ant-pdf-content = { path = "../ant-pdf-content" }
 ant-pdf-operations = { path = "../ant-pdf-operations" }
 ant-search = { path = "../ant-search" }
 ant-archive = { path = "../ant-archive" }
+ant-formats = { path = "../ant-formats" }
 serde.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true

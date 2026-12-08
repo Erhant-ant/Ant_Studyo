@@ -789,7 +789,151 @@ try {
       });
     }
 
+    // =========================================================================
+    // Candidate #06 — UYAP (.udf) Codec & DOCX Structural Pre-Flight
+    // Real Microsoft Edge Browser WASM (Direct & Dedicated Worker) vs JSZip + DOMParser
+    // =========================================================================
+    const tsFmt = new B.TypeScriptFormatCodecEngine();
+    const directFmt = new B.DirectWasmFormatCodecEngine();
+    const workerFmt = new B.WasmFormatCodecEngine();
+    await tsFmt.initialize();
+    await directFmt.initialize();
+    await workerFmt.initialize();
+
+    const buildSyntheticTiptapDoc = (paragraphs, tableRows) => {
+      const content = [
+        {
+          type: 'heading',
+          attrs: { level: 1, textAlign: 'center' },
+          content: [{ type: 'text', text: 'İSTANBUL BÖLGE ADLİYE MAHKEMESİ BİLİRKİŞİ RAPORU' }],
+        },
+      ];
+      for (let i = 0; i < paragraphs; i++) {
+        content.push({
+          type: 'paragraph',
+          attrs: { textAlign: 'justify' },
+          content: [
+            { type: 'text', text: `Madde ${i + 1}: `, marks: [{ type: 'bold' }] },
+            {
+              type: 'text',
+              text: 'Türkçe karakter bütünlüğü (ç, ğ, ı, İ, ö, ş, ü), çevrim dışı belge doğruluğu ve akademik analiz sonuçları eksiksiz biçimde kayıt altına alınmıştır.',
+              marks: [{ type: 'italic' }, { type: 'textStyle', attrs: { color: '#1e3a8a', fontSize: '11pt' } }],
+            },
+          ],
+        });
+      }
+      const rows = [];
+      for (let r = 0; r < tableRows; r++) {
+        rows.push({
+          type: 'tableRow',
+          content: [
+            { type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'text', text: `Kayıt ${r + 1}` }] }] },
+            { type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'İstanbul Üniversitesi — Bilirkişi İncelemesi' }] }] },
+            { type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'text', text: '%99.8 Doğruluk' }] }] },
+          ],
+        });
+      }
+      content.push({ type: 'table', content: rows });
+      return { type: 'doc', content };
+    };
+
+    const buildSyntheticDocx = async (paragraphs) => {
+      const z = new B.JSZip();
+      const parts = [
+        '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>',
+      ];
+      for (let i = 0; i < paragraphs; i++) {
+        parts.push(
+          `<w:p><w:r><w:t>Paragraf ${i + 1}: İstanbul akademik rapor metni ve Türkçe karakter doğrulama.</w:t></w:r></w:p>`,
+        );
+      }
+      parts.push('<w:ins w:id="1"><w:p><w:r><w:t>Revizyon</w:t></w:r></w:p></w:ins></w:body></w:document>');
+      z.file('word/document.xml', parts.join(''));
+      return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    };
+
+    const docSmall = buildSyntheticTiptapDoc(40, 10);
+    const docMed = buildSyntheticTiptapDoc(400, 80);
+    const docLarge = buildSyntheticTiptapDoc(2000, 300);
+
+    const udfSmall = (await directFmt.buildUdf(docSmall)).bytes;
+    const udfMed = (await directFmt.buildUdf(docMed)).bytes;
+    const udfLarge = (await directFmt.buildUdf(docLarge)).bytes;
+
+    const docxSmall = await buildSyntheticDocx(100);
+    const docxMed = await buildSyntheticDocx(1000);
+    const docxLarge = await buildSyntheticDocx(5000);
+
+    const formatScenarios = [
+      { name: 'udf_import_40p_10r', runs: 10, inputKb: Number((udfSmall.byteLength / 1024).toFixed(1)), run: (e) => e.parseUdf(udfSmall) },
+      { name: 'udf_import_400p_80r', runs: 8, inputKb: Number((udfMed.byteLength / 1024).toFixed(1)), run: (e) => e.parseUdf(udfMed) },
+      { name: 'udf_import_2000p_300r', runs: 6, inputKb: Number((udfLarge.byteLength / 1024).toFixed(1)), run: (e) => e.parseUdf(udfLarge) },
+      { name: 'udf_export_40p_10r', runs: 10, inputKb: Number((udfSmall.byteLength / 1024).toFixed(1)), run: (e) => e.buildUdf(docSmall) },
+      { name: 'udf_export_400p_80r', runs: 8, inputKb: Number((udfMed.byteLength / 1024).toFixed(1)), run: (e) => e.buildUdf(docMed) },
+      { name: 'udf_export_2000p_300r', runs: 5, inputKb: Number((udfLarge.byteLength / 1024).toFixed(1)), run: (e) => e.buildUdf(docLarge) },
+      { name: 'docx_inspect_100p', runs: 10, inputKb: Number((docxSmall.byteLength / 1024).toFixed(1)), run: (e) => e.inspectDocx(docxSmall) },
+      { name: 'docx_inspect_1000p', runs: 8, inputKb: Number((docxMed.byteLength / 1024).toFixed(1)), run: (e) => e.inspectDocx(docxMed) },
+      { name: 'docx_inspect_5000p', runs: 6, inputKb: Number((docxLarge.byteLength / 1024).toFixed(1)), run: (e) => e.inspectDocx(docxLarge) },
+    ];
+
+    const formatResults = [];
+    for (const sc of formatScenarios) {
+      await sc.run(tsFmt);
+      await sc.run(directFmt);
+      await sc.run(workerFmt);
+
+      await new Promise((r) => setTimeout(r, 50));
+      longTasks = [];
+      const tsSamples = [];
+      for (let r = 0; r < sc.runs; r++) {
+        const t0 = performance.now();
+        await sc.run(tsFmt);
+        tsSamples.push(performance.now() - t0);
+      }
+      await new Promise((r) => setTimeout(r, 50));
+      const tsLongTasks = [...longTasks];
+
+      const directSamples = [];
+      for (let r = 0; r < sc.runs; r++) {
+        const t0 = performance.now();
+        await sc.run(directFmt);
+        directSamples.push(performance.now() - t0);
+      }
+
+      await new Promise((r) => setTimeout(r, 50));
+      longTasks = [];
+      const workerSamples = [];
+      const xferSamples = [];
+      for (let r = 0; r < sc.runs; r++) {
+        const t0 = performance.now();
+        const res = await sc.run(workerFmt);
+        workerSamples.push(performance.now() - t0);
+        xferSamples.push(res.transferOverheadMs);
+      }
+      await new Promise((r) => setTimeout(r, 50));
+      const workerLongTasks = [...longTasks];
+
+      const tsMed = stats(tsSamples).median;
+      const directMed = stats(directSamples).median;
+      const workerMed = stats(workerSamples).median;
+
+      formatResults.push({
+        name: sc.name,
+        runs: sc.runs,
+        inputKb: sc.inputKb,
+        ts: stats(tsSamples),
+        directWasm: stats(directSamples),
+        workerWasm: stats(workerSamples),
+        workerTransferOverhead: stats(xferSamples),
+        speedupDirectPct: Number((((tsMed - directMed) / Math.max(0.001, tsMed)) * 100).toFixed(1)),
+        speedupWorkerPct: Number((((tsMed - workerMed) / Math.max(0.001, tsMed)) * 100).toFixed(1)),
+        tsMainThreadLongTasks: tsLongTasks.length,
+        workerMainThreadLongTasks: workerLongTasks.length,
+      });
+    }
+
     if (observer) observer.disconnect();
+    await workerFmt.dispose();
     await workerArchive.dispose();
     await directSearch.dispose();
     await workerSearch.dispose();
@@ -811,6 +955,7 @@ try {
       securityResults,
       searchResults,
       archiveResults,
+      formatResults,
       e2eEditSave: {
         ts: stats(e2eTs),
         rustWorker: stats(e2eRust),
@@ -871,6 +1016,15 @@ try {
   for (const r of report.securityResults) {
     console.log(
       `${r.name.padEnd(20)} (in=${String(r.inputKb).padStart(7)} KB${r.objectCount ? `, objs=${r.objectCount}` : ''}) | ` +
+        `TS med=${r.ts.median}ms (LT=${r.tsMainThreadLongTasks}) | ` +
+        `WASM-Direct med=${r.directWasm.median}ms (${r.speedupDirectPct}%) | ` +
+        `WASM-Worker med=${r.workerWasm.median}ms (${r.speedupWorkerPct}%, xfer=${r.workerTransferOverhead.median}ms, LT=${r.workerMainThreadLongTasks})`,
+    );
+  }
+  console.log('\n--- Candidate #06: UYAP (.udf) Codec & DOCX Structural Pre-Flight (JSZip+DOMParser vs Rust/WASM) ---');
+  for (const r of report.formatResults) {
+    console.log(
+      `${r.name.padEnd(24)} (in=${String(r.inputKb).padStart(6)} KB) | ` +
         `TS med=${r.ts.median}ms (LT=${r.tsMainThreadLongTasks}) | ` +
         `WASM-Direct med=${r.directWasm.median}ms (${r.speedupDirectPct}%) | ` +
         `WASM-Worker med=${r.workerWasm.median}ms (${r.speedupWorkerPct}%, xfer=${r.workerTransferOverhead.median}ms, LT=${r.workerMainThreadLongTasks})`,

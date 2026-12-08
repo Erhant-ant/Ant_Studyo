@@ -6,6 +6,7 @@ members = [
     "crates/ant-pdf-operations",
     "crates/ant-search",
     "crates/ant-archive",
+    "crates/ant-formats",
     "crates/ant-wasm",
 ]
 

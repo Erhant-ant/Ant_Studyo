@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 
 ## [1.1.0] - 2026-12-08
+### Added — Hybrid Rust + TypeScript + WebAssembly UYAP `.udf` Codec & DOCX Structural Pre-Flight (Migration Candidate #06 — Final Planned Candidate)
+- **Platform-Independent Rust Format Codec Crate (`rust/crates/ant-formats`, `#![forbid(unsafe_code)]`, 0 New External Crates):**
+  - Reuses `ant-archive`, `flate2`/`miniz_oxide`, `crc32fast`, `memchr`, `serde`, and `serde_json` already locked in `rust/Cargo.lock` (`+35.20 KiB` gzip WASM delta only; main JS entry chunk `dist/assets/index-*.js` shrank from `343.2 kB` to `336.1 kB`).
+  - **UYAP `.udf` Single-Pass Importer & DEFLATE Exporter (`udf.rs`, `xml_stream.rs`, `zip_writer.rs`):** Replaces redundant `JSZip` parsing and main-thread Blink `DOMParser` XML tree allocation with single-pass `ant-archive` security auditing, `*.sgn` e-İmza detection, bounded streaming XML parsing, exact `Vec<u16>` UTF-16 `startOffset`/`length` slicing, and pure-Rust DEFLATE PKWARE ZIP 2.0 export (keeping `DOMPurify` defense-in-depth on the TypeScript boundary).
+  - **OOXML `.docx` Single-Pass Pre-Flight Inspector (`docx.rs`):** Replaces `JSZip` + main-thread `word/document.xml` regex copies with single-pass `ant-archive` security auditing + SIMD `memchr` VBA/SmartArt/Comments/Track Changes/VML detection while honestly retaining `mammoth` for semantic HTML and `docx` (`Packer`) for `.docx` export.
+- **Worker-Isolated Integration (`udfCodec.ts`, `docxCodec.ts`, `formatCodecRegistry.ts`, `rust.worker.ts`):**
+  - Real Microsoft Edge (`158.0.4370.45`) benchmarks vs `JSZip` + `DOMParser` (`0` Main-Thread Long Tasks across all 9 scenarios): UYAP `.udf` import **`-39.5%` to `-77.7%`** (`1.7×–4.5×`; 2,000p+300r court file `75.15 ms / 6 LT` → **`16.75 ms / 0 LT`**), large `.udf` export **`-31.9%`** (`22.40 ms`), and `.docx` pre-flight **`-46.2%` to `-54.1%`** (`0.70 / 2.25 ms`).
+  - Verified with `31/31` Rust tests (`768` `proptest` fuzz cases), `94/94` Vitest tests (`15` suites incl. cross-engine UYAP/DOCX parity & XXE rejection), `23/23` live Edge E2E checks, `12.36 MB` MV3 packages, `0` copyleft crates, and `0` npm CVEs.
+
 ### Added — Hybrid Rust + TypeScript + WebAssembly Structural PDF Security Inspector & Deep Sanitizer (Migration Candidate #05)
 - **Structural PDF Object-Graph Security Module (`rust/crates/ant-pdf-operations/src/security.rs`, `#![forbid(unsafe_code)]`, 0 New External Crates):**
   - Reuses `lopdf 0.48.0` and `memchr` already locked in `rust/Cargo.lock` (`+11.60 KiB` raw / `+4.47 KiB` gzip WASM delta only).

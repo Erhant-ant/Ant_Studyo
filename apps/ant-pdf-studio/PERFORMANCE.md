@@ -42,7 +42,7 @@
 | **500-Document Turkish-Aware Local Index Search (`istanbul` → `İstanbul`)** | **`2.25 ms`** (`20 / 20` hits) | `< 200 ms` | **PASS (88× faster)** |
 | **App Startup Entry Chunk (`dist/assets/index-*.js`)** | **`298.7 kB`** (`89.2 kB` gzip) | `< 500 kB` | **PASS (-91% vs v0.7.0)** |
 | **Full Production Build (`npm run build`)** | **`1.05 s – 1.43 s`** | `< 10 s` | **PASS** |
-| **Multi-Browser Release Archives (`edge` / `chrome` / `firefox` MV3)** | **`12.32 MB`** *(incl. offline TR+EN OCR WASM, Noto fonts & `1,268.45 KiB` / `544.50 KiB` gzip Rust/WASM hybrid engine)* | Store-compliant | **PASS** |
+| **Multi-Browser Release Archives (`edge` / `chrome` / `firefox` MV3)** | **`12.36 MB`** *(incl. offline TR+EN OCR WASM, Noto fonts & `1,355.06 KiB` / `579.70 KiB` gzip Rust/WASM hybrid engine across all 6 candidates)* | Store-compliant | **PASS** |
 
 ---
 
@@ -106,3 +106,15 @@ Measured across Native Rust Criterion + Real Microsoft Edge (`158.0.4370.45`) Br
   - `inspect_100p / 500p / 1000p`: `11.50 / 64.85 / 122.05 ms` → **`2.15 / 5.10 / 6.60 ms`** (**`-81.3%` / `-92.1%` / `-94.6%`**, `5.3×–18.5×` faster) while additionally decompressing `/ObjStm` and decoding `#XX` hex-escaped PDF Names.
   - `sanitize_100p / 500p / 1000p`: `41.45 / 215.35 / 424.90 ms` → **`2.90 / 5.00 / 12.70 ms`** (**`-93.0%` / `-97.7%` / `-97.0%`**, `14.3×–43.1×` faster) while deeply stripping Catalog, Page, Annotation, and AcroForm threats + pruning orphaned objects.
   - Cold combined WASM init (Candidates #01–#05): `16.9 ms` direct / `22.7 ms` Web Worker (`+4.47 KiB` gzip WASM delta, `0` new external crates).
+
+---
+
+## 8. Hybrid Rust/WASM UYAP `.udf` Codec & DOCX Structural Pre-Flight Benchmarks (Candidate #06)
+
+Measured across Native Rust Criterion + Real Microsoft Edge (`158.0.4370.45`) Browser WASM Web Worker vs `JSZip` + `DOMParser` (full details in [`docs/audits/CANDIDATE_06_MIGRATION_REPORT.md`](docs/audits/CANDIDATE_06_MIGRATION_REPORT.md)):
+- **Native Rust Criterion (`cargo bench -p ant-formats --bench formats_bench`):** `udf_import` (`40p+10r` / `400p+80r` / `2000p+300r`) = **`253.3 µs` / `2.19 ms` / `11.76 ms`**; `udf_export` = **`389.5 µs` / `3.50 ms` / `17.09 ms`** (`51.3–54.7 MiB/s`); `docx_inspect` (`100p` / `1,000p` / `5,000p`) = **`14.9 µs` / `84.1 µs` / `546.8 µs`**.
+- **Real Microsoft Edge (`158.0.4370.45`) Browser WASM Worker vs `JSZip` + `DOMParser` (`0` Main-Thread Long Tasks across all 9 scenarios):**
+  - `udf_import` (`40p+10r` / `400p+80r` / `2000p+300r`): `2.15 / 18.15 / 75.15 ms` (`6` LT) → **`1.30 / 4.80 / 16.75 ms`** (**`-39.5%` / `-73.6%` / `-77.7%`**, up to **`4.5×` faster**, **`0` LT**).
+  - `udf_export` (`2000p+300r`): `32.90 ms` → Direct **`17.10 ms`** (`-48.0%`), Worker **`22.40 ms`** (**`-31.9%`**, `0` LT).
+  - `docx_inspect` (`1,000p` / `5,000p`): `1.30 / 4.90 ms` → **`0.70 / 2.25 ms`** (**`-46.2%` / `-54.1%`**, `0` LT).
+  - Cold combined WASM init (All 6 Candidates #01–#06): `19.3 ms` Direct / `29.0 ms` Web Worker (`+35.20 KiB` gzip WASM delta, `0` new external crates; main JS entry chunk shrank `343.2 kB` → `336.1 kB`).

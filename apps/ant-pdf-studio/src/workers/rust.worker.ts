@@ -2,6 +2,7 @@
 import initWasm, {
   analyzeStreamBytes,
   auditZipWasm,
+  buildUdfWasm,
   clearPageStreams,
   clearSearchIndex,
   closeDocument,
@@ -13,11 +14,13 @@ import initWasm, {
   exciseStreamBytes,
   extractPagesWasm,
   extractZipEntriesWasm,
+  inspectDocxWasm,
   inspectPdfSecurityWasm,
   memoryStatsJson,
   mergePdfsWasm,
   openDocument,
   optimizePdfWasm,
+  parseUdfWasm,
   querySearchIndex,
   rebuildPagePlanWasm,
   registerPageStream,
@@ -472,6 +475,52 @@ workerScope.onmessage = async (event: MessageEvent<RustWorkerRequest>) => {
           workerDurationMs,
         };
         workerScope.postMessage(res, [packedBuf]);
+        return;
+      }
+
+      case 'PARSE_UDF': {
+        const t0 = performance.now();
+        const bytes = new Uint8Array(req.archiveBuffer);
+        const parsedJson = parseUdfWasm(bytes, JSON.stringify(req.limits ?? {}));
+        const workerDurationMs = Number((performance.now() - t0).toFixed(3));
+        workerScope.postMessage({
+          id: req.id,
+          ok: true,
+          type: 'PARSE_UDF',
+          parsedJson,
+          workerDurationMs,
+        } satisfies RustWorkerResponse);
+        return;
+      }
+
+      case 'BUILD_UDF': {
+        const t0 = performance.now();
+        const outBytes = buildUdfWasm(req.docJson, req.pageSetupJson);
+        const outputBuf = toCopyOwnedBuffer(outBytes);
+        const workerDurationMs = Number((performance.now() - t0).toFixed(3));
+        const res: RustWorkerResponse = {
+          id: req.id,
+          ok: true,
+          type: 'BUILD_UDF',
+          outputBuffer: outputBuf,
+          workerDurationMs,
+        };
+        workerScope.postMessage(res, [outputBuf]);
+        return;
+      }
+
+      case 'INSPECT_DOCX': {
+        const t0 = performance.now();
+        const bytes = new Uint8Array(req.archiveBuffer);
+        const reportJson = inspectDocxWasm(bytes, JSON.stringify(req.limits ?? {}));
+        const workerDurationMs = Number((performance.now() - t0).toFixed(3));
+        workerScope.postMessage({
+          id: req.id,
+          ok: true,
+          type: 'INSPECT_DOCX',
+          reportJson,
+          workerDurationMs,
+        } satisfies RustWorkerResponse);
         return;
       }
     }

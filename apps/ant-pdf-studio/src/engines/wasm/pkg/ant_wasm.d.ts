@@ -50,6 +50,11 @@ export function analyzeStreamBytes(stream_bytes: Uint8Array | number[]): string;
 export function auditZipWasm(archive_bytes: Uint8Array | number[], limits_json: string): string;
 
 /**
+ * Serializes Tiptap JSON + PageSetupConfig directly into a DEFLATE-compressed UYAP `.udf` archive.
+ */
+export function buildUdfWasm(doc_json: string, page_setup_json: string): Uint8Array;
+
+/**
  * Clears cached page streams for a specific page on an open document handle (e.g. after save/reload).
  */
 export function clearPageStreams(handle: number, page_number: number): void;
@@ -103,6 +108,11 @@ export function extractPagesWasm(source_bytes: Uint8Array | number[], one_based_
 export function extractZipEntriesWasm(archive_bytes: Uint8Array | number[], filter_json: string, limits_json: string): WasmArchiveExtractOutput;
 
 /**
+ * Single-pass OOXML `.docx` ZIP security audit + structural pre-flight (VBA, SmartArt, Comments, Track Changes, VML).
+ */
+export function inspectDocxWasm(archive_bytes: Uint8Array | number[], limits_json: string): string;
+
+/**
  * Performs deep structural PDF security & object-graph inspection (decompressing `/ObjStm`
  * streams, decoding `#XX` hex-escaped names, reading Turkish UTF-16BE metadata in a single pass,
  * plus zero-copy raw-byte polyglot scanning).
@@ -128,6 +138,11 @@ export function openDocument(): number;
  * orphan object pruning, and optional PDF 1.5+ Object Streams.
  */
 export function optimizePdfWasm(source_bytes: Uint8Array | number[], options_json: string): WasmPdfOpOutput;
+
+/**
+ * Single-pass Turkish UYAP `.udf` archive security audit + streaming XML parse + UTF-16 offset render.
+ */
+export function parseUdfWasm(archive_bytes: Uint8Array | number[], limits_json: string): string;
 
 /**
  * Queries a persistent search index handle with a compact `SearchQueryOptions` JSON string.
@@ -171,6 +186,7 @@ export interface InitOutput {
     readonly __wbg_wasmpdfopoutput_free: (a: number, b: number) => void;
     readonly analyzeStreamBytes: (a: number, b: number) => [number, number, number, number];
     readonly auditZipWasm: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly buildUdfWasm: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly clearPageStreams: (a: number, b: number) => [number, number];
     readonly clearSearchIndex: (a: number) => [number, number];
     readonly closeDocument: (a: number) => number;
@@ -182,11 +198,13 @@ export interface InitOutput {
     readonly exciseStreamBytes: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly extractPagesWasm: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly extractZipEntriesWasm: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly inspectDocxWasm: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly inspectPdfSecurityWasm: (a: number, b: number) => [number, number, number, number];
     readonly memoryStatsJson: () => [number, number];
     readonly mergePdfsWasm: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly openDocument: () => [number, number, number];
     readonly optimizePdfWasm: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly parseUdfWasm: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly querySearchIndex: (a: number, b: number, c: number) => [number, number, number, number];
     readonly rebuildPagePlanWasm: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly registerPageStream: (a: number, b: number, c: number, d: number) => [number, number, number];

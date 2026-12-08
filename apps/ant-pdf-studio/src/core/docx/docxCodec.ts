@@ -18,10 +18,10 @@ import {
 } from 'docx';
 import mammoth from 'mammoth';
 import type { JSONContent } from '@tiptap/core';
-import { loadAndAuditZip } from '../security/zipGuard';
 import { sanitizeHtmlToString } from '../security/htmlSanitizer';
 import { DEFAULT_PAGE_SETUP, type PageSetupConfig } from '../storage/types';
 import { BRAND } from '../../config/brand';
+import { formatCodecRegistry } from '../../engines/formatCodecRegistry';
 
 export interface ConversionReport {
   direction: 'import-docx' | 'export-docx';
@@ -37,39 +37,18 @@ export interface ConversionReport {
 }
 
 /**
- * Inspects a `.docx` OOXML ZIP package after Zip Bomb auditing to detect unsupported Word
- * features (VBA macros, SmartArt, Track Changes, Comments, VML shapes) so nothing is silently lost.
+ * Inspects a `.docx` OOXML ZIP package via single-pass Rust/WASM `ant-formats` security audit
+ * (Zip Bomb, spoofed headers, path traversal, overlapping ranges, XML XXE) and structural
+ * pre-flight (VBA macros, SmartArt, Comments, Track Changes, Drawing/VML shapes), then
+ * delegates full semantic WordprocessingML HTML conversion to `mammoth`.
  */
 export async function importDocxEditable(
   arrayBuffer: ArrayBuffer,
 ): Promise<{ html: string; report: ConversionReport }> {
-  const { zip } = await loadAndAuditZip(arrayBuffer);
+  const { report: preflight } = await formatCodecRegistry.inspectDocx(new Uint8Array(arrayBuffer));
 
   const preserved: string[] = [];
-  const warnings: string[] = [];
-
-  const fileNames = Object.keys(zip.files);
-  if (fileNames.some((f) => f.toLowerCase().includes('vbaproject.bin'))) {
-    warnings.push('VBA macros (vbaProject.bin) were detected and disabled for security.');
-  }
-  if (fileNames.some((f) => f.startsWith('word/diagrams/'))) {
-    warnings.push('SmartArt diagrams were detected; complex vector diagrams may require manual review.');
-  }
-  if (fileNames.some((f) => f === 'word/comments.xml')) {
-    warnings.push('Word margin comments were detected in the source package (not yet imported inline).');
-  }
-
-  const docXmlFile = zip.file('word/document.xml');
-  if (!docXmlFile) {
-    throw new Error('Invalid DOCX package: missing word/document.xml');
-  }
-  const docXml = await docXmlFile.async('string');
-  if (/<w:ins\b|<w:del\b/.test(docXml)) {
-    warnings.push('Word Track Changes revisions (<w:ins>/<w:del>) were detected in the original document.');
-  }
-  if (/<v:shape\b|<w:drawing>[\s\S]*?<wps:wsp/.test(docXml)) {
-    warnings.push('Drawing canvas / text-box shapes were detected and may flatten into standard paragraphs.');
-  }
+  const warnings: string[] = [...preflight.warnings];
 
   // Run mammoth to convert OOXML into semantic editable HTML (supports both browser arrayBuffer and Node Buffer)
   const mammothInput =
