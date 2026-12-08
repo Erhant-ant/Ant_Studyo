@@ -848,4 +848,26 @@ export function registerExtendedFormatAdapters(): void {
     },
     notes: 'Zip-audited sanitized slide-by-slide & speaker notes reader with text transfer into working editor.',
   });
+
+  formatRegistry.register({
+    id: 'udf',
+    name: 'UYAP Document Format (UDF)',
+    category: 'office-text',
+    extensions: ['.udf'],
+    mimeTypes: ['application/vnd.uyap.udf', 'application/zip'],
+    implemented: true,
+    capabilities: {
+      open: true,
+      view: true,
+      selectText: true,
+      extractText: true,
+      edit: true,
+      convert: true,
+      export: true,
+      search: true,
+      readMetadata: true,
+      preserveStructure: 'partial',
+    },
+    notes: 'Full Turkish UYAP (.udf) import, editing, e-İmza (sign.sgn) detection, and export to UDF/PDF/DOCX/ODT/RTF/HTML.',
+  });
 }

@@ -1,6 +1,6 @@
 # Format Support Matrix — Ant PDF Studio
 
-> **Transparency Standard (Section 11):** Opening or viewing a format does NOT imply full editing or lossless round-tripping. Every cell below reflects the **actual implemented behavior** in the current build (`v1.0.1`), alongside planned optional companion extensions.
+> **Transparency Standard (Section 11):** Opening or viewing a format does NOT imply full editing or lossless round-tripping. Every cell below reflects the **actual implemented behavior** in the current build (`v1.1.0`), alongside planned optional companion extensions.
 
 Legend:
 - `Yes` = Fully implemented and tested
@@ -9,8 +9,9 @@ Legend:
 
 | Format | Open | View | Select Text | Extract Text | Edit | Convert | Export | Search | Read Metadata | Preserve Original Structure | Phase / Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| **PDF** (`.pdf`) | Yes | Yes | Yes | Yes | Partial | Partial | Yes | Yes | Yes | Partial | Full virtualized view, search, smart clean transfer, annotations, merge/split/rotate/reorder/watermark/metadata strip, Odd/Even, 2-Up, Book Spread split, Blank/Duplicate audit, AcroForms (fill/create/flatten), visual + ECDSA P-256 seal, Verified Physical Redaction, offline TR+EN OCR Searchable PDF. Deep existing content-stream glyph reflow planned. |
+| **PDF** (`.pdf`) | Yes | Yes | Yes | Yes | Yes | Partial | Yes | Yes | Yes | Partial | Full virtualized view, direct in-place PDF content editing (real `/Contents` stream `BT..ET`/`Tj`/`TJ` excision + Unicode Turkish Noto Sans text rewrite, drag/move, delete, add text/tables/PNG-JPG images, full-PDF Find & Replace; opaque Form XObjects/raster scans transparently disclosed), smart clean transfer, annotations, merge/split/rotate/reorder/watermark/metadata strip, Odd/Even, 2-Up, Book Spread split, Blank/Duplicate audit, AcroForms, visual + ECDSA P-256 seal, Verified Physical Redaction, offline TR+EN OCR Searchable PDF. |
 | **PDF/A, PDF/X, PDF/UA** | Yes | Yes | Yes | Yes | Partial | Partial | Partial | Yes | Yes | Partial | Readable as standard PDF; strict archival compliance validator planned (Ph 8). |
+| **UYAP UDF** (`.udf`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Partial | Partial | Native Turkish Ministry of Justice UYAP Document Format (`format_id="1.8"`) ZIP/XML import & export with exact UTF-16 `startOffset`/`length`, alignments, styles, tables (`colspan`/`rowspan`), safe raster images, local folder search, and cross-export to `.udf`/`.pdf`/`.docx`/`.odt`/`.rtf`/`.epub`/`.html`/`.md`/`.txt`. Detects `sign.sgn` e-İmza and warns that saving edits creates an unsigned copy. |
 | **DOCX** (`.docx`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Partial | True editable import (`mammoth` + OOXML inspector) & export (`docx`) with Conversion Report flagging unsupported Word features (SmartArt, macros, Track Changes). |
 | **ODT** (`.odt`) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Partial | Partial | Native client-side OpenDocument Text import (Zip Bomb audited) & export compatible with LibreOffice Writer and Word. |
 | **EPUB** (`.epub`) | Yes | Yes | Yes | Yes | No | Yes | Yes | Yes | Yes | Partial | DRM-free sanitized multi-chapter EPUB reader with text transfer + EPUB 3 export. Untrusted XHTML scripts stripped. |

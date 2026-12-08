@@ -16,7 +16,7 @@
 
 ---
 
-## Key Capabilities (Current Release `v1.0.2` — Phases 0–8 Security-Hardened Production Release)
+## Key Capabilities (Current Release `v1.1.0` — Direct In-Place PDF Editing, UYAP `.udf` & Phases 0–8 Production Release)
 
 1. **Virtualized Multi-Tab PDF & Document Viewer (`pdfjs-dist`):**
    - Multi-tab viewing, drag-and-drop, File System Access API + fallback picker.
@@ -35,8 +35,9 @@
    - Headings, fonts, sizes, bold/italic/underline/strike, sub/superscript, colors, highlight, alignment, spacing, lists, editable tables, images, links, footnotes, auto Table of Contents, Bibliography generator, Find & Replace, Page Setup (A4/A5/Letter), Split/Fullscreen/Focus/Paginated modes.
    - **True Editable DOCX Export & Import:** Generates genuine editable Word `.docx` files (never rasterized page images!) and imports `.docx` with an explicit Conversion Report flagging unsupported Word constructs.
    - **Unicode-Safe PDF Export (`pdf-lib` + `@pdf-lib/fontkit`):** Embeds full unsubsetted Noto Sans TTF so Turkish characters render and search accurately.
-   - **Extended Format Interoperability (Phase 4):** Native client-side `.odt` import/export, DRM-free sanitized `.epub` reader & EPUB 3 export, Unicode Turkish `.rtf` export, `.csv`/`.tsv` and multi-sheet `.xlsx` editable table import, and `.pptx` slide & speaker notes reader.
-4. **Non-Destructive PDF Tools & Privacy Inspection:**
+   - **Extended Format Interoperability (Phase 4):** Native client-side **Turkish UYAP `.udf`** (`format_id="1.8"`) read/edit/export (with `sign.sgn` e-İmza detection & cross-export to `.udf`/`.pdf`/`.docx`/`.odt`/`.rtf`/`.epub`/`.html`/`.md`/`.txt`), `.odt` import/export, DRM-free sanitized `.epub` reader & EPUB 3 export, Unicode Turkish `.rtf` export, `.csv`/`.tsv` and multi-sheet `.xlsx` editable table import, and `.pptx` slide & speaker notes reader.
+4. **Direct In-Place PDF Content Editing & Non-Destructive PDF Tools:**
+   - **Direct In-Place PDF Editor (`Edit PDF` / `PDF Düzenle`):** Edit, move, or delete existing PDF text directly in place without converting to DOCX—rewriting real PDF `/Contents` (`BT..ET`/`Tj`/`TJ`) streams with embedded Unicode Turkish Noto Sans (transparently disclosing opaque Form XObjects/raster scans), plus adding new text blocks, editable PDF tables, PNG/JPEG images, and full-PDF Find & Replace.
    - Merge PDFs, Split/Extract Page Ranges, Delete/Duplicate/Insert Blank/Rotate/Reorder pages, Page Numbers, Headers/Footers, Text Watermark, plus **Phase 3B Advanced Page Tools** (Odd/Even split, 2-Up landscape imposition, Book two-page spread splitter, Blank & Duplicate page detector).
    - Metadata Inspector/Editor & Privacy Metadata Sanitizer; Security Inspector checking for PDF JavaScript, attachments, and external links.
 5. **100% Offline TR+EN OCR Studio & Searchable PDF (Phase 5):**

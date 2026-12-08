@@ -15,6 +15,7 @@ import {
   parseDelimitedTable,
   registerExtendedFormatAdapters,
 } from '../core/formats/extendedCodecs';
+import { exportEditorToUdf, importUdfEditable } from '../core/formats/udfCodec';
 import { loadPdfFromBytes } from '../core/pdf/pdfViewerEngine';
 import { generateSampleAcademicPdf, sanitizePdfMetadataAndActions } from '../core/pdf/pdfTools';
 import {
@@ -176,6 +177,7 @@ const StudioInner: React.FC<{
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [scrollCommand, setScrollCommand] = useState<{ docId: string; pageNumber: number; nonce: number } | null>(null);
   const [activePulse, setActivePulse] = useState<ActiveHighlightPulse | null>(null);
+  const [editModeToggleNonce, setEditModeToggleNonce] = useState(0);
 
   // Layout, themes & modes
   const [theme, setTheme] = useState<ThemeMode>(initialTheme);
@@ -460,6 +462,44 @@ const StudioInner: React.FC<{
             editorRef.current?.setHtmlContent(html);
           });
           setConversionReport(report);
+        } catch (err) {
+          notify(`${t.common.error}: ${err instanceof Error ? err.message : String(err)}`);
+        } finally {
+          setActiveTaskLabel(null);
+        }
+        return;
+      }
+
+      // UYAP Document Format (.udf) full editable import directly into working editor
+      if (formatId === 'udf') {
+        setActiveTaskLabel(`UYAP UDF: ${name}`);
+        try {
+          const parsedUdf = await importUdfEditable(bytes);
+          const now = Date.now();
+          const stem = name.replace(/\.udf$/i, '');
+          const newDoc: WorkingDocumentRecord = {
+            id: createId('doc'),
+            workspaceId: activeWorkspace.id,
+            title: stem,
+            content: { type: 'doc', content: [{ type: 'paragraph' }] },
+            pageSetup: { ...parsedUdf.pageSetup },
+            wordCount: 0,
+            charCount: 0,
+            createdAt: now,
+            updatedAt: now,
+          };
+          await saveWorkingDocument(newDoc);
+          setWorkingDocs((prev) => [newDoc, ...prev]);
+          setActiveDocId(newDoc.id);
+          setShowRightEditor(true);
+          requestAnimationFrame(() => {
+            editorRef.current?.setHtmlContent(parsedUdf.html);
+          });
+          notify(
+            parsedUdf.hasElectronicSignature
+              ? `${format(t.pdfEditor.udfOpenedSuccess, { version: parsedUdf.formatId })} — ${t.pdfEditor.udfSignedWarning}`
+              : format(t.pdfEditor.udfOpenedSuccess, { version: parsedUdf.formatId }),
+          );
         } catch (err) {
           notify(`${t.common.error}: ${err instanceof Error ? err.message : String(err)}`);
         } finally {
@@ -972,6 +1012,29 @@ const StudioInner: React.FC<{
     }
   };
 
+  const handleExportUdf = async () => {
+    if (!activeDoc || !editorRef.current) return;
+    setActiveTaskLabel('UYAP UDF Export');
+    try {
+      const bytes = await exportEditorToUdf(editorRef.current.getJson(), activeDoc.pageSetup);
+      await platformAdapter.saveBlob(
+        new Blob([new Uint8Array(bytes)], { type: 'application/vnd.uyap.udf' }),
+        {
+          suggestedName: `${activeDoc.title}.udf`,
+          mimeType: 'application/vnd.uyap.udf',
+          extension: '.udf',
+        },
+      );
+      notify(t.common.success);
+    } catch (err) {
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+        notify(`${t.common.error}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    } finally {
+      setActiveTaskLabel(null);
+    }
+  };
+
   const handleExportOdt = async () => {
     if (!activeDoc || !editorRef.current) return;
     setActiveTaskLabel('ODT Export');
@@ -1046,6 +1109,66 @@ const StudioInner: React.FC<{
       extension: `.${kind}`,
     });
     notify(t.common.success);
+  };
+
+  const handleApplyEditedPdf = async (
+    docId: string,
+    editedBytes: Uint8Array,
+    summaryMsg: string,
+    downloadCopy = false,
+  ) => {
+    const targetTab = tabs.find((tb) => tb.docId === docId);
+    if (!targetTab || !activeWorkspace) return;
+    setActiveTaskLabel('PDF Update');
+    try {
+      const reloaded = await loadPdfFromBytes(editedBytes);
+      const newHash = await sha256Hex(editedBytes);
+      const oldPdf = targetTab.pdf;
+
+      // Persist updated non-destructive PDF blob locally
+      const blobCopy = new ArrayBuffer(editedBytes.byteLength);
+      new Uint8Array(blobCopy).set(editedBytes);
+      await saveSourceBlob({
+        docId,
+        workspaceId: activeWorkspace.id,
+        name: targetTab.name,
+        mimeType: 'application/pdf',
+        fileHash: newHash,
+        bytes: blobCopy,
+        savedAt: Date.now(),
+      });
+
+      setTabs((prev) =>
+        prev.map((tb) =>
+          tb.docId === docId
+            ? {
+                ...tb,
+                bytes: editedBytes,
+                fileHash: newHash,
+                pdf: reloaded,
+                currentPage: Math.min(tb.currentPage, reloaded.numPages),
+              }
+            : tb,
+        ),
+      );
+      void oldPdf?.dispose();
+
+      if (downloadCopy) {
+        const stem = targetTab.name.replace(/\.pdf$/i, '');
+        try {
+          await platformAdapter.saveBlob(new Blob([new Uint8Array(editedBytes)], { type: 'application/pdf' }), {
+            suggestedName: `${stem}-duzenlenmis.pdf`,
+            mimeType: 'application/pdf',
+            extension: '.pdf',
+          });
+        } catch (err) {
+          if (!(err instanceof DOMException && err.name === 'AbortError')) throw err;
+        }
+      }
+      notify(summaryMsg);
+    } finally {
+      setActiveTaskLabel(null);
+    }
   };
 
   const handleOutputPdfTool = async (bytes: Uint8Array, suggestedName: string, openInTab: boolean) => {
@@ -1209,6 +1332,7 @@ const StudioInner: React.FC<{
           { id: 'new-doc', label: t.menu.newWorkingDoc, onSelect: () => handleCreateWorkingDoc() },
           { id: 'snap', label: t.menu.saveSnapshot, shortcut: 'Ctrl+S', separatorBefore: true, onSelect: () => void handleSaveManualSnapshot() },
           { id: 'exp-docx', label: t.menu.exportDocx, separatorBefore: true, onSelect: () => void handleExportDocx() },
+          { id: 'exp-udf', label: t.menu.exportUdf, onSelect: () => void handleExportUdf() },
           { id: 'exp-odt', label: t.menu.exportOdt, onSelect: () => void handleExportOdt() },
           { id: 'exp-rtf', label: t.menu.exportRtf, onSelect: () => void handleExportRtf() },
           { id: 'exp-epub', label: t.menu.exportEpub, onSelect: () => void handleExportEpub() },
@@ -1226,6 +1350,16 @@ const StudioInner: React.FC<{
         items: [
           { id: 'undo', label: t.menu.undo, shortcut: 'Ctrl+Z', onSelect: () => editorRef.current?.undo() },
           { id: 'redo', label: t.menu.redo, shortcut: 'Ctrl+Y', onSelect: () => editorRef.current?.redo() },
+          {
+            id: 'edit-pdf-inline',
+            label: t.menu.editPdfContent,
+            disabled: !activeTab?.pdf,
+            separatorBefore: true,
+            onSelect: () => {
+              setStudioLayoutMode('split');
+              setEditModeToggleNonce((n) => n + 1);
+            },
+          },
           {
             id: 'find-pdf',
             label: t.menu.findInPdf,
@@ -1297,6 +1431,7 @@ const StudioInner: React.FC<{
         items: [
           { id: 'conv-docx-in', label: t.menu.convertDocxToEditor, onSelect: () => fileInputRef.current?.click() },
           { id: 'conv-docx-out', label: t.menu.exportDocx, onSelect: () => void handleExportDocx() },
+          { id: 'conv-udf-out', label: t.menu.exportUdf, onSelect: () => void handleExportUdf() },
           { id: 'conv-odt-out', label: t.menu.exportOdt, onSelect: () => void handleExportOdt() },
           { id: 'conv-epub-out', label: t.menu.exportEpub, onSelect: () => void handleExportEpub() },
           { id: 'conv-pdf-out', label: t.menu.exportPdf, onSelect: () => void handleExportPdf() },
@@ -1307,7 +1442,16 @@ const StudioInner: React.FC<{
         id: 'tools',
         label: t.menu.tools,
         items: [
-          { id: 'tool-merge', label: t.menu.pdfMerge, onSelect: () => setPdfToolsDialog({ open: true, tab: 'merge' }) },
+          {
+            id: 'tool-edit-pdf',
+            label: t.menu.editPdfContent,
+            disabled: !activeTab?.pdf,
+            onSelect: () => {
+              setStudioLayoutMode('split');
+              setEditModeToggleNonce((n) => n + 1);
+            },
+          },
+          { id: 'tool-merge', label: t.menu.pdfMerge, separatorBefore: true, onSelect: () => setPdfToolsDialog({ open: true, tab: 'merge' }) },
           { id: 'tool-split', label: t.menu.pdfSplit, onSelect: () => setPdfToolsDialog({ open: true, tab: 'split' }) },
           { id: 'tool-pages', label: t.menu.pdfPageManager, onSelect: () => setPdfToolsDialog({ open: true, tab: 'pages' }) },
           { id: 'tool-wm', label: t.menu.pdfWatermark, onSelect: () => setPdfToolsDialog({ open: true, tab: 'watermark' }) },
@@ -1426,7 +1570,7 @@ const StudioInner: React.FC<{
         ],
       },
     ],
-    [activeTab, citationStyle, handleCreateWorkingDoc, handleOpenSamplePdf, handleSaveManualSnapshot, sources, t],
+    [activeDoc, activeTab, citationStyle, handleCreateWorkingDoc, handleOpenSamplePdf, handleSaveManualSnapshot, sources, t],
   );
 
   const paletteCommands: PaletteCommand[] = useMemo(
@@ -1916,6 +2060,8 @@ const StudioInner: React.FC<{
                 });
               }
             }}
+            onApplyEditedPdf={handleApplyEditedPdf}
+            editModeToggleNonce={editModeToggleNonce}
             onNotify={notify}
           />
         )}

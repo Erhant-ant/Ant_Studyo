@@ -6,13 +6,14 @@ import {
   importPptxReadable,
   importXlsxEditable,
 } from '../formats/extendedCodecs';
+import { importUdfEditable } from '../formats/udfCodec';
 import { extractPageReadableText, loadPdfFromBytes } from '../pdf/pdfViewerEngine';
 import { findTextMatches, foldCase, normalizeUnicode } from '../text/turkishLocale';
 import type { IndexedLocalDocument } from '../storage/types';
 
 export interface LocalSearchQueryOptions {
   query: string;
-  fileType?: 'all' | 'pdf' | 'docx' | 'odt' | 'epub' | 'xlsx' | 'pptx' | 'markdown' | 'txt' | 'html';
+  fileType?: 'all' | 'pdf' | 'docx' | 'udf' | 'odt' | 'epub' | 'xlsx' | 'pptx' | 'markdown' | 'txt' | 'html';
   authorFilter?: string;
   titleOnly?: boolean;
   caseSensitive?: boolean;
@@ -40,7 +41,7 @@ export async function indexSingleLocalFile(
   if (!detected) return null;
 
   const formatId = detected.id;
-  if (!['pdf', 'docx', 'odt', 'epub', 'xlsx', 'pptx', 'markdown', 'txt', 'html'].includes(formatId)) {
+  if (!['pdf', 'docx', 'udf', 'odt', 'epub', 'xlsx', 'pptx', 'markdown', 'txt', 'html'].includes(formatId)) {
     return null;
   }
 
@@ -68,6 +69,9 @@ export async function indexSingleLocalFile(
     pages.push({ pageNumber: 1, text: normalizeUnicode(plain) });
   } else if (formatId === 'odt') {
     const { plainText } = await importOdtEditable(bytes);
+    pages.push({ pageNumber: 1, text: normalizeUnicode(plainText) });
+  } else if (formatId === 'udf') {
+    const { plainText } = await importUdfEditable(bytes);
     pages.push({ pageNumber: 1, text: normalizeUnicode(plainText) });
   } else if (formatId === 'epub') {
     const epub = await importEpubReadable(bytes);

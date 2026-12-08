@@ -44,7 +44,7 @@
 | **PDF Tools** | Metadata View/Edit & Privacy Sanitizer + Security Inspector | Implemented | Detects PDF JS, attachments, external links; strips metadata |
 | **PDF Tools** | Highlights, Sticky Notes, Color Categories, Filter & Export | Implemented | Stored per document & exportable to Markdown/JSON/PDF annotations |
 | **PDF Tools** | Advanced Page Tools (Odd/Even Split, 2-Up Sheets, Book Spread Split, Blank/Duplicate Audit) | Implemented | Non-destructive client-side page reorganization & scan splitting |
-| **PDF Tools** | Deep in-place existing PDF text stream glyph reflow | Planned (Ph 3B-WASM) | Requires PDFium/QPDF WASM; white-box fakery strictly refused |
+| **PDF Tools** | Direct In-Place PDF Content Editor (Text, Tables, Images & Find/Replace) | Implemented | Rewrites real PDF `/Contents` (`BT..ET`/`Tj`/`TJ`) streams with Unicode Noto Sans (NOT white-box fakery); supports editing/moving/deleting existing text, inserting tables & PNG/JPG images, and PDF-wide Find & Replace; transparently discloses opaque Form XObjects/scans |
 | **Data Safety** | Auto-save, Version Snapshots, Crash Recovery, Trash Bin | Implemented | IndexedDB + `beforeunload` dirty guard |
 | **Data Safety** | Workspaces & Portable `.antstudio.zip` Backup/Restore | Implemented | Optional source PDF bundling |
 | **OCR** | Local TR+EN OCR (`tur`, `eng`, `tur+eng`) in offline WASM worker | Implemented | Zero CDN downloads; pause/resume/cancel controls |
@@ -54,7 +54,7 @@
 | **Academic Suite** | Infinite Visual Research Board (draggable quote/note/hypothesis cards + arrows) | Implemented | Clickable backlinks to PDF pages + PNG/PDF export |
 | **Academic Suite** | Multi-Document Side-by-Side Comparison (PDF↔PDF, PDF↔DOCX, PDF↔Draft) | Implemented | Synchronized scroll, word/line diff stats, Markdown report |
 | **Academic Suite** | Local Multi-Folder Full-Text Document Indexer & Search (Turkish-aware) | Implemented | User-permitted folders only; type/author/title filters |
-| **Extended Formats** | ODT Import/Export, DRM-Free EPUB 3 Reader/Export, Unicode RTF Export, CSV/TSV Tables, XLSX Multi-Sheet Reader/Export, PPTX Slide & Notes Reader | Implemented | Zip Bomb & XSS audited; 1-click CSV/XLSX → editable Word table; local folder indexed |
+| **Extended Formats** | UYAP `.udf` (Read, Edit & Multi-Format Export), ODT Import/Export, DRM-Free EPUB 3 Reader/Export, Unicode RTF Export, CSV/TSV Tables, XLSX Multi-Sheet Reader/Export, PPTX Slide & Notes Reader | Implemented | Full Turkish UYAP `format_id="1.8"` import/edit/export (detects `sign.sgn` e-İmza, exports to `.udf`/`.pdf`/`.docx`/`.odt`/`.rtf`/`.epub`/`.html`/`.md`/`.txt`); Zip Bomb & XSS audited; 1-click CSV/XLSX → editable Word table; local folder indexed |
 | **Pro Tools (Phase 7)** | Interactive AcroForms (Fill, Validate, Create, Flatten, Export CSV) | Implemented | Supports text, checkbox, dropdown, radio, date & signature fields |
 | **Pro Tools (Phase 7)** | Visual Signatures & ECDSA P-256 Cryptographic Integrity Seal | Implemented | Detects 1-byte tampering mathematically; explicit 5070 / eIDAS QES legal disclaimer |
 | **Pro Tools (Phase 7)** | Verified Physical Redaction & PII Scanner (T.C. Kimlik, IBAN, Email, Phone, Card, Custom) | Implemented | Destroys underlying text streams + metadata via rasterized masking & runs clean binary/PDF.js audit |

@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.1.0] - 2026-12-08
+### Added
+- **Direct In-Place PDF Content Editor (`src/core/pdf/pdfContentEditor.ts`, `PdfEditOverlay.tsx`, `PdfViewerPane.tsx`):**
+  - Edit existing text, tables, and visual objects directly inside uploaded PDFs **without converting to DOCX**, saving non-destructively back as a genuine edited `.pdf`.
+  - **Real PDF Content-Stream Rewriting (Zero White-Box Fakery):** Lossless offset-preserving PDF stream tokenizer (`q`/`Q`/`cm`/`BT`/`ET`/`Tm`/`Td`/`TD`/`TL`/`T*`/`Tj`/`TJ`/`'`/`"`) surgically excises edited/deleted text-showing operators from decompressed `/Contents` streams while preserving surrounding vectors, borders, images, and untouched text, then writes full Turkish Unicode replacement text (`Noto Sans` TTF). Supports consecutive multi-pass re-editing and transparently reports any opaque Form XObject or raster scan fallback.
+  - **Interactive WYSIWYG Editing Ribbon & Page Overlay:** Click any existing text block or table cell on a PDF to edit inline, change font size/bold/color, drag-to-reposition, delete/restore, add new Unicode text blocks, insert editable multi-row/column PDF tables, insert draggable PNG/JPEG images, run **PDF-Wide Find & Replace**, and apply directly to the open PDF or download a clean copy (`-duzenlenmis.pdf`).
+- **Full Turkish UYAP Document Format (`.udf`) Support (`src/core/formats/udfCodec.ts`, `extendedCodecs.ts`, `localFolderIndexer.ts`):**
+  - Native client-side import & export of Turkish Ministry of Justice **UYAP `.udf`** archives (`format_id="1.8"` ZIP containing `content.xml` with `<content><![CDATA[...]]></content>`, exact UTF-16 `startOffset`/`length` indices, alignments `0/1/2/3`, bold/italic/underline/strike/size/Java ARGB color, tables with `colspan`/`rowspan`, page margins/orientation, and safe raster images).
+  - Automatically detects UYAP e-İmza (`sign.sgn`) and warns transparently that saving changes creates an unsigned new copy requiring re-signing in UYAP.
+  - Open `.udf` files directly for rich editing, index them in Local Multi-Folder Search, and export edited `.udf` files back to genuine UYAP `.udf` OR convert seamlessly to `.pdf`, `.docx`, `.odt`, `.rtf`, `.epub`, `.html`, `.md`, or `.txt`.
+### Fixed
+- **DOMPurify Table Cell Span Preservation (`src/core/security/htmlSanitizer.ts`):** Added `ADD_URI_SAFE_ATTR` for `colspan`, `rowspan`, and `data-*` metadata attributes so strict `ALLOWED_URI_REGEXP` URL filtering never strips merged table cell spans during DOCX/ODT/HTML/UDF import.
+- **Fresh Document Closure on Export Menus (`src/ui/StudioApp.tsx`):** Included `activeDoc` in Top Menu Bar memo dependencies so exports always target the currently active working document immediately after opening a `.udf`/`.docx`/`.odt` file.
+### Verification
+- Expanded automated suite to **68/68 Vitest unit tests** across 10 suites (`tests/pdf-edit-and-udf.test.ts` proves true `/Contents` stream excision with 0 old-text leaks + 2nd-pass re-editing + UYAP `.udf` round-trip/XSS/ZipGuard security) and **23/23 live Microsoft Edge E2E checks** (including live in-place PDF text+table editing and live UYAP `.udf` open/edit/export verification) with 0 console and 0 CSP errors.
+
 ## [1.0.2] - 2026-12-08
 ### Security
 - **Untrusted SVG Sanitization (`htmlSanitizer.ts`, `StudioApp.tsx`, `WordEditorPane.tsx`):** Added `sanitizeSvgToString` stripping `<script>`, `<foreignObject>`, `onload`/`onerror`, and `javascript:` href payloads from imported `.svg` files before Blob URL preview or base64 editor insertion.

@@ -1,6 +1,6 @@
 # Chrome Web Store & Edge Add-ons Listing — Ant PDF Studio
 
-> Last Updated: 2026-12-07
+> Last Updated: 2026-12-08
 
 ## Store Listing
 
@@ -88,6 +88,7 @@ English (with full built-in Turkish `tr-TR` and English `en-US` UI support)
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
+| `1.1.0` | 2026-12-08 | Added Direct In-Place PDF Content Editing (real `/Contents` stream `BT..ET`/`Tj`/`TJ` text rewrite, drag/move, delete, add text/tables/PNG-JPG images, full-PDF Find & Replace) and full Turkish UYAP `.udf` (`format_id="1.8"`) read/edit/multi-format export with `sign.sgn` e-İmza detection (68/68 Vitest + 23/23 Edge E2E) | Release Ready |
 | `1.0.2` | 2026-12-08 | Defense-in-depth security hardening: SVG sanitization, AI endpoint HTTPS/loopback SSRF guard, MV3 IPC sender & single-origin guard, Standalone HTML CSP header, CSV CWE-1236 formula injection defense, workspace restore prototype-pollution guard, 0 npm CVEs (61/61 Vitest + 21/21 Edge E2E) | Release Ready |
 | `1.0.1` | 2026-12-07 | Fixed critical High-DPI (125%–200%) double-DPR PDF canvas clipping, added PDF.js v6 TextLayer pixel-alignment CSS, sequential cancelable canvas render queue, accurate visible-viewport page tracking, auto Fit-Width on open, CropBox coordinate projection, and verified High-DPI 150% Edge pixel audit | Release Ready |
 | `1.0.0` | 2026-12-07 | Production release: XLSX/PPTX readers, 91% smaller code-split startup bundle, 2.25ms 500-doc Turkish search, security fuzz corpus, live WCAG 2.2 AA audit, verified 1280×800 store screenshots, and automated Edge/Chrome/Firefox MV3 + Tauri v2 multi-platform packaging | Release Ready |

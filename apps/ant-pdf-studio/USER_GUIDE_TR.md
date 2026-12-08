@@ -12,7 +12,7 @@
 - **Alt Durum Çubuğu:** Sayfa bilgisi, yakınlaştırma, kelime/karakter sayısı, otomatik kaydetme durumu ve çevrim dışı göstergesi.
 
 ## 2. Belge Açma
-- **Dosya → Aç** menüsünden, üst araç çubuğundan veya dosyayı doğrudan uygulama penceresine **sürükleyip bırakarak** PDF, DOCX, Markdown, TXT, HTML, Görsel veya BibTeX/RIS/CSL-JSON dosyalarını açabilirsiniz.
+- **Dosya → Aç** menüsünden, üst araç çubuğundan veya dosyayı doğrudan uygulama penceresine **sürükleyip bırakarak** PDF, UYAP `.udf`, DOCX, ODT, EPUB, XLSX, PPTX, Markdown, TXT, HTML, Görsel veya BibTeX/RIS/CSL-JSON dosyalarını açabilirsiniz.
 - Microsoft Edge içinde herhangi bir PDF bağlantısına sağ tıklayıp **"Ant PDF Studio'da Aç"** seçeneğini kullanabilirsiniz (uzak bağlantılar indirilmeden önce mutlaka onayınız istenir).
 
 ## 3. Araştırma ve Çift Yönlü Metin Aktarımı (Temel Özellik)
@@ -28,7 +28,9 @@
 - **DOCX İçe Aktarma:** Mevcut `.docx` dosyalarını düzenlenebilir biçimde açar ve desteklenmeyen Word özellikleri (örn. makro, SmartArt) varsa **Dönüşüm Raporu** ile size bildirir.
 - **PDF Dışa Aktarma:** Gömülü Türkçe Unicode yazı tipi (Noto Sans) ile tüm Türkçe karakterleri eksiksiz ve aranabilir biçimde PDF'ye aktarır.
 
-## 5. PDF Araçları, Çevrim Dışı OCR ve Güvenlik
+## 5. Doğrudan PDF İçerik Düzenleme, UYAP `.udf`, PDF Araçları, OCR ve Güvenlik
+- **Doğrudan PDF İçeriğini Düzenleme (`PDF Düzenle` / `Düzenle → PDF İçeriğini Düzenle`):** Yüklediğiniz PDF'yi DOCX'e dönüştürmeden doğrudan PDF üzerinde metin ve tablo düzenleyebilirsiniz. Üst araç çubuğundan **PDF Düzenle** düğmesine bastığınızda sayfadaki tüm metin blokları tıklanabilir hâle gelir: mevcut yazıyı değiştirin, sürükleyerek taşıyın, silin, boyut/kalın/renk ayarlayın, **+ Metin**, **+ Tablo**, **+ Görsel (PNG/JPG)** ekleyin veya **PDF Bul ve Değiştir** ile tüm belgede toplu değişiklik yapın. **PDF'ye Uygula** veya **Uygula ve İndir** dediğinizde eski metin PDF'nin gerçek içerik akışından (`/Contents` `BT..ET`/`Tj`/`TJ`) çıkarılıp Türkçe Unicode (Noto Sans) yeni metin yazılır (opak XObject veya taranmış görsel varsa kullanıcıya açıkça bildirilir).
+- **UYAP `.udf` Dosya Desteği:** Adalet Bakanlığı UYAP Doküman Editörü `.udf` dosyalarını sürükleyip bırakarak veya **Dosya → Aç** ile doğrudan açabilir, tüm paragrafları, hizalamaları, stilleri ve tabloları sağdaki editörde özgürce düzenleyebilir ve **Dosya → UYAP UDF (.udf) Olarak Dışa Aktar** ile gerçek UYAP `format_id="1.8"` `.udf` olarak ya da `.pdf`, `.docx`, `.odt`, `.rtf`, `.epub`, `.html`, `.md`, `.txt` formatlarında dışa aktarabilirsiniz. Elektronik imzalı (`sign.sgn`) `.udf` dosyaları otomatik algılanır ve değişiklik yapıldığında imzasız yeni bir kopya oluşacağı konusunda uyarı gösterilir.
 - **Araçlar / Dönüştür** menüsünden PDF Birleştirme, Sayfa Ayıklama/Bölme, Sayfa Döndürme/Silme/Boş Sayfa Ekleme, Sayfa Numarası, Üst/Alt Bilgi, Filigran, Görsellerden PDF oluşturma ve **Gelişmiş Sayfa Araçları** (Tek/Çift ayırma, 2-Up yan yana yerleştirme, Kitap tarama bölme, Boş/Yinelenen sayfa tespiti) işlemlerini orijinal dosyanızı bozmadan gerçekleştirebilirsiniz.
 - **Genişletilmiş Formatlar (Faz 4):** `.odt` (LibreOffice) içe/dışa aktarım, DRM'siz güvenli `.epub` okuyucu ve EPUB 3 dışa aktarım, Türkçe Unicode `.rtf` dışa aktarım ve `.csv`/`.tsv` dosyalarını tek tıkla düzenlenebilir tablo olarak editöre aktarma desteklenir.
 - **Araçlar → Çevrim Dışı OCR (TR / EN) ve Aranabilir PDF:** Taranmış PDF veya görselleri yerel WASM motoruyla (Türkçe, İngilizce veya karışık) tanıyabilir, düşük güvenli kelimeleri (`< %75`) gözden geçirip düzeltebilir ve orijinal görünümü koruyan görünmez metin katmanlı **Aranabilir PDF**, editör aktarımı veya **DOCX** üretebilirsiniz.

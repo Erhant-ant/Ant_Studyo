@@ -1,24 +1,31 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Bold,
   BookOpen,
+  Check,
   ChevronLeft,
   ChevronRight,
   Columns2,
   Copy,
   Crop,
+  Download,
+  Edit3,
   FilePlus2,
   FileText,
   Highlighter,
+  ImagePlus,
   Maximize,
   Moon,
   MousePointer,
   Quote,
+  Replace,
   RotateCw,
   ScrollText,
   Sparkles,
   StickyNote,
   Table as TableIcon,
+  Type,
   Upload,
   Volume2,
   X,
@@ -26,6 +33,14 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useI18n } from '../../i18n';
+import {
+  applyPdfContentEdits,
+  extractEditablePdfBlocks,
+  type EditablePdfTextBlock,
+  type PdfImageOverlay,
+  type PdfTableOverlay,
+} from '../../core/pdf/pdfContentEditor';
+import { PdfEditOverlay } from './PdfEditOverlay';
 import {
   extractItemsInNormalizedRect,
   extractPageExternalLinks,
@@ -81,6 +96,13 @@ interface PdfViewerPaneProps {
   onLookupGlossary: (word: string, sourceDocName?: string, pageNumber?: number) => void;
   onExternalLinkClick: (rawUrl: string) => void;
   onImportNonPdfToEditor: (tab: OpenDocumentTab) => void;
+  onApplyEditedPdf: (
+    docId: string,
+    editedBytes: Uint8Array,
+    summaryMsg: string,
+    downloadCopy?: boolean,
+  ) => Promise<void>;
+  editModeToggleNonce?: number;
   onNotify: (msg: string) => void;
 }
 
@@ -109,6 +131,17 @@ interface PdfPageCanvasProps {
   rotation: number;
   nightReading: boolean;
   isAreaTool: boolean;
+  isEditPdfMode: boolean;
+  editTextBlocks: EditablePdfTextBlock[];
+  editTables: PdfTableOverlay[];
+  editImages: PdfImageOverlay[];
+  selectedEditBlockId: string | null;
+  onSelectEditBlock: (id: string | null) => void;
+  onUpdateEditBlock: (id: string, patch: Partial<EditablePdfTextBlock>) => void;
+  onUpdateEditTable: (id: string, updater: (prev: PdfTableOverlay) => PdfTableOverlay) => void;
+  onDeleteEditTable: (id: string) => void;
+  onUpdateEditImage: (id: string, updater: (prev: PdfImageOverlay) => PdfImageOverlay) => void;
+  onDeleteEditImage: (id: string) => void;
   scrollRootRef: React.RefObject<HTMLDivElement | null>;
   pageAnnotations: PdfAnnotationRecord[];
   pulseRects: NormalizedRect[] | null;
@@ -124,6 +157,17 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
   rotation,
   nightReading,
   isAreaTool,
+  isEditPdfMode,
+  editTextBlocks,
+  editTables,
+  editImages,
+  selectedEditBlockId,
+  onSelectEditBlock,
+  onUpdateEditBlock,
+  onUpdateEditTable,
+  onDeleteEditTable,
+  onUpdateEditImage,
+  onDeleteEditImage,
   scrollRootRef,
   pageAnnotations,
   pulseRects,
@@ -370,7 +414,7 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
       </div>
 
       {/* Safe External Link Hotspots */}
-      {!isAreaTool &&
+      {!isAreaTool && !isEditPdfMode &&
         links.map((link, idx) => (
           <button
             key={idx}
@@ -389,7 +433,7 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
         ))}
 
       {/* Rectangular Area Selection Overlay */}
-      {isAreaTool && (
+      {isAreaTool && !isEditPdfMode && (
         <div
           className="area-capture-overlay"
           onPointerDown={handleAreaPointerDown}
@@ -408,6 +452,28 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
             />
           )}
         </div>
+      )}
+
+      {/* Direct In-Place PDF Content Editor Overlay */}
+      {isEditPdfMode && (
+        <PdfEditOverlay
+          pageNumber={pageNumber}
+          pageWidthPx={dimensions.width}
+          pageHeightPx={dimensions.height}
+          baseWidthPt={isRotatedQuarter ? baseSize.height : baseSize.width}
+          baseHeightPt={isRotatedQuarter ? baseSize.width : baseSize.height}
+          scale={scale}
+          textBlocks={editTextBlocks}
+          tables={editTables}
+          images={editImages}
+          selectedBlockId={selectedEditBlockId}
+          onSelectBlock={onSelectEditBlock}
+          onUpdateBlock={onUpdateEditBlock}
+          onUpdateTable={onUpdateEditTable}
+          onDeleteTable={onDeleteEditTable}
+          onUpdateImage={onUpdateEditImage}
+          onDeleteImage={onDeleteEditImage}
+        />
       )}
     </div>
   );
@@ -439,14 +505,30 @@ export const PdfViewerPane: React.FC<PdfViewerPaneProps> = ({
   onLookupGlossary,
   onExternalLinkClick,
   onImportNonPdfToEditor,
+  onApplyEditedPdf,
+  editModeToggleNonce,
   onNotify,
 }) => {
-  const { t, locale } = useI18n();
+  const { t, locale, format } = useI18n();
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const viewerSectionRef = useRef<HTMLElement | null>(null);
   const sanitizedHtmlRef = useRef<HTMLDivElement | null>(null);
+  const editImageInputRef = useRef<HTMLInputElement | null>(null);
 
   const [isAreaTool, setIsAreaTool] = useState(false);
+  const [isEditPdfMode, setIsEditPdfMode] = useState(false);
+  const [editTextBlocks, setEditTextBlocks] = useState<EditablePdfTextBlock[]>([]);
+  const [editTables, setEditTables] = useState<PdfTableOverlay[]>([]);
+  const [editImages, setEditImages] = useState<PdfImageOverlay[]>([]);
+  const [selectedEditBlockId, setSelectedEditBlockId] = useState<string | null>(null);
+  const [loadedEditPages, setLoadedEditPages] = useState<Set<number>>(new Set());
+  const [editBusy, setEditBusy] = useState(false);
+  const [showPdfFindReplace, setShowPdfFindReplace] = useState(false);
+  const [pdfFindQuery, setPdfFindQuery] = useState('');
+  const [pdfReplaceText, setPdfReplaceText] = useState('');
+  const [showAddTableBox, setShowAddTableBox] = useState(false);
+  const [newTableRows, setNewTableRows] = useState(3);
+  const [newTableCols, setNewTableCols] = useState(3);
   const [selectionState, setSelectionState] = useState<FloatingSelectionState | null>(null);
   const [areaCapture, setAreaCapture] = useState<AreaCaptureResult | null>(null);
   const [smartCleanEnabled, setSmartCleanEnabled] = useState(true);
@@ -463,6 +545,237 @@ export const PdfViewerPane: React.FC<PdfViewerPaneProps> = ({
       setPageInput(String(activeTab.currentPage));
     }
   }, [activeTab?.docId, activeTab?.currentPage]);
+
+  // Allow Top Menu "Edit PDF Content" to toggle Edit PDF mode cleanly
+  const lastToggleNonceRef = useRef(editModeToggleNonce ?? 0);
+  useEffect(() => {
+    if (editModeToggleNonce && editModeToggleNonce !== lastToggleNonceRef.current && activeTab?.pdf) {
+      lastToggleNonceRef.current = editModeToggleNonce;
+      setIsEditPdfMode(true);
+      setIsAreaTool(false);
+      setSelectionState(null);
+    }
+  }, [editModeToggleNonce, activeTab?.pdf]);
+
+  // Reset queued PDF edit state when switching PDF tabs or after a PDF reload
+  useEffect(() => {
+    setEditTextBlocks([]);
+    setEditTables((prev) => {
+      void prev;
+      return [];
+    });
+    setEditImages((prev) => {
+      prev.forEach((im) => {
+        if (im.previewUrl) URL.revokeObjectURL(im.previewUrl);
+      });
+      return [];
+    });
+    setLoadedEditPages(new Set());
+    setSelectedEditBlockId(null);
+  }, [activeTab?.docId, activeTab?.fileHash]);
+
+  // Lazily extract editable PDF text blocks for active page (±1 neighbor) when Edit PDF mode is on
+  useEffect(() => {
+    if (!isEditPdfMode || !activeTab?.pdf) return;
+    let cancelled = false;
+    const targets = [activeTab.currentPage, activeTab.currentPage + 1, activeTab.currentPage - 1].filter(
+      (p) => p >= 1 && p <= activeTab.pdf!.numPages && !loadedEditPages.has(p),
+    );
+    if (targets.length === 0) return;
+
+    (async () => {
+      const newlyExtracted: EditablePdfTextBlock[] = [];
+      const donePages: number[] = [];
+      for (const p of targets) {
+        try {
+          const page = await activeTab.pdf!.proxy.getPage(p);
+          if (cancelled) return;
+          const blks = await extractEditablePdfBlocks(page, p);
+          newlyExtracted.push(...blks);
+          donePages.push(p);
+        } catch {
+          // Skip unreadable page
+        }
+      }
+      if (cancelled || donePages.length === 0) return;
+      setLoadedEditPages((prev) => {
+        const next = new Set(prev);
+        donePages.forEach((p) => next.add(p));
+        return next;
+      });
+      setEditTextBlocks((prev) => {
+        const existingIds = new Set(prev.map((b) => b.id));
+        return [...prev, ...newlyExtracted.filter((b) => !existingIds.has(b.id))];
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditPdfMode, activeTab?.pdf, activeTab?.currentPage, loadedEditPages]);
+
+  const pendingPdfEditsCount = useMemo(
+    () =>
+      editTextBlocks.filter((b) => b.isNew || b.modified || b.deleted).length +
+      editTables.length +
+      editImages.length,
+    [editTextBlocks, editTables.length, editImages.length],
+  );
+
+  const selectedEditBlock = useMemo(
+    () => editTextBlocks.find((b) => b.id === selectedEditBlockId) ?? null,
+    [editTextBlocks, selectedEditBlockId],
+  );
+
+  const handleAddPdfTextBlock = () => {
+    if (!activeTab?.pdf) return;
+    const id = `new_txt_${Date.now()}`;
+    const newBlk: EditablePdfTextBlock = {
+      id,
+      pageNumber: activeTab.currentPage,
+      originalText: '',
+      text: t.pdfEditor.newTextDefault,
+      pdfX: 72,
+      pdfY: 660,
+      pdfWidth: 240,
+      pdfHeight: 20,
+      normRect: { x: 0.12, y: 0.18, width: 0.42, height: 0.036 },
+      fontSize: 12,
+      bold: false,
+      italic: false,
+      colorHex: '#111827',
+      align: 'left',
+      isNew: true,
+      modified: true,
+    };
+    setEditTextBlocks((prev) => [...prev, newBlk]);
+    setSelectedEditBlockId(id);
+  };
+
+  const handleInsertPdfTable = () => {
+    if (!activeTab?.pdf) return;
+    const rCount = Math.max(2, Math.min(12, newTableRows));
+    const cCount = Math.max(2, Math.min(8, newTableCols));
+    const colPrefix = locale === 'tr-TR' ? 'Sütun' : 'Column';
+    const rows = Array.from({ length: rCount }, (_, ri) =>
+      Array.from({ length: cCount }, (_, ci) => (ri === 0 ? `${colPrefix} ${ci + 1}` : '')),
+    );
+    setEditTables((prev) => [
+      ...prev,
+      {
+        id: `pdf_tbl_${Date.now()}`,
+        pageNumber: activeTab.currentPage,
+        normRect: { x: 0.1, y: 0.25, width: 0.8, height: 0.22 },
+        rows,
+      },
+    ]);
+    setShowAddTableBox(false);
+  };
+
+  const handleAddPdfImageSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !activeTab?.pdf) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const isJpeg = file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name);
+    const mimeType: 'image/png' | 'image/jpeg' = isJpeg ? 'image/jpeg' : 'image/png';
+    const previewUrl = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+    setEditImages((prev) => [
+      ...prev,
+      {
+        id: `pdf_img_${Date.now()}`,
+        pageNumber: activeTab.currentPage,
+        normRect: { x: 0.14, y: 0.24, width: 0.35, height: 0.22 },
+        mimeType,
+        bytes,
+        previewUrl,
+      },
+    ]);
+  };
+
+  const handleApplyPdfContentEdits = async (downloadCopy = false) => {
+    if (!activeTab?.pdf || pendingPdfEditsCount === 0) return;
+    setEditBusy(true);
+    try {
+      const result = await applyPdfContentEdits(activeTab.bytes, {
+        textBlocks: editTextBlocks,
+        tables: editTables,
+        images: editImages,
+        allowVisualFallback: true,
+      });
+      const summary =
+        result.fallbackEdits > 0
+          ? format(t.pdfEditor.appliedWithFallback, {
+              stream: result.trueStreamEdits,
+              fallback: result.fallbackEdits,
+              added: result.newObjectsAdded,
+            })
+          : format(t.pdfEditor.appliedTrueStream, {
+              stream: result.trueStreamEdits,
+              added: result.newObjectsAdded,
+            });
+      await onApplyEditedPdf(activeTab.docId, result.bytes, summary, downloadCopy);
+      setIsEditPdfMode(false);
+    } catch (err) {
+      onNotify(`${t.common.error}: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setEditBusy(false);
+    }
+  };
+
+  const handleFindReplaceAllInPdf = async () => {
+    if (!activeTab?.pdf || !pdfFindQuery.trim()) return;
+    setEditBusy(true);
+    try {
+      const query = pdfFindQuery.trim();
+      const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(escaped, 'gi');
+      const matchedBlocks: EditablePdfTextBlock[] = [];
+
+      for (let p = 1; p <= activeTab.pdf.numPages; p++) {
+        const page = await activeTab.pdf.proxy.getPage(p);
+        const blocks = await extractEditablePdfBlocks(page, p);
+        for (const blk of blocks) {
+          if (re.test(blk.originalText)) {
+            re.lastIndex = 0;
+            const nextText = blk.originalText.replace(re, pdfReplaceText);
+            if (nextText !== blk.originalText) {
+              matchedBlocks.push({ ...blk, text: nextText, modified: true });
+            }
+          }
+          re.lastIndex = 0;
+        }
+      }
+
+      if (matchedBlocks.length === 0) {
+        onNotify(t.pdfEditor.noMatchesFound);
+        return;
+      }
+
+      const result = await applyPdfContentEdits(activeTab.bytes, {
+        textBlocks: matchedBlocks,
+        allowVisualFallback: true,
+      });
+      const summary =
+        result.fallbackEdits > 0
+          ? format(t.pdfEditor.appliedWithFallback, {
+              stream: result.trueStreamEdits,
+              fallback: result.fallbackEdits,
+              added: result.newObjectsAdded,
+            })
+          : format(t.pdfEditor.appliedTrueStream, {
+              stream: result.trueStreamEdits,
+              added: result.newObjectsAdded,
+            });
+      await onApplyEditedPdf(activeTab.docId, result.bytes, summary, false);
+      setShowPdfFindReplace(false);
+      setIsEditPdfMode(false);
+    } catch (err) {
+      onNotify(`${t.common.error}: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setEditBusy(false);
+    }
+  };
 
   // Render sanitized HTML preview safely using native Sanitizer API / DOMPurify
   useEffect(() => {
@@ -968,10 +1281,11 @@ export const PdfViewerPane: React.FC<PdfViewerPaneProps> = ({
 
             <button
               type="button"
-              className={`btn-pill ${!isAreaTool ? 'active' : ''}`}
-              aria-pressed={!isAreaTool}
+              className={`btn-pill ${!isAreaTool && !isEditPdfMode ? 'active' : ''}`}
+              aria-pressed={!isAreaTool && !isEditPdfMode}
               onClick={() => {
                 setIsAreaTool(false);
+                setIsEditPdfMode(false);
                 setAreaCapture(null);
               }}
             >
@@ -984,13 +1298,214 @@ export const PdfViewerPane: React.FC<PdfViewerPaneProps> = ({
               aria-pressed={isAreaTool}
               onClick={() => {
                 setIsAreaTool((v) => !v);
+                setIsEditPdfMode(false);
                 setSelectionState(null);
               }}
             >
               <Crop size={13} aria-hidden="true" />
               {t.viewer.areaCaptureTool}
             </button>
+            <button
+              type="button"
+              className={isEditPdfMode ? 'btn-primary' : 'btn-pill'}
+              aria-pressed={isEditPdfMode}
+              onClick={() => {
+                setIsEditPdfMode((v) => !v);
+                setIsAreaTool(false);
+                setAreaCapture(null);
+                setSelectionState(null);
+              }}
+            >
+              <Edit3 size={13} aria-hidden="true" />
+              {isEditPdfMode ? t.pdfEditor.exitEditMode : t.pdfEditor.editPdfBtn}
+            </button>
           </div>
+        </div>
+      )}
+
+      {/* Direct In-Place PDF Editing Ribbon */}
+      {activeTab?.pdf && isEditPdfMode && (
+        <div className="pdf-edit-ribbon" role="toolbar" aria-label={t.pdfEditor.editPdfBtn}>
+          <input
+            ref={editImageInputRef}
+            type="file"
+            accept="image/png,image/jpeg"
+            hidden
+            onChange={(e) => void handleAddPdfImageSelected(e)}
+          />
+          <button type="button" className="btn-pill" onClick={handleAddPdfTextBlock}>
+            <Type size={13} aria-hidden="true" /> {t.pdfEditor.addText}
+          </button>
+          <button type="button" className="btn-pill" onClick={() => setShowAddTableBox((v) => !v)}>
+            <TableIcon size={13} aria-hidden="true" /> {t.pdfEditor.addTable}
+          </button>
+          <button type="button" className="btn-pill" onClick={() => editImageInputRef.current?.click()}>
+            <ImagePlus size={13} aria-hidden="true" /> {t.pdfEditor.addImage}
+          </button>
+          <button type="button" className="btn-pill" onClick={() => setShowPdfFindReplace((v) => !v)}>
+            <Replace size={13} aria-hidden="true" /> {t.pdfEditor.findReplace}
+          </button>
+
+          {selectedEditBlock && !selectedEditBlock.deleted && (
+            <>
+              <span className="ribbon-divider" aria-hidden="true" />
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <span>{t.pdfEditor.fontSize}</span>
+                <input
+                  type="number"
+                  min={6}
+                  max={72}
+                  value={Math.round(selectedEditBlock.fontSize)}
+                  onChange={(e) =>
+                    setEditTextBlocks((prev) =>
+                      prev.map((b) =>
+                        b.id === selectedEditBlock.id
+                          ? { ...b, fontSize: Math.max(6, Math.min(72, Number(e.target.value) || 11)), modified: true }
+                          : b,
+                      ),
+                    )
+                  }
+                  style={{ width: '50px', padding: '2px 4px' }}
+                />
+              </label>
+              <button
+                type="button"
+                className={`btn-icon ${selectedEditBlock.bold ? 'active' : ''}`}
+                aria-label={t.pdfEditor.bold}
+                aria-pressed={selectedEditBlock.bold}
+                onClick={() =>
+                  setEditTextBlocks((prev) =>
+                    prev.map((b) =>
+                      b.id === selectedEditBlock.id ? { ...b, bold: !b.bold, modified: true } : b,
+                    ),
+                  )
+                }
+              >
+                <Bold size={13} aria-hidden="true" />
+              </button>
+              <input
+                type="color"
+                aria-label={t.pdfEditor.color}
+                value={selectedEditBlock.colorHex}
+                onChange={(e) =>
+                  setEditTextBlocks((prev) =>
+                    prev.map((b) =>
+                      b.id === selectedEditBlock.id ? { ...b, colorHex: e.target.value, modified: true } : b,
+                    ),
+                  )
+                }
+                style={{ width: '28px', height: '26px', padding: '1px', cursor: 'pointer' }}
+              />
+            </>
+          )}
+
+          <div style={{ marginInlineStart: 'auto', display: 'inline-flex', gap: '6px', flexWrap: 'wrap' }}>
+            {pendingPdfEditsCount > 0 && (
+              <button
+                type="button"
+                className="btn-pill"
+                disabled={editBusy}
+                onClick={() => {
+                  setEditTextBlocks((prev) =>
+                    prev
+                      .filter((b) => !b.isNew)
+                      .map((b) => ({
+                        ...b,
+                        text: b.originalText,
+                        pdfX: b.origPdfX ?? b.pdfX,
+                        pdfY: b.origPdfY ?? b.pdfY,
+                        modified: false,
+                        deleted: false,
+                      })),
+                  );
+                  setEditTables([]);
+                  setEditImages([]);
+                  setSelectedEditBlockId(null);
+                }}
+              >
+                {t.pdfEditor.discardEdits}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={editBusy || pendingPdfEditsCount === 0}
+              onClick={() => void handleApplyPdfContentEdits(false)}
+            >
+              <Check size={13} aria-hidden="true" /> {t.pdfEditor.applyEdits} ({pendingPdfEditsCount})
+            </button>
+            <button
+              type="button"
+              className="btn-pill"
+              disabled={editBusy || pendingPdfEditsCount === 0}
+              onClick={() => void handleApplyPdfContentEdits(true)}
+            >
+              <Download size={13} aria-hidden="true" /> {t.pdfEditor.applyAndDownload}
+            </button>
+          </div>
+
+          <div style={{ flexBasis: '100%', fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+            {t.pdfEditor.clickToEditHint}
+          </div>
+
+          {showAddTableBox && (
+            <div style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                {t.pdfEditor.tableRows}
+                <input
+                  type="number"
+                  min={2}
+                  max={12}
+                  value={newTableRows}
+                  onChange={(e) => setNewTableRows(Number(e.target.value) || 3)}
+                  style={{ width: '52px', padding: '2px 4px' }}
+                />
+              </label>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                {t.pdfEditor.tableCols}
+                <input
+                  type="number"
+                  min={2}
+                  max={8}
+                  value={newTableCols}
+                  onChange={(e) => setNewTableCols(Number(e.target.value) || 3)}
+                  style={{ width: '52px', padding: '2px 4px' }}
+                />
+              </label>
+              <button type="button" className="btn-primary" onClick={handleInsertPdfTable}>
+                {t.pdfEditor.insertTableBtn}
+              </button>
+            </div>
+          )}
+
+          {showPdfFindReplace && (
+            <div style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                aria-label={t.pdfEditor.findPlaceholder}
+                placeholder={t.pdfEditor.findPlaceholder}
+                value={pdfFindQuery}
+                onChange={(e) => setPdfFindQuery(e.target.value)}
+                style={{ flex: 1, minInlineSize: '140px', padding: '4px 8px' }}
+              />
+              <input
+                type="text"
+                aria-label={t.pdfEditor.replacePlaceholder}
+                placeholder={t.pdfEditor.replacePlaceholder}
+                value={pdfReplaceText}
+                onChange={(e) => setPdfReplaceText(e.target.value)}
+                style={{ flex: 1, minInlineSize: '140px', padding: '4px 8px' }}
+              />
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={editBusy || !pdfFindQuery.trim()}
+                onClick={() => void handleFindReplaceAllInPdf()}
+              >
+                {t.pdfEditor.replaceAllInPdf}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1032,6 +1547,29 @@ export const PdfViewerPane: React.FC<PdfViewerPaneProps> = ({
               rotation={activeTab.rotation}
               nightReading={nightReading}
               isAreaTool={isAreaTool}
+              isEditPdfMode={isEditPdfMode}
+              editTextBlocks={editTextBlocks}
+              editTables={editTables}
+              editImages={editImages}
+              selectedEditBlockId={selectedEditBlockId}
+              onSelectEditBlock={setSelectedEditBlockId}
+              onUpdateEditBlock={(id, patch) =>
+                setEditTextBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)))
+              }
+              onUpdateEditTable={(id, updater) =>
+                setEditTables((prev) => prev.map((tb) => (tb.id === id ? updater(tb) : tb)))
+              }
+              onDeleteEditTable={(id) => setEditTables((prev) => prev.filter((tb) => tb.id !== id))}
+              onUpdateEditImage={(id, updater) =>
+                setEditImages((prev) => prev.map((im) => (im.id === id ? updater(im) : im)))
+              }
+              onDeleteEditImage={(id) =>
+                setEditImages((prev) => {
+                  const target = prev.find((x) => x.id === id);
+                  if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+                  return prev.filter((x) => x.id !== id);
+                })
+              }
               scrollRootRef={scrollContainerRef}
               pageAnnotations={annotations.filter((a) => a.docId === activeTab.docId && a.pageNumber === pageNum)}
               pulseRects={

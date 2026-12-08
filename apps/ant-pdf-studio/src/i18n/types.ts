@@ -64,6 +64,7 @@ export interface TranslationMessages {
     openSamplePdf: string;
     saveSnapshot: string;
     exportDocx: string;
+    exportUdf: string;
     exportOdt: string;
     exportRtf: string;
     exportEpub: string;
@@ -107,6 +108,7 @@ export interface TranslationMessages {
     pdfWatermark: string;
     pdfPageNumbers: string;
     pdfAdvancedPages: string;
+    editPdfContent: string;
     offlineOcr: string;
     batchManager: string;
     formsAndSignatures: string;
@@ -484,5 +486,34 @@ export interface TranslationMessages {
     aiRunAnalysis: string;
     aiOutputBadge: string;
     aiApproveInsert: string;
+  };
+  pdfEditor: {
+    editPdfBtn: string;
+    exitEditMode: string;
+    addText: string;
+    addTable: string;
+    addImage: string;
+    findReplace: string;
+    findPlaceholder: string;
+    replacePlaceholder: string;
+    replaceAllInPdf: string;
+    applyEdits: string;
+    applyAndDownload: string;
+    discardEdits: string;
+    deleteBlock: string;
+    restoreBlock: string;
+    fontSize: string;
+    bold: string;
+    color: string;
+    clickToEditHint: string;
+    appliedTrueStream: string;
+    appliedWithFallback: string;
+    noMatchesFound: string;
+    tableRows: string;
+    tableCols: string;
+    insertTableBtn: string;
+    newTextDefault: string;
+    udfOpenedSuccess: string;
+    udfSignedWarning: string;
   };
 }

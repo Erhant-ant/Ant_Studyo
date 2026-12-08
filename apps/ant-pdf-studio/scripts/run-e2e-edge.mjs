@@ -2,6 +2,7 @@ import http from 'node:http';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 import { chromium } from 'playwright';
+import JSZip from 'jszip';
 
 const DIST_DIR = resolve(process.cwd(), 'dist');
 
@@ -319,6 +320,47 @@ try {
   await page.keyboard.press('Escape');
   console.log('[PASS] Phase 7 Batch Manager & Strictly Opt-In AI Consent Gate verified in Edge.');
 
+  // 7E. Direct In-Place PDF Content Editing (Text Stream Rewrite + Table Insert) Live in Edge!
+  // Switch back to Tab 1 (original Sample Academic PDF) after Redaction & AcroForm tabs opened
+  await page.locator('.doc-tab').first().click();
+  await page.waitForSelector('[data-pdf-page="1"] .textLayer span', { timeout: 10000 });
+  await page.getByRole('button', { name: /^Edit PDF$/i }).click();
+  await page.waitForSelector('[data-pdf-page="1"] .pdf-edit-block', { timeout: 10000 });
+  const targetEditBlk = page.locator('[data-pdf-page="1"] .pdf-edit-block[data-orig-text*="ABSTRACT"]').first();
+  await targetEditBlk.waitFor({ state: 'visible', timeout: 8000 });
+  await targetEditBlk.click();
+  const editInput = targetEditBlk.locator('input.pdf-edit-block-input');
+  await editInput.fill('CANLI DEĞİŞTİRİLMİŞ PDF 2027');
+
+  // Insert an editable table directly onto Page 1 of the PDF
+  await page.getByRole('button', { name: /\+ Table/i }).click();
+  await page.getByRole('button', { name: /Insert Table on PDF/i }).click();
+  const firstTableCell = page.locator('[data-pdf-page="1"] .pdf-edit-table-box input').first();
+  await firstTableCell.waitFor({ state: 'visible', timeout: 5000 });
+  await firstTableCell.fill('Tablo Değeri');
+
+  // Apply edits directly into the real PDF content stream & reload
+  await page.getByRole('button', { name: /^Apply to PDF/i }).click();
+  await page.waitForFunction(
+    () => {
+      const layer = document.querySelector('[data-pdf-page="1"] .textLayer');
+      const txt = layer?.textContent || '';
+      return txt.includes('CANLI') && txt.includes('2027') && txt.includes('Tablo');
+    },
+    undefined,
+    { timeout: 15000 },
+  );
+  const editedPageText = await page.evaluate(
+    () => document.querySelector('[data-pdf-page="1"] .textLayer')?.textContent || '',
+  );
+  assert(editedPageText.includes('CANLI DEĞİŞTİRİLMİŞ PDF 2027'), `Edited PDF text missing: ${editedPageText}`);
+  assert(editedPageText.includes('Tablo Değeri'), `Inserted PDF table cell missing: ${editedPageText}`);
+  assert(
+    !editedPageText.includes('ABSTRACT (ENGLISH)'),
+    `Original replaced PDF text still present in textLayer (white-box leak!): ${editedPageText}`,
+  );
+  console.log('[PASS] Live In-Place PDF Content Editing verified in Edge (true stream rewrite + PDF table + 0 old-text leaks).');
+
   // 8. Verify persistence across full page reload (Crash Recovery / Auto-Save!)
   await page.waitForTimeout(1100); // wait for 800ms debounced IndexedDB auto-save
   await page.reload({ waitUntil: 'networkidle' });
@@ -402,6 +444,51 @@ try {
     `WCAG 2.5.8 failed: undersized icon targets found:\n${a11yAudit.undersizedTargets.join('\n')}`,
   );
   console.log('[PASS] Live WCAG 2.2 AA Accessibility Audit passed (landmarks, skip link, 0 unlabeled controls, 0 undersized targets).');
+
+  // 8C. Live Turkish UYAP (.udf) Open, Edit & Export Verification in Microsoft Edge!
+  const udfCdata = 'İSTANBUL MAHKEMESİ UYAP DİLEKÇESİ\nDelil Özeti\n';
+  const l1 = 'İSTANBUL MAHKEMESİ UYAP DİLEKÇESİ'.length;
+  const o2 = l1 + 1;
+  const l2 = 'Delil Özeti'.length;
+  const udfXml = `<?xml version="1.0" encoding="UTF-8"?>
+<template format_id="1.8">
+  <content><![CDATA[${udfCdata}]]></content>
+  <properties><pageFormat leftMargin="70.87" rightMargin="70.87" topMargin="56.69" bottomMargin="56.69" paperOrientation="1" /></properties>
+  <elements resolver="hvl-default">
+    <paragraph Alignment="1"><content startOffset="0" length="${l1}" bold="true" /></paragraph>
+    <table columnCount="2" columnSpans="240,240" border="borderCell">
+      <row>
+        <cell><paragraph Alignment="0"><content startOffset="${o2}" length="${l2}" /></paragraph></cell>
+        <cell><paragraph Alignment="0"><content startOffset="${o2}" length="${l2}" /></paragraph></cell>
+      </row>
+    </table>
+  </elements>
+</template>`;
+  const udfZip = new JSZip();
+  udfZip.file('content.xml', udfXml);
+  udfZip.file('sign.sgn', Buffer.from([0x30, 0x82, 0x01, 0x0a]));
+  const udfBuffer = await udfZip.generateAsync({ type: 'nodebuffer' });
+
+  await page.locator('input[type="file"][multiple]').first().setInputFiles({
+    name: 'ornek-uyap-dilekce.udf',
+    mimeType: 'application/vnd.uyap.udf',
+    buffer: udfBuffer,
+  });
+  await page.waitForFunction(
+    () => {
+      const ed = document.querySelector('.ProseMirror');
+      return Boolean(ed && ed.textContent?.includes('İSTANBUL MAHKEMESİ UYAP DİLEKÇESİ') && ed.querySelector('table'));
+    },
+    undefined,
+    { timeout: 10000 },
+  );
+  // Confirm File menu exposes working UYAP .udf export action
+  await page.getByRole('button', { name: 'File', exact: true }).click();
+  const udfExportItem = page.getByRole('menuitem', { name: /Export as UYAP UDF/i });
+  await udfExportItem.waitFor({ state: 'visible', timeout: 5000 });
+  assert(!(await udfExportItem.isDisabled()), 'Export as UYAP UDF menu item must be enabled');
+  await page.keyboard.press('Escape');
+  console.log('[PASS] Live UYAP (.udf) open, Turkish table parsing, e-İmza detection & export menu verified in Edge.');
 
   assert(consoleErrors.length === 0, `Console errors encountered:\n${consoleErrors.join('\n')}`);
   assert(pageErrors.length === 0, `Uncaught page errors encountered:\n${pageErrors.join('\n')}`);

@@ -12,7 +12,7 @@
 - **Bottom Status Bar:** Page number, zoom ratio, word & character counts, auto-save status, offline indicator, and cancellable task status.
 
 ## 2. Opening Documents
-- Open PDF, DOCX, Markdown, TXT, HTML, Images, BibTeX, RIS, or CSL-JSON files via **File → Open**, toolbar controls, or **Drag & Drop** anywhere into the studio window.
+- Open PDF, UYAP `.udf`, DOCX, ODT, EPUB, XLSX, PPTX, Markdown, TXT, HTML, Images, BibTeX, RIS, or CSL-JSON files via **File → Open**, toolbar controls, or **Drag & Drop** anywhere into the studio window.
 - Right-click any web PDF link in Microsoft Edge and select **"Open in Ant PDF Studio"** (explicit confirmation is required before fetching any remote URL).
 
 ## 3. Research & Bidirectional Quote Transfer
@@ -27,7 +27,9 @@
 - **Editable DOCX Export & Import:** Exports genuine OOXML `.docx` documents (never rasterized page screenshots). Importing `.docx` generates a transparent **Conversion Report** if unsupported Word features (macros, SmartArt, revisions) are detected.
 - **Unicode PDF Export:** Embeds open-source Noto Sans so international & Turkish characters render and search accurately.
 
-## 5. Non-Destructive PDF Tools, Offline OCR & Security
+## 5. Direct In-Place PDF Editing, UYAP `.udf`, Non-Destructive PDF Tools, OCR & Security
+- **Direct In-Place PDF Content Editing (`Edit PDF` / `Edit → Edit PDF Content`):** Edit text, tables, and images directly inside any loaded PDF without converting to DOCX. Click **Edit PDF** in the viewer toolbar to reveal interactive text blocks: click to edit text inline, adjust font size/bold/color, drag to reposition, delete/restore, insert **+ Text**, **+ Table**, or **+ Image (PNG/JPG)**, or run **PDF Find & Replace** across all pages. Clicking **Apply to PDF** or **Apply & Download** excises edited/deleted text operators directly from real PDF `/Contents` (`BT..ET`/`Tj`/`TJ`) streams and writes Unicode Turkish/English replacement text (opaque Form XObjects or scanned rasters are transparently disclosed).
+- **Turkish UYAP `.udf` Support:** Open Turkish Ministry of Justice UYAP `.udf` archives directly into the rich Working Editor with full preservation of Turkish text, alignments, styles, and tables (`colspan`/`rowspan`), edit freely, and export back to genuine UYAP `format_id="1.8"` `.udf` (**File → Export as UYAP UDF (.udf)**) or any other format (`.pdf`, `.docx`, `.odt`, `.rtf`, `.epub`, `.html`, `.md`, `.txt`). Signed `.udf` files (`sign.sgn`) are automatically detected with a clear warning that saving edits produces an unsigned new copy.
 - Merge PDFs, split/extract page ranges, delete/duplicate/insert blank/rotate/reorder pages, add page numbers, headers/footers, watermarks, and run **Advanced Page Tools** (Odd/Even split, 2-Up sheets, Book two-page spread split, Blank & Duplicate page audit)—always outputting a verified new file without mutating your original.
 - **Extended Formats (Phase 4):** Native client-side `.odt` import/export, DRM-free sanitized `.epub` reader & EPUB 3 export, Unicode Turkish `.rtf` export, and `.csv`/`.tsv` one-click editable table import.
 - **Tools → Offline OCR (TR / EN) & Searchable PDF:** Recognize scanned PDFs or images locally in a WASM worker (Turkish, English, or mixed), apply preprocessing (contrast, shadow reduction, denoise, Otsu binarization, auto-deskew), review low-confidence words (`< 75%`), and export a **Searchable PDF** (invisible Unicode layer preserving the original scan), transfer to the Editor, or export **DOCX**.
