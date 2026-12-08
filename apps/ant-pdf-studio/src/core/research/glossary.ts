@@ -1,4 +1,5 @@
 import type { VocabularyCardRecord } from '../storage/types';
+import { escapeSafeCsvCell } from '../security/csvGuard';
 
 export interface GlossaryEntry {
   word: string;
@@ -136,15 +137,8 @@ export function exportVocabularyToCsv(cards: VocabularyCardRecord[]): string {
       c.sourceDocName ?? '',
       c.sourcePage ? String(c.sourcePage) : '',
     ]
-      .map(escapeCsv)
+      .map(escapeSafeCsvCell)
       .join(','),
   );
   return `\uFEFF${header}\n${rows.join('\n')}`;
-}
-
-function escapeCsv(v: string): string {
-  if (/[",\n\r]/.test(v)) {
-    return `"${v.replace(/"/g, '""')}"`;
-  }
-  return v;
 }

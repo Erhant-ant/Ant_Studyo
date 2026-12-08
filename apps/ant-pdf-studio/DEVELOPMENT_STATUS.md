@@ -5,7 +5,7 @@
 ## Current Snapshot
 
 - **Overall Project Progress:** `97%` *(Phases 0, 1, 2, 5, 6, 7, 8 complete at 100%; Phase 3 at 85%; Phase 4 at 85% — remaining 3% honestly reserved for optional native PDFium/LibreOffice/QPDF binary companion formats)*
-- **Active Release:** `v1.0.1` — verified across TypeScript (`0` errors), Vitest (`56/56` tests across 9 suites including security fuzz corpus & i18n key parity), real hardware benchmarks (`2.25 ms` 500-doc Turkish search, `91%` code-split startup reduction), Multi-Browser Edge/Chrome/Firefox MV3 release packaging (`npm run package:all`), and Microsoft Edge E2E (`21/21` checks including High-DPI 150% full-page render pixel audit, live WCAG 2.2 AA audit, live offline OCR, live physical redaction, and verified `1280×800` store screenshots).
+- **Active Release:** `v1.0.2` — verified across `npm audit` (`0` CVEs across 253 packages), TypeScript (`0` errors), Vitest (`61/61` tests across 9 suites including SVG/SSRF/CWE-1236/CSP/prototype-pollution/fuzz security suite & i18n parity), real hardware benchmarks (`2.25 ms` 500-doc Turkish search, `91%` code-split startup reduction), Multi-Browser Edge/Chrome/Firefox MV3 release packaging (`npm run package:all`), and Microsoft Edge E2E (`21/21` checks including High-DPI 150% full-page render pixel audit, live WCAG 2.2 AA audit, live offline OCR, live physical redaction, and verified `1280×800` store screenshots).
 
 ## Phase Breakdown
 

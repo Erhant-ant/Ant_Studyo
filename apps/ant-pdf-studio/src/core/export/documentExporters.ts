@@ -2,6 +2,8 @@ import { PDFDocument, PageSizes, rgb, type PDFFont } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import type { JSONContent } from '@tiptap/core';
 import { getBundledUnicodeFonts } from '../pdf/fontLoader';
+import { sanitizeHtmlToString } from '../security/htmlSanitizer';
+import { validateSafeExternalUrl } from '../security/urlGuard';
 import { DEFAULT_PAGE_SETUP, type PageSetupConfig, type PdfAnnotationRecord } from '../storage/types';
 import { BRAND } from '../../config/brand';
 
@@ -127,7 +129,12 @@ function serializeInlineMd(nodes: JSONContent[] | undefined): string {
         else if (mark.type === 'italic') t = `*${t}*`;
         else if (mark.type === 'strike') t = `~~${t}~~`;
         else if (mark.type === 'code') t = `\`${t}\``;
-        else if (mark.type === 'link' && mark.attrs?.href) t = `[${t}](${String(mark.attrs.href)})`;
+        else if (mark.type === 'link' && mark.attrs?.href) {
+          const checked = validateSafeExternalUrl(String(mark.attrs.href));
+          if (checked.safe && checked.normalizedUrl) {
+            t = `[${t}](${checked.normalizedUrl})`;
+          }
+        }
       }
       return t;
     })
@@ -136,11 +143,14 @@ function serializeInlineMd(nodes: JSONContent[] | undefined): string {
 
 export function exportEditorToStandaloneHtml(bodyHtml: string, title: string, lang = 'tr'): string {
   const escapedTitle = title.replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c] ?? c));
+  const safeLang = /^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/.test(lang) ? lang : 'tr';
+  const safeBody = sanitizeHtmlToString(bodyHtml);
   return `<!doctype html>
-<html lang="${lang}">
+<html lang="${safeLang}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';" />
   <title>${escapedTitle}</title>
   <style>
     body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 24px; line-height: 1.65; color: #1e293b; }
@@ -152,7 +162,7 @@ export function exportEditorToStandaloneHtml(bodyHtml: string, title: string, la
   </style>
 </head>
 <body>
-${bodyHtml}
+${safeBody}
 </body>
 </html>
 `;

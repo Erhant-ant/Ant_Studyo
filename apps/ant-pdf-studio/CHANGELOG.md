@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.2] - 2026-12-08
+### Security
+- **Untrusted SVG Sanitization (`htmlSanitizer.ts`, `StudioApp.tsx`, `WordEditorPane.tsx`):** Added `sanitizeSvgToString` stripping `<script>`, `<foreignObject>`, `onload`/`onerror`, and `javascript:` href payloads from imported `.svg` files before Blob URL preview or base64 editor insertion.
+- **Opt-In AI Endpoint HTTPS & SSRF Hardening (`aiConnector.ts`):** Added `validateAiEndpointUrl` enforcing strictly `https:` for cloud API keys (blocking cleartext HTTP key leaks) and strictly loopback (`127.0.0.1`/`localhost`/`[::1]`) or `https:` for local endpoints (blocking SSRF & `file:`/`javascript:` schemes).
+- **MV3 Service Worker IPC & Origin Guard (`background.ts`):** Enforced `sender.id === chrome.runtime.id` on `chrome.runtime.onMessage` and strict single-origin validation (`^https?://[^/*?\s#]+/\*$`) rejecting `<all_urls>` or wildcard host requests.
+- **Exported Standalone HTML CSP & Link Validation (`documentExporters.ts`, `WordEditorPane.tsx`):** Re-sanitized Standalone HTML export body, validated `lang` attribute, injected strict `<meta http-equiv="Content-Security-Policy">`, validated Markdown links, and enforced Tiptap `Link` `isAllowedUri` protocol allowlist.
+- **CSV Formula Injection Defense — CWE-1236 (`csvGuard.ts`, `pdfForms.ts`, `literatureMatrix.ts`, `glossary.ts`):** Neutralized leading spreadsheet formula characters (`=`, `+`, `@`, non-numeric `-`, `\t`, `\r`) across all CSV exports while preserving numeric negatives (`-42.5`).
+- **Workspace Backup Prototype-Pollution & Path Guard (`workspaceStore.ts`):** Added JSON reviver stripping `__proto__`/`constructor`/`prototype`, strict array checks, and `assertSafeArchiveEntryPath` validation on `embeddedFiles` during `.antstudio.zip` restore.
+- **Supply-Chain Audit:** Verified `npm audit` = **0 vulnerabilities** across 253 dependencies; expanded Vitest security suite to **61/61 passing tests** across 9 suites.
+
 ## [1.0.1] - 2026-12-07
 ### Fixed
 - **Critical High-DPI PDF Clipping (`src/core/pdf/pdfViewerEngine.ts`):** Removed duplicate `ctx.setTransform(dpr, ...)` before `page.render({ transform: [dpr, ...] })` which previously scaled canvases by `dpr²` on 125%–200% Windows/macOS displays and chopped off the right & bottom edges of PDF pages. Verified mathematically in real Microsoft Edge at `deviceScaleFactor: 1.5`.

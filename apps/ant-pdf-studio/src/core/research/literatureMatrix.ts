@@ -15,6 +15,7 @@ import { PDFDocument, PageSizes, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { BRAND } from '../../config/brand';
 import { buildXlsxWorkbook } from '../export/xlsxWriter';
+import { escapeSafeCsvCell } from '../security/csvGuard';
 import { getBundledUnicodeFonts } from '../pdf/fontLoader';
 import type { LiteratureMatrixColumn, LiteratureMatrixRecord, LiteratureMatrixRow } from '../storage/types';
 
@@ -98,10 +99,9 @@ export function appendTextToMatrixCell(
 }
 
 export function exportMatrixToCsv(matrix: LiteratureMatrixRecord): string {
-  const escapeCsv = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const header = matrix.columns.map((c) => escapeCsv(c.label)).join(',');
+  const header = matrix.columns.map((c) => escapeSafeCsvCell(c.label)).join(',');
   const lines = matrix.rows.map((row) =>
-    matrix.columns.map((c) => escapeCsv(row.cells[c.id] ?? '')).join(','),
+    matrix.columns.map((c) => escapeSafeCsvCell(row.cells[c.id] ?? '')).join(','),
   );
   return `\uFEFF${header}\n${lines.join('\n')}\n`;
 }

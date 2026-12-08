@@ -9,6 +9,7 @@ import {
 } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { getBundledUnicodeFonts } from './fontLoader';
+import { escapeSafeCsvCell } from '../security/csvGuard';
 
 export type PdfFormFieldKind = 'text' | 'checkbox' | 'dropdown' | 'radio' | 'option-list';
 
@@ -245,9 +246,8 @@ export async function addFormFieldsToPdf(
 }
 
 export function exportFormFieldsToCsv(fields: PdfFormFieldDescriptor[]): string {
-  const esc = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   const rows = fields.map((f) =>
-    [f.name, f.kind, String(f.value), f.required ? 'true' : 'false'].map(esc).join(','),
+    [f.name, f.kind, String(f.value), f.required ? 'true' : 'false'].map(escapeSafeCsvCell).join(','),
   );
   return `\uFEFFFieldName,Type,Value,Required\n${rows.join('\n')}\n`;
 }

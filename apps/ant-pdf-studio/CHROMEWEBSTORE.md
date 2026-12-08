@@ -88,6 +88,7 @@ English (with full built-in Turkish `tr-TR` and English `en-US` UI support)
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
+| `1.0.2` | 2026-12-08 | Defense-in-depth security hardening: SVG sanitization, AI endpoint HTTPS/loopback SSRF guard, MV3 IPC sender & single-origin guard, Standalone HTML CSP header, CSV CWE-1236 formula injection defense, workspace restore prototype-pollution guard, 0 npm CVEs (61/61 Vitest + 21/21 Edge E2E) | Release Ready |
 | `1.0.1` | 2026-12-07 | Fixed critical High-DPI (125%–200%) double-DPR PDF canvas clipping, added PDF.js v6 TextLayer pixel-alignment CSS, sequential cancelable canvas render queue, accurate visible-viewport page tracking, auto Fit-Width on open, CropBox coordinate projection, and verified High-DPI 150% Edge pixel audit | Release Ready |
 | `1.0.0` | 2026-12-07 | Production release: XLSX/PPTX readers, 91% smaller code-split startup bundle, 2.25ms 500-doc Turkish search, security fuzz corpus, live WCAG 2.2 AA audit, verified 1280×800 store screenshots, and automated Edge/Chrome/Firefox MV3 + Tauri v2 multi-platform packaging | Release Ready |
 | `0.7.0` | 2026-12-07 | Added Phase 4 extended codecs (ODT/EPUB/RTF/CSV), Phase 3B advanced page tools (Odd/Even, 2-Up, Book Spreads, Blank/Duplicate), and Phase 7 Pro Tools (AcroForms, Visual + ECDSA P-256 Integrity Seal, Verified Physical Redaction + PII Scanner, Concurrent Batch Manager, Strictly Opt-In AES-GCM-256 AI Connector) | Draft |

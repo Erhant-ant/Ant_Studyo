@@ -60,6 +60,8 @@ import {
 } from '../../core/storage/types';
 import { formatBibliographyEntry, sortSourcesAlphabetically } from '../../core/research/citationEngine';
 import { countEditorStats } from '../../core/export/documentExporters';
+import { sanitizeSvgToString } from '../../core/security/htmlSanitizer';
+import { validateSafeExternalUrl } from '../../core/security/urlGuard';
 import type { EditorHeadingItem, EditorViewMode, TransferRequest } from '../types';
 
 export interface WordEditorHandle {
@@ -165,6 +167,8 @@ export const WordEditorPane = forwardRef<WordEditorHandle, WordEditorPaneProps>(
         Image.configure({ inline: false, allowBase64: true }),
         Link.configure({
           openOnClick: false,
+          protocols: ['http', 'https', 'mailto'],
+          isAllowedUri: (url) => validateSafeExternalUrl(url).safe,
           HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' },
         }),
         PageBreakNode,
@@ -487,6 +491,16 @@ export const WordEditorPane = forwardRef<WordEditorHandle, WordEditorPaneProps>(
     const handleImageFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
       if (!file) return;
+      const isSvg = file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg');
+      if (isSvg) {
+        void file.text().then((rawSvg) => {
+          const cleanSvg = sanitizeSvgToString(rawSvg);
+          const encoded = btoa(unescape(encodeURIComponent(cleanSvg)));
+          editor?.chain().focus().setImage({ src: `data:image/svg+xml;base64,${encoded}`, alt: file.name }).run();
+        });
+        e.target.value = '';
+        return;
+      }
       const reader = new FileReader();
       reader.onload = () => {
         if (typeof reader.result === 'string') {

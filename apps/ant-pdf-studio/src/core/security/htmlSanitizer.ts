@@ -78,6 +78,21 @@ export function sanitizeHtmlToString(rawHtml: string): string {
 }
 
 /**
+ * Sanitizes untrusted SVG markup (strips <script>, <foreignObject>, inline event handlers,
+ * and javascript:/data: href payloads) before creating preview Blob URLs or inserting into editor.
+ */
+export function sanitizeSvgToString(rawSvg: string): string {
+  if (!rawSvg) return '';
+  const sanitized = DOMPurify.sanitize(rawSvg, {
+    USE_PROFILES: { svg: true, svgFilters: true },
+    FORBID_TAGS: ['script', 'foreignObject', 'iframe', 'object', 'embed', 'animate', 'set'],
+    FORBID_ATTR: ['onload', 'onerror', 'onclick', 'onmouseover', 'onfocus', 'onbegin', 'onend'],
+    ALLOWED_URI_REGEXP: /^#[\w-]+$/i,
+  });
+  return String(sanitized);
+}
+
+/**
  * Safely renders untrusted HTML into a DOM Element, preferring native Sanitizer API
  * (`Element.prototype.setHTML`) when available and falling back to DOMPurify.
  */

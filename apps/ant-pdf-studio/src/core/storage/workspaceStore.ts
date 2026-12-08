@@ -2,7 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import JSZip from 'jszip';
 import { BRAND } from '../../config/brand';
 import { loadAndAuditZip } from '../security/zipGuard';
-import { sanitizeFilename } from '../security/pathGuard';
+import { assertSafeArchiveEntryPath, sanitizeFilename } from '../security/pathGuard';
 import {
   DEFAULT_PAGE_SETUP,
   type BookmarkRecord,
@@ -576,74 +576,89 @@ export async function importWorkspaceArchive(data: ArrayBuffer | Uint8Array): Pr
   }
 
   const manifestText = await manifestFile.async('string');
-  const manifest = JSON.parse(manifestText) as PortableWorkspaceManifest;
-  if (manifest.formatVersion !== 1 || !manifest.workspace?.id) {
+  // Strip prototype-pollution keys (__proto__, constructor, prototype) during JSON parse
+  const manifest = JSON.parse(manifestText, (key, value) =>
+    key === '__proto__' || key === 'constructor' || key === 'prototype' ? undefined : value,
+  ) as PortableWorkspaceManifest;
+  if (!manifest || typeof manifest !== 'object' || manifest.formatVersion !== 1 || typeof manifest.workspace?.id !== 'string' || !manifest.workspace.id) {
     throw new Error('Unsupported or corrupted workspace manifest');
+  }
+
+  const asList = <T,>(val: unknown): T[] => (Array.isArray(val) ? (val as T[]) : []);
+
+  // Pre-validate ALL embeddedFiles paths BEFORE opening or writing anything to IndexedDB (atomic rejection!)
+  const embeddedFiles = asList<PortableWorkspaceManifest['embeddedFiles'][number]>(manifest.embeddedFiles);
+  for (const fileMeta of embeddedFiles) {
+    if (typeof fileMeta?.archivePath !== 'string') {
+      throw new Error('Invalid workspace backup: malformed embedded file entry.');
+    }
+    assertSafeArchiveEntryPath(fileMeta.archivePath);
   }
 
   const db = await getStudioDb();
   // Assign a fresh workspace ID if collision would overwrite an existing workspace
   const existing = await db.get('workspaces', manifest.workspace.id);
   const targetWsId = existing ? createId('ws') : manifest.workspace.id;
+  const safeWsName = String(manifest.workspace.name || 'Workspace').slice(0, 120);
   const restoredWs: WorkspaceRecord = {
     ...manifest.workspace,
     id: targetWsId,
-    name: existing ? `${manifest.workspace.name} (Restored)` : manifest.workspace.name,
+    name: existing ? `${safeWsName} (Restored)` : safeWsName,
     updatedAt: Date.now(),
   };
 
   await db.put('workspaces', restoredWs);
 
-  for (const doc of manifest.workingDocuments ?? []) {
+  for (const doc of asList<WorkingDocumentRecord>(manifest.workingDocuments)) {
     await db.put('workingDocuments', {
       ...doc,
       id: existing ? createId('doc') : doc.id,
       workspaceId: targetWsId,
     });
   }
-  for (const snap of manifest.snapshots ?? []) {
+  for (const snap of asList<DocumentSnapshotRecord>(manifest.snapshots)) {
     await db.put('documentSnapshots', {
       ...snap,
       id: existing ? createId('snap') : snap.id,
       workspaceId: targetWsId,
     });
   }
-  for (const ann of manifest.annotations ?? []) {
+  for (const ann of asList<PdfAnnotationRecord>(manifest.annotations)) {
     await db.put('annotations', {
       ...ann,
       id: existing ? createId('ann') : ann.id,
       workspaceId: targetWsId,
     });
   }
-  for (const bm of manifest.bookmarks ?? []) {
+  for (const bm of asList<BookmarkRecord>(manifest.bookmarks)) {
     await db.put('bookmarks', {
       ...bm,
       id: existing ? createId('bm') : bm.id,
       workspaceId: targetWsId,
     });
   }
-  for (const cit of manifest.citations ?? []) {
+  for (const cit of asList<SourceMetadata>(manifest.citations)) {
     await db.put('citations', {
       ...cit,
       id: existing ? createId('cit') : cit.id,
       workspaceId: targetWsId,
     });
   }
-  for (const card of manifest.vocabulary ?? []) {
+  for (const card of asList<VocabularyCardRecord>(manifest.vocabulary)) {
     await db.put('vocabulary', {
       ...card,
       id: existing ? createId('voc') : card.id,
       workspaceId: targetWsId,
     });
   }
-  for (const matrix of manifest.literatureMatrices ?? []) {
+  for (const matrix of asList<LiteratureMatrixRecord>(manifest.literatureMatrices)) {
     await db.put('literatureMatrices', {
       ...matrix,
       id: existing ? createId('mat') : matrix.id,
       workspaceId: targetWsId,
     });
   }
-  for (const board of manifest.researchBoards ?? []) {
+  for (const board of asList<VisualBoardRecord>(manifest.researchBoards)) {
     await db.put('researchBoards', {
       ...board,
       id: existing ? createId('brd') : board.id,
@@ -651,18 +666,20 @@ export async function importWorkspaceArchive(data: ArrayBuffer | Uint8Array): Pr
     });
   }
 
-  for (const fileMeta of manifest.embeddedFiles ?? []) {
+  for (const fileMeta of asList<PortableWorkspaceManifest['embeddedFiles'][number]>(manifest.embeddedFiles)) {
+    if (typeof fileMeta?.archivePath !== 'string') continue;
+    assertSafeArchiveEntryPath(fileMeta.archivePath);
     const entry = zip.file(fileMeta.archivePath);
     if (!entry) continue;
     const rawBytes = await entry.async('uint8array');
     const copy = new ArrayBuffer(rawBytes.byteLength);
     new Uint8Array(copy).set(rawBytes);
     await db.put('sourceBlobs', {
-      docId: fileMeta.docId,
+      docId: existing ? createId('pdf') : fileMeta.docId,
       workspaceId: targetWsId,
-      name: fileMeta.name,
-      mimeType: fileMeta.mimeType,
-      fileHash: fileMeta.fileHash,
+      name: sanitizeFilename(String(fileMeta.name || 'source.pdf'), 'source.pdf'),
+      mimeType: String(fileMeta.mimeType || 'application/pdf'),
+      fileHash: String(fileMeta.fileHash || ''),
       bytes: copy,
       savedAt: Date.now(),
     });

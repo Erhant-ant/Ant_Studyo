@@ -190,6 +190,32 @@ export function buildSafeAcademicPrompt(params: {
   return { systemPrompt, userPrompt };
 }
 
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+
+/**
+ * Strictly validates an AI provider endpoint URL to prevent SSRF, unsafe URI schemes,
+ * and cleartext HTTP transmission of cloud API keys.
+ */
+export function validateAiEndpointUrl(config: AiProviderConfig): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(config.endpointUrl.trim());
+  } catch {
+    throw new Error('Invalid AI endpoint URL.');
+  }
+  const protocol = parsed.protocol.toLowerCase();
+  if (protocol !== 'https:' && protocol !== 'http:') {
+    throw new Error(`Blocked unsafe AI endpoint protocol: ${protocol}`);
+  }
+  if (!config.isLocal && protocol !== 'https:') {
+    throw new Error('Cloud AI providers strictly require HTTPS to protect API keys in transit.');
+  }
+  if (config.isLocal && protocol === 'http:' && !LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase())) {
+    throw new Error('Local AI endpoints over HTTP are restricted to loopback hosts (127.0.0.1 / localhost). Use HTTPS for remote hosts.');
+  }
+  return parsed;
+}
+
 /**
  * Executes an opt-in AI request ONLY after explicit user consent.
  */
@@ -208,6 +234,7 @@ export async function invokeOptInAiProvider(params: {
   if (!params.userConsented) {
     throw new Error('Explicit user consent is required before sending document text to an AI provider.');
   }
+  validateAiEndpointUrl(params.config);
   if (!params.config.isLocal && !params.apiKey?.trim()) {
     throw new Error('API key is required for external cloud AI providers.');
   }

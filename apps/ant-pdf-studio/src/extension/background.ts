@@ -53,10 +53,17 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
   }
 });
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // Strictly accept IPC messages only from this extension's own pages
+  if (!sender || sender.id !== chrome.runtime.id) return false;
   if (!message || typeof message !== 'object') return false;
 
   if (message.type === 'REQUEST_ORIGIN_PERMISSION' && typeof message.origin === 'string') {
+    const validSingleOrigin = isValidSingleOriginPattern(message.origin);
+    if (!validSingleOrigin) {
+      sendResponse({ granted: false, error: 'Rejected unsafe or overly broad origin pattern.' });
+      return false;
+    }
     // Call chrome.permissions.request synchronously as first operation to preserve user gesture
     const requestPromise = chrome.permissions.request({ origins: [message.origin] });
     (async () => {
@@ -90,6 +97,17 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   return false;
 });
+
+function isValidSingleOriginPattern(pattern: string): boolean {
+  if (!/^https?:\/\/[^/*?\s#]+\/\*$/.test(pattern)) return false;
+  try {
+    const base = pattern.slice(0, -1); // strip trailing '*'
+    const parsed = new URL(base);
+    return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && parsed.hostname.length > 0 && !parsed.hostname.includes('*');
+  } catch {
+    return false;
+  }
+}
 
 function validateRemoteUrl(raw: string): string | null {
   try {

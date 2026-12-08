@@ -36,7 +36,7 @@ import {
   exportEditorToStandaloneHtml,
   exportEditorToUnicodePdf,
 } from '../core/export/documentExporters';
-import { sanitizeHtmlToString } from '../core/security/htmlSanitizer';
+import { sanitizeHtmlToString, sanitizeSvgToString } from '../core/security/htmlSanitizer';
 import { validateSafeExternalUrl } from '../core/security/urlGuard';
 import {
   clearIndexedLocalDocuments,
@@ -733,17 +733,24 @@ const StudioInner: React.FC<{
         return;
       }
 
-      // Images
+      // Images (sanitizes untrusted SVG markup before Blob URL / editor insertion!)
       if (formatId === 'image') {
-        const blob = new Blob([new Uint8Array(bytes)], { type: mimeType || 'image/png' });
+        const isSvg = mimeType === 'image/svg+xml' || name.toLowerCase().endsWith('.svg');
+        let safeBytes = bytes;
+        if (isSvg) {
+          const cleanSvg = sanitizeSvgToString(new TextDecoder('utf-8').decode(bytes));
+          safeBytes = new TextEncoder().encode(cleanSvg);
+        }
+        const resolvedMime = isSvg ? 'image/svg+xml' : mimeType || 'image/png';
+        const blob = new Blob([new Uint8Array(safeBytes)], { type: resolvedMime });
         const previewImageUrl = URL.createObjectURL(blob);
         const tab: OpenDocumentTab = {
           docId,
           name,
           formatId: 'image',
-          mimeType: mimeType || 'image/png',
+          mimeType: resolvedMime,
           fileHash,
-          bytes,
+          bytes: safeBytes,
           previewImageUrl,
           currentPage: 1,
           zoom: 1,
