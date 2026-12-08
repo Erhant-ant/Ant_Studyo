@@ -1,0 +1,20 @@
+[package]
+name = "ant-search"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+ant-core = { path = "../ant-core" }
+memchr = { workspace = true }
+serde = { workspace = true }
+unicode-normalization = { workspace = true }
+
+[dev-dependencies]
+criterion = { workspace = true }
+proptest = { workspace = true }
+
+[[bench]]
+name = "search_bench"
+harness = false

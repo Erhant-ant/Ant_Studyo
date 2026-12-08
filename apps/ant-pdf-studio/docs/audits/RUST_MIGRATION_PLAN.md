@@ -23,7 +23,7 @@
 
 - **Candidate 01 (COMPLETED & VERIFIED):** PDF content-stream parsing, state machine & surgical excision (`ant-pdf-content`, `pdfContentEditor.ts`) — `-69.8%` to `-85.7%` Edge WASM speedup.
 - **Candidate 02 (COMPLETED & VERIFIED):** PDF container binary ops (`ant-pdf-operations`, `pdfTools.ts` merge/split/reorder/rotate/optimize & `pdfAdvancedPages.ts` odd/even split) — **`-90.2%` to `-98.4%` Edge WASM latency reduction** on 100p–1,000p PDFs and **`-49.6%` output size reduction** on embedded-font merges via SHA-256 resource deduplication.
-- **Candidate 03 (Queued):** Full-text & Turkish search indexing (`turkishLocale.ts`, `localFolderIndexer.ts`)
+- **Candidate 03 (COMPLETED & VERIFIED):** Full-text & Turkish search indexing (`ant-search`, `turkishLocale.ts` 1:1 BMP fast path, `searchRegistry.ts`, non-blocking `LeftSidebar.tsx`) — **`-72.8%` to `-97.8%` Edge WASM latency reduction** (`3.7×`–`45.8×` faster than Optimized TS across 500–2,000 multi-page docs / 10 MB, `0` Long Tasks, `0` new external crates).
 - **Candidate 04 (Queued):** Binary archive/ZIP/XML processing (`zipGuard.ts`, `extendedCodecs.ts`)
 - **Candidate 05 (Queued):** Structural PDF security & object inspector (`inspectPdfSecurity`)
 - **Candidate 06 (Queued):** Memory-intensive format codecs (`udfCodec.ts`, `docxCodec.ts`)

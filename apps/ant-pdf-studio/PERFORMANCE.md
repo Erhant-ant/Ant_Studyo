@@ -42,7 +42,7 @@
 | **500-Document Turkish-Aware Local Index Search (`istanbul` → `İstanbul`)** | **`2.25 ms`** (`20 / 20` hits) | `< 200 ms` | **PASS (88× faster)** |
 | **App Startup Entry Chunk (`dist/assets/index-*.js`)** | **`298.7 kB`** (`89.2 kB` gzip) | `< 500 kB` | **PASS (-91% vs v0.7.0)** |
 | **Full Production Build (`npm run build`)** | **`1.05 s – 1.43 s`** | `< 10 s` | **PASS** |
-| **Multi-Browser Release Archives (`edge` / `chrome` / `firefox` MV3)** | **`12.23 MB`** *(incl. offline TR+EN OCR WASM, Noto fonts & `1,076.4 KB` / `462.6 KB` gzip Rust/WASM hybrid engine)* | Store-compliant | **PASS** |
+| **Multi-Browser Release Archives (`edge` / `chrome` / `firefox` MV3)** | **`12.26 MB`** *(incl. offline TR+EN OCR WASM, Noto fonts & `1,173.1 KB` / `497.3 KB` gzip Rust/WASM hybrid engine)* | Store-compliant | **PASS** |
 
 ---
 
@@ -72,3 +72,14 @@ Measured across Native Rust Criterion + Real Microsoft Edge (`158.0.4370.45`) Br
   - `merge_2x_bilingual_fonts` (2 × 3p Noto Sans embedded): `1,299.9 KB` (`7.55 ms`) → **`655.4 KB`** (`10.50 ms`, **`-49.6%` smaller output** via SHA-256 font deduplication)
   - `optimize_bloated_bilingual` (6p): `1,253.5 KB` (`7.60 ms`) → **`635.0 KB`** (`9.00 ms`, **`-49.3%` smaller output** via SHA-256 dedup + Object Streams)
   - Cold combined WASM init: `11.6 ms` direct / `22.1 ms` Web Worker (lazy-loaded — `0 ms` startup impact).
+
+---
+
+## 5. Hybrid Rust/WASM Full-Text & Turkish Search Index Benchmarks (Candidate #03)
+
+Measured across Native Rust Criterion + Real Microsoft Edge (`158.0.4370.45`) Browser WASM Web Worker vs **Optimized TypeScript** (1:1 BMP fast path in `turkishLocale.ts`) — full details in [`docs/audits/CANDIDATE_03_MIGRATION_REPORT.md`](docs/audits/CANDIDATE_03_MIGRATION_REPORT.md):
+- **Native Rust Criterion (`cargo bench -p ant-search`):** `500d × 5p (2.5 MB)` Turkish hit = **`37.6 µs`**, miss = **`912 ns`**; `2,000d × 5p (10 MB)` Turkish hit = **`153.3 µs`**, miss = **`888 ns`**, 10,000-page common word = **`12.97 ms`**.
+- **Real Microsoft Edge (`158.0.4370.45`) Browser WASM Worker vs Optimized TS:**
+  - `500d × 5p (2.5 MB)` (1-time sync `133.9 ms`): Turkish hit `12.20 ms` → **`0.60 ms`** (**`-95.1%` / `20.3×`**, `0` Long Tasks); zero-hit miss `10.90 ms` → **`0.35 ms`** (**`-96.8%` / `31.1×`**); all-docs common word `19.50 ms` → **`5.30 ms`** (**`-72.8%` / `3.7×`**).
+  - `2,000d × 5p (10 MB)` (1-time sync `541.7 ms`): Turkish hit `48.10 ms` → **`1.05 ms`** (**`-97.8%` / `45.8×`**, `0` Long Tasks); zero-hit miss `45.95 ms` → **`1.15 ms`** (**`-97.5%` / `40.0×`**); all-10k-pages common word `89.70 ms` → **`20.35 ms`** (**`-77.3%` / `4.4×`**).
+  - Cold combined WASM init (Candidates #01 + #02 + #03): `15.4 ms` direct / `25.6 ms` Web Worker (lazy-loaded — `0 ms` startup impact; `+34.7 KB` gzip WASM delta, `0` new external crates).

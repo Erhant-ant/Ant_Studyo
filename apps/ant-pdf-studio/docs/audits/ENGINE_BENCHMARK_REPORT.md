@@ -29,13 +29,22 @@ Measured via `cargo bench -p ant-pdf-operations --bench pdf_ops_bench` (`15–20
 | `rebuild_page_plan` | `500p` reverse + rotate + blank A4 | **`9.17 ms`** | `24.8 MiB/s` |
 | `optimize_pdf` | `50p` + 256KB font + Flate + ObjStm | **`3.87 ms`** | `70.6 MiB/s` |
 
+### A.3 Candidate #03 — Full-Text & Turkish Trigram Search Engine (`ant-search`)
+Measured via `cargo bench -p ant-search --bench search_bench` (`30` statistical samples, `1s` warmup, `2s` measurement):
+
+| Corpus | `turkish_hit_istanbul` | `zero_hit_miss` | `common_word_whole` (100% Docs Hit) |
+|---|---:|---:|---:|
+| `500 docs × 1p` | `35.63 µs` (`13.9 GiB/s`) | `836.4 ns` (`590.6 GiB/s`) | `1.22 ms` (`413.9 MiB/s`) |
+| `500 docs × 5p (2.5 MB)` | **`37.57 µs`** (`65.5 GiB/s`) | **`912.4 ns`** (`2,697 GiB/s`) | `3.23 ms` (`780.8 MiB/s`) |
+| `2,000 docs × 5p (10 MB)` | **`153.29 µs`** (`64.2 GiB/s`) | **`887.9 ns`** (`11,086 GiB/s`) | `12.97 ms` (`776.9 MiB/s`) |
+
 ---
 
 ## Layer B — Real Browser WASM Benchmark in Microsoft Edge (`scripts/benchmark-hybrid-browser.mjs`)
 
 Executed inside real Microsoft Edge `158.0.4370.45` serving the production MV3 `dist/` bundle under strict CSP (`script-src 'self' 'wasm-unsafe-eval'`).
 
-- **Cold Initialization (Combined Candidate #01 + #02 WASM `1,076.44 KB` raw / `462.58 KB` gzip):** Direct WASM = **`11.6 ms`** | Dedicated Web Worker + WASM = **`22.1 ms`** *(lazy loaded — **`0 ms`** impact on initial PDF open!)*.
+- **Cold Initialization (Combined Candidates #01 + #02 + #03 WASM `1,173.07 KB` raw / `497.28 KB` gzip):** Direct WASM = **`15.4 ms`** | Dedicated Web Worker + WASM = **`25.6 ms`** *(lazy loaded — **`0 ms`** impact on initial PDF open!)*.
 
 ### Content-Stream Operator Excision (`exciseStream` & Cached Handle `exciseRegisteredStream`)
 
@@ -72,6 +81,17 @@ Executed inside real Microsoft Edge `158.0.4370.45` serving the production MV3 `
 | `merge_2x_bilingual_fonts` | `1,262.5 KB` | `7.55 / 11.50 ms` (`1,299.9 KB`) | `8.00 / 14.90 ms` | `10.50 / 11.60 ms` (**`655.4 KB`**) | `1.10 ms` | `+2.95 ms` *(SHA-256)* | **`-49.6%`** (`8` objs) |
 | `optimize_bloated_bilingual` | `1,299.9 KB` | `7.60 / 8.20 ms` (`1,253.5 KB`) | `7.65 / 10.40 ms` | `9.00 / 12.40 ms` (**`635.0 KB`**) | `0.55 ms` | `+1.40 ms` *(SHA-256+ObjStm)* | **`-49.3%`** (`8` objs) |
 
+### Candidate #03 — Full-Text & Turkish Search Index (`500–2,000` Multi-Page Docs vs Optimized TS)
+
+| Corpus (1-Time Worker Sync) | Query (Hits) | Optimized TS Med / p95 (LT) | Rust WASM Direct Med | Rust WASM Worker Med / p95 (Xfer, LT) | Speedup (Worker vs Opt TS) |
+|---|---|---:|---:|---:|---:|
+| `500d × 5p` (`2.5 MB`, sync `133.9 ms`) | `turkish_hit_istanbul` (`20`) | `12.20 / 15.50 ms` (`1` LT) | `0.35 ms` | **`0.60 / 1.00 ms`** (`0.15 ms`, `0` LT) | **`-95.1%` (20.3×)** |
+| `500d × 5p` (`2.5 MB`) | `zero_hit_miss` (`0`) | `10.90 / 11.30 ms` (`1` LT) | `0.30 ms` | **`0.35 / 0.60 ms`** (`0.10 ms`, `0` LT) | **`-96.8%` (31.1×)** |
+| `500d × 5p` (`2.5 MB`) | `common_word_whole` (`500`) | `19.50 / 31.30 ms` (`1` LT) | `4.85 ms` | **`5.30 / 5.70 ms`** (`0.35 ms`, `0` LT) | **`-72.8%` (3.7×)** |
+| `2,000d × 5p` (`10 MB`, sync `541.7 ms`) | `turkish_hit_istanbul` (`80`) | `48.10 / 57.00 ms` (`1` LT) | `1.00 ms` | **`1.05 / 1.20 ms`** (`0.15 ms`, `0` LT) | **`-97.8%` (45.8×)** |
+| `2,000d × 5p` (`10 MB`) | `zero_hit_miss` (`0`) | `45.95 / 54.00 ms` (`1` LT) | `1.20 ms` | **`1.15 / 1.60 ms`** (`0.20 ms`, `0` LT) | **`-97.5%` (40.0×)** |
+| `2,000d × 5p` (`10 MB`) | `common_word_whole` (`2,000`) | `89.70 / 116.0 ms` (`1` LT) | `19.85 ms` | **`20.35 / 24.60 ms`** (`1.10 ms`, `1` LT) | **`-77.3%` (4.4×)** |
+
 ---
 
 ## Layer C — Final Comparison Table (Section 29)
@@ -87,11 +107,13 @@ Executed inside real Microsoft Edge `158.0.4370.45` serving the production MV3 `
 | **PDF 5-page extract (100p / 500p / 1,000p)** | `12.8 / 56.7 / 125.1 ms` (`pdf-lib`) | Same (`pdf-lib`) | **`1.25 / 2.95 / 5.90 ms`** | **`-90.2%` / `-94.8%` / `-95.3%`** (`-24.9%` smaller) |
 | **PDF merge (2×100p / 2×500p / 2×bilingual fonts)** | `115.3 / 622.7 / 7.55 ms` (`1,299.9 KB`) | Same (`pdf-lib`) | **`4.75 / 19.40 / 10.50 ms`** (**`655.4 KB`**) | **`-95.9%` / `-96.9%` latency; `-49.6%` size on embedded fonts** |
 | **PDF 500p reverse + rotate + blank page** | `401.25 ms` (`307.0 KB`) | Same (`pdf-lib`) | **`6.45 ms`** (`216.5 KB`, `0` Long Tasks) | **`-98.4%` (62.2×) & `-29.5%` smaller** |
-| **Peak memory (20-cycle leak audit after 10.7 MB stress)** | Not separately isolated | `jsHeapMB` bounded | `jsHeapMB = 50.6 MB`, `openHandles = 0`, `storedStreamBytes = 0` | **0 handle leaks**; Worker `dispose()` frees WASM linear heap |
+| **Multi-doc Turkish search (`500d` / `2,000d` × 5p, `2.5` / `10 MB`)** | Linear JSX scan + per-char fold | `12.20 / 48.10 ms` (1:1 BMP fast path) | **`0.60 / 1.05 ms`** (`0` Long Tasks) | **`-95.1%` (20.3×) / `-97.8%` (45.8×)** vs Optimized TS |
+| **Multi-doc common-word whole-word search (`10 MB`, 10k pages hit)** | Linear JSX scan | `89.70 ms` | **`20.35 ms`** | **`-77.3%` (4.4×)** vs Optimized TS |
+| **Peak memory (20-cycle leak audit after 10.7 MB + 10 MB stress)** | Not separately isolated | `jsHeapMB` bounded | `jsHeapMB = 108.3 MB` post-10MB-corpus, `openHandles = 0`, `storedStreamBytes = 0` | **0 handle leaks**; `clear`/`dispose` frees index RAM |
 | **CPU usage (process profiler)** | Not directly measured | Not directly measured | Not directly measured | Explicitly marked unmeasured |
-| **Main-thread long tasks (`merge_2x500p` & `rebuild_500p`)** | `5` + `1` long tasks | `5` + `1` long tasks | **`1` + `0` long tasks** | Offloaded to Web Worker |
-| **WASM initialization (cold)** | N/A | N/A | **`11.6 ms` direct / `22.1 ms` Worker** | Lazy on demand only (`0 ms` startup penalty) |
-| **Binary transfer overhead (Transferable `ArrayBuffer`)** | `0 ms` | `0 ms` | **`0.20–1.10 ms` (PDF ops) / `0.2–3.2 ms` (streams)** | `< 5%` of speedup |
-| **MV3 release package size (`edge-mv3.zip`)** | `11.76 MB` | `11.76 MB` | **`12.23 MB`** (`1,076.4 KB` raw / `462.6 KB` gzip WASM) | **`+4.0%` vs v1.1.0 baseline** (`+0.38 MB` over Candidate #01) |
-| **Regression tests** | `68 / 68` Vitest + `23 / 23` Edge E2E | `68 / 68` Vitest | **`82 / 82` Vitest + `15 / 15` Rust + `23 / 23` Edge E2E** | **0 regressions** |
-| **PDF correctness tests** | `7` PDF edit/UDF tests | `7` PDF edit/UDF tests | **`21` parity + correctness + 384-case `proptest` fuzz** | Added sub-`TJ` split, inherited attrs, font dedup, cycle/encryption guards |
+| **Main-thread long tasks (search 500d/2000d & `rebuild_500p`)** | `1` per keystroke + `1` | `1` per keystroke + `1` | **`0` Long Tasks** | Offloaded to Web Worker |
+| **WASM initialization (cold)** | N/A | N/A | **`15.4 ms` direct / `25.6 ms` Worker** | Lazy on demand only (`0 ms` startup penalty) |
+| **Binary transfer overhead (Transferable / Query IPC)** | `0 ms` | `0 ms` | **`0.10–0.20 ms` (search) / `0.2–1.1 ms` (PDF ops)** | `< 5%` of speedup |
+| **MV3 release package size (`edge-mv3.zip`)** | `11.76 MB` | `11.76 MB` | **`12.26 MB`** (`1,173.1 KB` raw / `497.3 KB` gzip WASM) | **`+4.25%` vs v1.1.0 baseline** (`+0.03 MB` over Candidate #02) |
+| **Regression tests** | `68 / 68` Vitest + `23 / 23` Edge E2E | `68 / 68` Vitest | **`85 / 85` Vitest + `20 / 20` Rust + `23 / 23` Edge E2E** | **0 regressions** |
+| **PDF & search correctness tests** | `7` PDF edit/UDF tests | `7` PDF edit/UDF tests | **`24` parity + correctness + 512-case `proptest` fuzz** | Added 11-mode Turkish search parity, incremental sync & DoS bounds |

@@ -1,6 +1,16 @@
 import type { ContentExciseTarget } from '../engines/contracts/pdfContentEngine';
 import type { PdfMergeOptions, PdfOptimizeOptions } from '../engines/contracts/pdfOperationsEngine';
 import type { PagePlanItem } from '../core/pdf/pdfTools';
+import type { LocalSearchQueryOptions } from '../core/search/localFolderIndexer';
+
+export interface WorkerSearchDocPayload {
+  id: string;
+  formatId: string;
+  title: string;
+  fileName: string;
+  author: string;
+  pages: Array<{ pageNumber: number; text: string }>;
+}
 
 export type RustWorkerRequest =
   | {
@@ -80,6 +90,38 @@ export type RustWorkerRequest =
       type: 'OPTIMIZE_PDF';
       sourceBuffer: ArrayBuffer;
       options?: PdfOptimizeOptions;
+    }
+  | {
+      id: number;
+      type: 'CREATE_SEARCH_INDEX';
+    }
+  | {
+      id: number;
+      type: 'UPSERT_SEARCH_DOCS';
+      handle: number;
+      docs: WorkerSearchDocPayload[];
+    }
+  | {
+      id: number;
+      type: 'REMOVE_SEARCH_DOC';
+      handle: number;
+      docId: string;
+    }
+  | {
+      id: number;
+      type: 'CLEAR_SEARCH_INDEX';
+      handle: number;
+    }
+  | {
+      id: number;
+      type: 'QUERY_SEARCH_INDEX';
+      handle: number;
+      queryOptions: LocalSearchQueryOptions;
+    }
+  | {
+      id: number;
+      type: 'CLOSE_SEARCH_INDEX';
+      handle: number;
     };
 
 export type RustWorkerResponse =
@@ -148,6 +190,43 @@ export type RustWorkerResponse =
       outputBuffer: ArrayBuffer;
       metadataJson: string;
       workerDurationMs: number;
+    }
+  | {
+      id: number;
+      ok: true;
+      type: 'CREATE_SEARCH_INDEX';
+      handle: number;
+    }
+  | {
+      id: number;
+      ok: true;
+      type: 'UPSERT_SEARCH_DOCS';
+      statsJson: string;
+      workerDurationMs: number;
+    }
+  | {
+      id: number;
+      ok: true;
+      type: 'REMOVE_SEARCH_DOC';
+      removed: boolean;
+    }
+  | {
+      id: number;
+      ok: true;
+      type: 'CLEAR_SEARCH_INDEX';
+    }
+  | {
+      id: number;
+      ok: true;
+      type: 'QUERY_SEARCH_INDEX';
+      hitsJson: string;
+      workerDurationMs: number;
+    }
+  | {
+      id: number;
+      ok: true;
+      type: 'CLOSE_SEARCH_INDEX';
+      closed: boolean;
     }
   | {
       id: number;

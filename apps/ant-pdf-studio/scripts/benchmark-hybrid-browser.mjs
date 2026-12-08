@@ -444,7 +444,148 @@ try {
       });
     }
 
+    // =========================================================================
+    // Candidate #03 — Full-Text & Turkish Search Index (Session-Resident Trigram)
+    // Real Microsoft Edge Browser WASM (Direct & Dedicated Worker) vs Optimized TS
+    // =========================================================================
+    const tsSearch = new B.TypeScriptSearchEngine();
+    const directSearch = new B.DirectWasmSearchEngine();
+    const workerSearch = new B.WasmSearchEngine();
+    await tsSearch.initialize();
+    await directSearch.initialize();
+    await workerSearch.initialize();
+
+    const buildSearchCorpus = (docCount, pagesPerDoc) => {
+      const filler =
+        'Modern akademik araştırmalarda belge bütünlüğü, çevrim dışı güvenlik ve yapısal arşiv yönetimi kritik önem taşımaktadır. Empirical evaluation confirms modular architectures maintain strict privacy boundaries across large institutional archives. ';
+      const basePage = filler.repeat(4);
+      const hitSuffix =
+        ' İstanbul Üniversitesi ile Işık Üniversitesi çevrim dışı araştırma bulguları ve Bilirkişi değerlendirmesi.';
+      const docs = [];
+      let totalBytes = 0;
+      for (let d = 0; d < docCount; d++) {
+        const isHit = d % 25 === 0;
+        const pages = [];
+        for (let p = 1; p <= pagesPerDoc; p++) {
+          const text = isHit && p === Math.floor(pagesPerDoc / 2) + 1 ? basePage + hitSuffix : basePage;
+          totalBytes += text.length;
+          pages.push({ pageNumber: p, text });
+        }
+        docs.push({
+          id: `bench_doc_${d}`,
+          workspaceId: 'ws_bench',
+          folderLabel: 'AcademicCorpus',
+          fileName: `paper_${d}.pdf`,
+          relativePath: `AcademicCorpus/paper_${d}.pdf`,
+          formatId: d % 5 === 0 ? 'docx' : 'pdf',
+          title: `Akademik Çalışma #${d}`,
+          author: d % 2 === 0 ? 'Ayşe Yılmaz' : 'John Smith',
+          fileSize: 24000,
+          lastModified: 1700000000000 + d,
+          pageCount: pagesPerDoc,
+          pages,
+          fullText: pages[0].text,
+          indexedAt: 1700000000000,
+        });
+      }
+      return { docs, totalBytes };
+    };
+
+    const searchCorpora = [
+      { name: '500docs_5p_2.5MB', docCount: 500, pagesPerDoc: 5, runs: 10 },
+      { name: '2000docs_5p_10MB', docCount: 2000, pagesPerDoc: 5, runs: 8 },
+    ];
+
+    const searchQueries = [
+      { qName: 'turkish_hit_istanbul', opts: { query: 'istanbul', turkishAware: true } },
+      { qName: 'zero_hit_miss', opts: { query: 'kuantumkriptografi', turkishAware: true } },
+      { qName: 'common_word_whole', opts: { query: 'araştırmalarda', wholeWord: true, turkishAware: true } },
+    ];
+
+    const searchResults = [];
+    for (const c of searchCorpora) {
+      const { docs, totalBytes } = buildSearchCorpus(c.docCount, c.pagesPerDoc);
+      const sizeKb = Number((totalBytes / 1024).toFixed(1));
+
+      await directSearch.clear();
+      await workerSearch.clear();
+
+      const tSyncDirect0 = performance.now();
+      await directSearch.syncDocuments(docs);
+      const directSyncMs = Number((performance.now() - tSyncDirect0).toFixed(2));
+
+      const tSyncWorker0 = performance.now();
+      const indexStats = await workerSearch.syncDocuments(docs);
+      const workerSyncMs = Number((performance.now() - tSyncWorker0).toFixed(2));
+
+      for (const sq of searchQueries) {
+        // Warmup
+        await tsSearch.search(docs, sq.opts);
+        await directSearch.search(docs, sq.opts);
+        await workerSearch.search(docs, sq.opts);
+
+        longTasks = [];
+        const tsSamples = [];
+        let tsHitCount = 0;
+        for (let r = 0; r < c.runs; r++) {
+          const t0 = performance.now();
+          const res = await tsSearch.search(docs, sq.opts);
+          tsSamples.push(performance.now() - t0);
+          tsHitCount = res.hits.length;
+        }
+        await new Promise((r) => setTimeout(r, 40));
+        const tsLongTasks = [...longTasks];
+
+        const directSamples = [];
+        for (let r = 0; r < c.runs; r++) {
+          const t0 = performance.now();
+          await directSearch.search(docs, sq.opts);
+          directSamples.push(performance.now() - t0);
+        }
+
+        longTasks = [];
+        const workerSamples = [];
+        const xferSamples = [];
+        let rustHitCount = 0;
+        for (let r = 0; r < c.runs; r++) {
+          const t0 = performance.now();
+          const res = await workerSearch.search(docs, sq.opts);
+          workerSamples.push(performance.now() - t0);
+          xferSamples.push(res.transferOverheadMs);
+          rustHitCount = res.hits.length;
+        }
+        await new Promise((r) => setTimeout(r, 40));
+        const workerLongTasks = [...longTasks];
+
+        const tsMed = stats(tsSamples).median;
+        const directMed = stats(directSamples).median;
+        const workerMed = stats(workerSamples).median;
+
+        searchResults.push({
+          corpus: c.name,
+          query: sq.qName,
+          sizeKb,
+          runs: c.runs,
+          directSyncMs,
+          workerSyncMs,
+          uniqueTrigrams: indexStats.uniqueTrigrams,
+          tsHitCount,
+          rustHitCount,
+          ts: stats(tsSamples),
+          directWasm: stats(directSamples),
+          workerWasm: stats(workerSamples),
+          workerTransferOverhead: stats(xferSamples),
+          speedupDirectPct: Number((((tsMed - directMed) / Math.max(0.001, tsMed)) * 100).toFixed(1)),
+          speedupWorkerPct: Number((((tsMed - workerMed) / Math.max(0.001, tsMed)) * 100).toFixed(1)),
+          tsMainThreadLongTasks: tsLongTasks.length,
+          workerMainThreadLongTasks: workerLongTasks.length,
+        });
+      }
+    }
+
     if (observer) observer.disconnect();
+    await directSearch.dispose();
+    await workerSearch.dispose();
     await workerOps.dispose();
     await workerWasm.dispose();
 
@@ -460,6 +601,7 @@ try {
       directVersion: directInfo.version,
       streamResults,
       pdfOpsResults,
+      searchResults,
       e2eEditSave: {
         ts: stats(e2eTs),
         rustWorker: stats(e2eRust),
@@ -496,6 +638,15 @@ try {
         `TS med=${r.ts.median}ms (LT=${r.tsMainThreadLongTasks}, out=${r.tsOutKb}KB) | ` +
         `WASM-Direct med=${r.directWasm.median}ms (${r.speedupDirectPct}%) | ` +
         `WASM-Worker med=${r.workerWasm.median}ms (${r.speedupWorkerPct}%, xfer=${r.workerTransferOverhead.median}ms, LT=${r.workerMainThreadLongTasks}, out=${r.rustOutKb}KB [${r.sizeDeltaPct}%], dedup=${r.dedupObjects})`,
+    );
+  }
+  console.log('\n--- Candidate #03: Full-Text & Turkish Search Index (Optimized TS vs Rust/WASM Trigram Index) ---');
+  for (const r of report.searchResults) {
+    console.log(
+      `${(r.corpus + '/' + r.query).padEnd(39)} (${String(r.sizeKb).padStart(7)} KB, sync=${r.workerSyncMs}ms) | ` +
+        `TS med=${r.ts.median}ms (LT=${r.tsMainThreadLongTasks}, hits=${r.tsHitCount}) | ` +
+        `WASM-Direct med=${r.directWasm.median}ms (${r.speedupDirectPct}%) | ` +
+        `WASM-Worker med=${r.workerWasm.median}ms (${r.speedupWorkerPct}%, xfer=${r.workerTransferOverhead.median}ms, LT=${r.workerMainThreadLongTasks}, hits=${r.rustHitCount})`,
     );
   }
   console.log('');

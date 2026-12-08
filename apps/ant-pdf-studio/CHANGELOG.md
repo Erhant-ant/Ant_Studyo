@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 
 ## [1.1.0] - 2026-12-08
+### Added — Hybrid Rust + TypeScript + WebAssembly Full-Text & Turkish Search Index (Migration Candidate #03)
+- **Platform-Independent Rust Trigram Search Crate (`rust/crates/ant-search`, `#![forbid(unsafe_code)]`, 0 New External Crates):**
+  - Reuses `unicode-normalization` and `memchr` already locked in `rust/Cargo.lock` (`+34.7 KB` gzip WASM delta only).
+  - Implements exact Unicode NFC + Turkish `tr-TR` (`İ -> i`, `I -> ı`) & standard case folding, Unicode `\p{L}\p{N}_` whole-word boundary matching, and a session-resident 64-bit packed superset trigram inverted index (`HashMap<u64, Vec<u32>>`) serving all 4 search modes with 100% recall + SIMD `memchr::memmem` verification, incremental upsert/remove/clear, and strict DoS limits.
+- **TypeScript 1:1 BMP Fast Path & Non-Blocking Sidebar Search (`turkishLocale.ts`, `searchRegistry.ts`, `LeftSidebar.tsx`):**
+  - Optimized `findTextMatches` in `turkishLocale.ts` to skip per-character ICU `toLocaleLowerCase` loops on 1:1 BMP NFC strings.
+  - Replaced synchronous JSX render scanning in `LeftSidebar.tsx` with a cancellation-safe async `useEffect` calling `searchEngineRegistry` inside `rust.worker.ts` (zero corpus transfer per keystroke, Section 9 controlled TS fallback).
+  - Real Microsoft Edge (`158.0.4370.45`) benchmarks vs Optimized TS: **`-95.1%` to `-97.8%`** (`20.3×–45.8×`) on selective Turkish queries (`0.60 ms` / `1.05 ms`, `0` Long Tasks) and **`-72.8%` to `-77.3%`** (`3.7×–4.4×`) on all-pages common-word scans across `500–2,000` multi-page docs (`2.5–10 MB`).
+  - Verified with `20/20` Rust tests (512-case `proptest` fuzz), `85/85` Vitest tests (13 suites incl. 11-mode search parity), `23/23` live Edge E2E checks, `12.26 MB` MV3 packages, and `0` npm CVEs.
+
 ### Added — Hybrid Rust + TypeScript + WebAssembly PDF Binary Operations Engine (Migration Candidate #02)
 - **Platform-Independent Rust Operations Crate (`rust/crates/ant-pdf-operations`, `#![forbid(unsafe_code)]`):**
   - Built on `lopdf 0.48.0` (`MIT`, `#![forbid(unsafe_code)]`, `default-features = false` + `wasm_js`), pure-Rust `flate2`/`miniz_oxide`, and `sha2`.

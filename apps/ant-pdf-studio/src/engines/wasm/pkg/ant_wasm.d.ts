@@ -38,12 +38,27 @@ export function analyzeStreamBytes(stream_bytes: Uint8Array | number[]): string;
 export function clearPageStreams(handle: number, page_number: number): void;
 
 /**
+ * Clears all documents and trigram postings inside a persistent search index handle.
+ */
+export function clearSearchIndex(handle: number): void;
+
+/**
  * Explicitly frees an open document handle and releases all cached Rust allocations.
  */
 export function closeDocument(handle: number): boolean;
 
 /**
- * Frees ALL document handles (used during worker reset / disposal).
+ * Explicitly frees a search index handle and all indexed text/trigram RAM.
+ */
+export function closeSearchIndex(handle: number): boolean;
+
+/**
+ * Allocates a new persistent inverted-trigram search index handle in WASM memory.
+ */
+export function createSearchIndex(): number;
+
+/**
+ * Frees ALL document & search index handles (used during worker reset / disposal).
  */
 export function disposeAllDocuments(): void;
 
@@ -86,6 +101,12 @@ export function openDocument(): number;
 export function optimizePdfWasm(source_bytes: Uint8Array | number[], options_json: string): WasmPdfOpOutput;
 
 /**
+ * Queries a persistent search index handle with a compact `SearchQueryOptions` JSON string.
+ * Zero corpus bytes cross JS <-> WASM during search!
+ */
+export function querySearchIndex(handle: number, query_json: string): string;
+
+/**
  * Rebuilds a PDF according to an ordered page plan (reorder, delete, duplicate, rotate, blank pages).
  */
 export function rebuildPagePlanWasm(source_bytes: Uint8Array | number[], plan_json: string): WasmPdfOpOutput;
@@ -95,6 +116,16 @@ export function rebuildPagePlanWasm(source_bytes: Uint8Array | number[], plan_js
  */
 export function registerPageStream(handle: number, page_number: number, stream_bytes: Uint8Array | number[]): number;
 
+/**
+ * Removes a single document by ID from a persistent search index handle.
+ */
+export function removeSearchDoc(handle: number, doc_id: string): boolean;
+
+/**
+ * Incrementally upserts documents (JSON array of `IndexDocInput`) into a search index handle.
+ */
+export function upsertSearchDocs(handle: number, docs_json: string): string;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -103,7 +134,10 @@ export interface InitOutput {
     readonly __wbg_wasmpdfopoutput_free: (a: number, b: number) => void;
     readonly analyzeStreamBytes: (a: number, b: number) => [number, number, number, number];
     readonly clearPageStreams: (a: number, b: number) => [number, number];
+    readonly clearSearchIndex: (a: number) => [number, number];
     readonly closeDocument: (a: number) => number;
+    readonly closeSearchIndex: (a: number) => number;
+    readonly createSearchIndex: () => [number, number, number];
     readonly disposeAllDocuments: () => void;
     readonly engineInfoJson: () => [number, number];
     readonly exciseRegisteredStream: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
@@ -113,8 +147,11 @@ export interface InitOutput {
     readonly mergePdfsWasm: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly openDocument: () => [number, number, number];
     readonly optimizePdfWasm: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly querySearchIndex: (a: number, b: number, c: number) => [number, number, number, number];
     readonly rebuildPagePlanWasm: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly registerPageStream: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly removeSearchDoc: (a: number, b: number, c: number) => [number, number, number];
+    readonly upsertSearchDocs: (a: number, b: number, c: number) => [number, number, number, number];
     readonly wasmexciseoutput_metadataJson: (a: number) => [number, number];
     readonly wasmexciseoutput_takeBytes: (a: number) => [number, number];
     readonly wasmpdfopoutput_metadataJson: (a: number) => [number, number];

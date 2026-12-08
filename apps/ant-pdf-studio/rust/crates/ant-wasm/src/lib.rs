@@ -12,6 +12,7 @@ use ant_pdf_operations::{
     extract_pages, merge_pdfs, optimize_pdf, rebuild_page_plan, MergeOptions, OptimizeOptions,
     PagePlanItem, PdfOpOutput,
 };
+use ant_search::{IndexDocInput, SearchIndex, SearchQueryOptions};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
@@ -24,6 +25,7 @@ struct StoredDocument {
 struct RegistryState {
     next_handle: u32,
     docs: HashMap<u32, StoredDocument>,
+    search_indexes: HashMap<u32, SearchIndex>,
     total_operations: u64,
     limits: EngineLimits,
 }
@@ -33,6 +35,7 @@ impl Default for RegistryState {
         Self {
             next_handle: 1,
             docs: HashMap::new(),
+            search_indexes: HashMap::new(),
             total_operations: 0,
             limits: EngineLimits::default(),
         }
@@ -164,6 +167,7 @@ pub fn engine_info_json() -> String {
             "pdf-extract-pages",
             "pdf-rebuild-page-plan",
             "pdf-optimize-dedup-compress",
+            "turkish-trigram-search-index",
         ],
     };
     serde_json::to_string(&info).unwrap_or_else(|_| "{}".to_string())
@@ -173,9 +177,13 @@ pub fn engine_info_json() -> String {
 pub fn memory_stats_json() -> String {
     REGISTRY.with(|cell| {
         let st = cell.borrow();
-        let stored_stream_bytes: usize = st.docs.values().map(|d| d.total_bytes).sum();
+        let stored_stream_bytes: usize = st.docs.values().map(|d| d.total_bytes).sum::<usize>()
+            + st.search_indexes
+                .values()
+                .map(|idx| idx.stats().indexed_text_bytes)
+                .sum::<usize>();
         let payload = MemoryStatsPayload {
-            open_handles: st.docs.len(),
+            open_handles: st.docs.len() + st.search_indexes.len(),
             stored_stream_bytes,
             total_operations: st.total_operations,
         };
@@ -258,12 +266,13 @@ pub fn close_document(handle: u32) -> bool {
     REGISTRY.with(|cell| cell.borrow_mut().docs.remove(&handle).is_some())
 }
 
-/// Frees ALL document handles (used during worker reset / disposal).
+/// Frees ALL document & search index handles (used during worker reset / disposal).
 #[wasm_bindgen(js_name = disposeAllDocuments)]
 pub fn dispose_all_documents() {
     REGISTRY.with(|cell| {
         let mut st = cell.borrow_mut();
         st.docs.clear();
+        st.search_indexes.clear();
     });
 }
 
@@ -480,4 +489,107 @@ pub fn optimize_pdf_wasm(
     });
     let res = optimize_pdf(source_bytes, options, &limits).map_err(to_js_err)?;
     wrap_pdf_op_output(res)
+}
+
+/// Allocates a new persistent inverted-trigram search index handle in WASM memory.
+#[wasm_bindgen(js_name = createSearchIndex)]
+pub fn create_search_index() -> Result<u32, JsValue> {
+    REGISTRY.with(|cell| {
+        let mut st = cell.borrow_mut();
+        if st.docs.len() + st.search_indexes.len() >= st.limits.max_handles {
+            return Err(to_js_err(AntError::HandleLimitExceeded {
+                max_handles: st.limits.max_handles,
+            }));
+        }
+        let handle = st.next_handle;
+        st.next_handle = st.next_handle.wrapping_add(1).max(1);
+        st.search_indexes.insert(handle, SearchIndex::new());
+        Ok(handle)
+    })
+}
+
+/// Incrementally upserts documents (JSON array of `IndexDocInput`) into a search index handle.
+#[wasm_bindgen(js_name = upsertSearchDocs)]
+pub fn upsert_search_docs(handle: u32, docs_json: &str) -> Result<String, JsValue> {
+    let inputs: Vec<IndexDocInput> = serde_json::from_str(docs_json).map_err(|e| {
+        to_js_err(AntError::InvalidInput {
+            message: format!("Invalid search docs JSON: {e}"),
+        })
+    })?;
+    REGISTRY.with(|cell| {
+        let mut st = cell.borrow_mut();
+        st.total_operations += 1;
+        let limits = st.limits;
+        let idx = st
+            .search_indexes
+            .get_mut(&handle)
+            .ok_or_else(|| to_js_err(AntError::InvalidHandle { handle }))?;
+        let stats = idx.upsert_documents(inputs, &limits).map_err(to_js_err)?;
+        serde_json::to_string(&stats).map_err(|e| {
+            to_js_err(AntError::InvalidInput {
+                message: e.to_string(),
+            })
+        })
+    })
+}
+
+/// Removes a single document by ID from a persistent search index handle.
+#[wasm_bindgen(js_name = removeSearchDoc)]
+pub fn remove_search_doc(handle: u32, doc_id: &str) -> Result<bool, JsValue> {
+    REGISTRY.with(|cell| {
+        let mut st = cell.borrow_mut();
+        st.total_operations += 1;
+        let idx = st
+            .search_indexes
+            .get_mut(&handle)
+            .ok_or_else(|| to_js_err(AntError::InvalidHandle { handle }))?;
+        Ok(idx.remove_document(doc_id))
+    })
+}
+
+/// Clears all documents and trigram postings inside a persistent search index handle.
+#[wasm_bindgen(js_name = clearSearchIndex)]
+pub fn clear_search_index(handle: u32) -> Result<(), JsValue> {
+    REGISTRY.with(|cell| {
+        let mut st = cell.borrow_mut();
+        st.total_operations += 1;
+        let idx = st
+            .search_indexes
+            .get_mut(&handle)
+            .ok_or_else(|| to_js_err(AntError::InvalidHandle { handle }))?;
+        idx.clear();
+        Ok(())
+    })
+}
+
+/// Queries a persistent search index handle with a compact `SearchQueryOptions` JSON string.
+/// Zero corpus bytes cross JS <-> WASM during search!
+#[wasm_bindgen(js_name = querySearchIndex)]
+pub fn query_search_index(handle: u32, query_json: &str) -> Result<String, JsValue> {
+    let opts: SearchQueryOptions = serde_json::from_str(query_json).map_err(|e| {
+        to_js_err(AntError::InvalidInput {
+            message: format!("Invalid search query JSON: {e}"),
+        })
+    })?;
+    REGISTRY.with(|cell| {
+        let mut st = cell.borrow_mut();
+        st.total_operations += 1;
+        let limits = st.limits;
+        let idx = st
+            .search_indexes
+            .get(&handle)
+            .ok_or_else(|| to_js_err(AntError::InvalidHandle { handle }))?;
+        let hits = idx.search(&opts, &limits).map_err(to_js_err)?;
+        serde_json::to_string(&hits).map_err(|e| {
+            to_js_err(AntError::InvalidInput {
+                message: e.to_string(),
+            })
+        })
+    })
+}
+
+/// Explicitly frees a search index handle and all indexed text/trigram RAM.
+#[wasm_bindgen(js_name = closeSearchIndex)]
+pub fn close_search_index(handle: u32) -> bool {
+    REGISTRY.with(|cell| cell.borrow_mut().search_indexes.remove(&handle).is_some())
 }

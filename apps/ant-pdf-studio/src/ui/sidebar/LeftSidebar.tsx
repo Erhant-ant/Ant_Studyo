@@ -36,7 +36,8 @@ import type {
   VocabularyCardRecord,
   WorkspaceRecord,
 } from '../../core/storage/types';
-import { searchIndexedDocuments } from '../../core/search/localFolderIndexer';
+import { type LocalSearchHit } from '../../core/search/localFolderIndexer';
+import { searchEngineRegistry } from '../../engines/searchRegistry';
 import { formatBibliographyEntry } from '../../core/research/citationEngine';
 import { lookupOfflineWord } from '../../core/research/glossary';
 import type { OpenDocumentTab, SidebarTabId } from '../types';
@@ -218,7 +219,59 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const [folderTypeFilter, setFolderTypeFilter] = useState<'all' | 'pdf' | 'docx' | 'markdown' | 'txt' | 'html'>('all');
   const [folderAuthorFilter, setFolderAuthorFilter] = useState('');
   const [folderTitleOnly, setFolderTitleOnly] = useState(false);
+  const [folderSearchHits, setFolderSearchHits] = useState<LocalSearchHit[]>([]);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (indexedDocs.length === 0) {
+      setFolderSearchHits([]);
+      void searchEngineRegistry.clear();
+      return;
+    }
+    if (activeTabId !== 'search' || searchScope !== 'folder') return;
+
+    const ctrl = new AbortController();
+    let stale = false;
+
+    void searchEngineRegistry
+      .search(
+        indexedDocs,
+        {
+          query: searchQuery,
+          fileType: folderTypeFilter,
+          authorFilter: folderAuthorFilter,
+          titleOnly: folderTitleOnly,
+          caseSensitive,
+          wholeWord,
+          turkishAware,
+        },
+        { signal: ctrl.signal },
+      )
+      .then((res) => {
+        if (!stale && !ctrl.signal.aborted) {
+          setFolderSearchHits(res.hits);
+        }
+      })
+      .catch(() => {
+        // Cancelled or superseded by a newer keystroke; ignore cleanly.
+      });
+
+    return () => {
+      stale = true;
+      ctrl.abort();
+    };
+  }, [
+    activeTabId,
+    searchScope,
+    indexedDocs,
+    searchQuery,
+    folderTypeFilter,
+    folderAuthorFilter,
+    folderTitleOnly,
+    caseSensitive,
+    wholeWord,
+    turkishAware,
+  ]);
 
   // Bookmark & Workspace & Annotation Filter & Glossary inputs
   const [bookmarkTitle, setBookmarkTitle] = useState('');
@@ -584,15 +637,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   <div style={{ fontSize: '11.5px', fontWeight: 600 }}>
                     {format(t.researchSuite.indexedDocsCount, { count: indexedDocs.length })}
                   </div>
-                  {searchIndexedDocuments(indexedDocs, {
-                    query: searchQuery,
-                    fileType: folderTypeFilter,
-                    authorFilter: folderAuthorFilter,
-                    titleOnly: folderTitleOnly,
-                    caseSensitive,
-                    wholeWord,
-                    turkishAware,
-                  }).map((hit) => (
+                  {folderSearchHits.map((hit) => (
                     <div key={hit.doc.id} className="sidebar-card">
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <strong style={{ fontSize: '12px' }}>{hit.doc.title || hit.doc.fileName}</strong>

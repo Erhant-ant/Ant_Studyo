@@ -58,7 +58,43 @@ export function findTextMatches(
     return [];
   }
 
-  // Build character-by-character folded index map ONLY for pages confirmed to contain a hit
+  // Fast 1:1 BMP path (covers 99.99% of Turkish & English NFC text — eliminates per-char ICU foldCase loop!)
+  if (
+    quickFoldedHaystack.length === normalizedHaystack.length &&
+    !/[\uD800-\uDFFF]/.test(normalizedHaystack)
+  ) {
+    const matches: TextMatchRange[] = [];
+    const qLen = foldedQuery.length;
+    let searchPos = 0;
+    while (searchPos <= quickFoldedHaystack.length - qLen) {
+      const found = quickFoldedHaystack.indexOf(foldedQuery, searchPos);
+      if (found === -1) break;
+      const endPos = found + qLen;
+
+      let valid = true;
+      if (wholeWord) {
+        const prevChar = found > 0 ? normalizedHaystack[found - 1] : undefined;
+        const nextChar = endPos < normalizedHaystack.length ? normalizedHaystack[endPos] : undefined;
+        if (isWordChar(prevChar) || isWordChar(nextChar)) {
+          valid = false;
+        }
+      }
+
+      if (valid) {
+        const snippetStart = Math.max(0, found - 45);
+        const snippetEnd = Math.min(normalizedHaystack.length, endPos + 55);
+        const prefix = snippetStart > 0 ? '…' : '';
+        const suffix = snippetEnd < normalizedHaystack.length ? '…' : '';
+        const snippet = `${prefix}${normalizedHaystack.slice(snippetStart, snippetEnd).replace(/\s+/g, ' ').trim()}${suffix}`;
+        matches.push({ start: found, end: endPos, snippet });
+      }
+
+      searchPos = found + Math.max(1, qLen);
+    }
+    return matches;
+  }
+
+  // General non-1:1 / non-BMP fallback (e.g. surrogate pairs or non-Turkish 'İ' -> 'i\u0307' expansion)
   const hayChars = Array.from(normalizedHaystack);
   const foldedChars: string[] = [];
   const origIndexOfFolded: number[] = [];

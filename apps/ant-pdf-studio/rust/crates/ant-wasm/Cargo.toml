@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 ant-core = { path = "../ant-core" }
 ant-pdf-content = { path = "../ant-pdf-content" }
 ant-pdf-operations = { path = "../ant-pdf-operations" }
+ant-search = { path = "../ant-search" }
 serde.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true

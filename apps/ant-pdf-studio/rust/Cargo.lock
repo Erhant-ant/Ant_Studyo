@@ -90,12 +90,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "ant-search"
+version = "0.1.0"
+dependencies = [
+ "ant-core",
+ "criterion",
+ "memchr",
+ "proptest",
+ "serde",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "ant-wasm"
 version = "0.1.0"
 dependencies = [
  "ant-core",
  "ant-pdf-content",
  "ant-pdf-operations",
+ "ant-search",
  "lopdf",
  "serde",
  "serde_json",

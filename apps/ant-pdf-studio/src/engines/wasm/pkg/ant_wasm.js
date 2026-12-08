@@ -135,6 +135,17 @@ export function clearPageStreams(handle, page_number) {
 }
 
 /**
+ * Clears all documents and trigram postings inside a persistent search index handle.
+ * @param {number} handle
+ */
+export function clearSearchIndex(handle) {
+    const ret = wasm.clearSearchIndex(handle);
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
+
+/**
  * Explicitly frees an open document handle and releases all cached Rust allocations.
  * @param {number} handle
  * @returns {boolean}
@@ -145,7 +156,29 @@ export function closeDocument(handle) {
 }
 
 /**
- * Frees ALL document handles (used during worker reset / disposal).
+ * Explicitly frees a search index handle and all indexed text/trigram RAM.
+ * @param {number} handle
+ * @returns {boolean}
+ */
+export function closeSearchIndex(handle) {
+    const ret = wasm.closeSearchIndex(handle);
+    return ret !== 0;
+}
+
+/**
+ * Allocates a new persistent inverted-trigram search index handle in WASM memory.
+ * @returns {number}
+ */
+export function createSearchIndex() {
+    const ret = wasm.createSearchIndex();
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] >>> 0;
+}
+
+/**
+ * Frees ALL document & search index handles (used during worker reset / disposal).
  */
 export function disposeAllDocuments() {
     wasm.disposeAllDocuments();
@@ -325,6 +358,35 @@ export function optimizePdfWasm(source_bytes, options_json) {
 }
 
 /**
+ * Queries a persistent search index handle with a compact `SearchQueryOptions` JSON string.
+ * Zero corpus bytes cross JS <-> WASM during search!
+ * @param {number} handle
+ * @param {string} query_json
+ * @returns {string}
+ */
+export function querySearchIndex(handle, query_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        const val2 = +handle;
+        const ptr0 = passStringToWasm0(query_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.querySearchIndex(val2, ptr0, len0);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * Rebuilds a PDF according to an ordered page plan (reorder, delete, duplicate, rotate, blank pages).
  * @param {Uint8Array | number[]} source_bytes
  * @param {string} plan_json
@@ -366,6 +428,51 @@ export function registerPageStream(handle, page_number, stream_bytes) {
         throw takeFromExternrefTable0(ret[1]);
     }
     return ret[0] >>> 0;
+}
+
+/**
+ * Removes a single document by ID from a persistent search index handle.
+ * @param {number} handle
+ * @param {string} doc_id
+ * @returns {boolean}
+ */
+export function removeSearchDoc(handle, doc_id) {
+    const val2 = +handle;
+    const ptr0 = passStringToWasm0(doc_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.removeSearchDoc(val2, ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] !== 0;
+}
+
+/**
+ * Incrementally upserts documents (JSON array of `IndexDocInput`) into a search index handle.
+ * @param {number} handle
+ * @param {string} docs_json
+ * @returns {string}
+ */
+export function upsertSearchDocs(handle, docs_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        const val2 = +handle;
+        const ptr0 = passStringToWasm0(docs_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.upsertSearchDocs(val2, ptr0, len0);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
 }
 function __wbg_get_imports() {
     const import0 = {

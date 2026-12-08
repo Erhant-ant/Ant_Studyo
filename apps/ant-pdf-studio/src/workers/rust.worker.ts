@@ -2,7 +2,10 @@
 import initWasm, {
   analyzeStreamBytes,
   clearPageStreams,
+  clearSearchIndex,
   closeDocument,
+  closeSearchIndex,
+  createSearchIndex,
   disposeAllDocuments,
   engineInfoJson,
   exciseRegisteredStream,
@@ -12,8 +15,11 @@ import initWasm, {
   mergePdfsWasm,
   openDocument,
   optimizePdfWasm,
+  querySearchIndex,
   rebuildPagePlanWasm,
   registerPageStream,
+  removeSearchDoc,
+  upsertSearchDocs,
   type InitOutput,
 } from '../engines/wasm/pkg/ant_wasm';
 import wasmUrl from '../engines/wasm/pkg/ant_wasm_bg.wasm?url';
@@ -307,6 +313,77 @@ workerScope.onmessage = async (event: MessageEvent<RustWorkerRequest>) => {
           workerDurationMs,
         };
         workerScope.postMessage(res, [outputBuf]);
+        return;
+      }
+
+      case 'CREATE_SEARCH_INDEX': {
+        const handle = createSearchIndex();
+        workerScope.postMessage({
+          id: req.id,
+          ok: true,
+          type: 'CREATE_SEARCH_INDEX',
+          handle,
+        } satisfies RustWorkerResponse);
+        return;
+      }
+
+      case 'UPSERT_SEARCH_DOCS': {
+        const t0 = performance.now();
+        const statsJson = upsertSearchDocs(req.handle, JSON.stringify(req.docs));
+        const workerDurationMs = Number((performance.now() - t0).toFixed(3));
+        workerScope.postMessage({
+          id: req.id,
+          ok: true,
+          type: 'UPSERT_SEARCH_DOCS',
+          statsJson,
+          workerDurationMs,
+        } satisfies RustWorkerResponse);
+        return;
+      }
+
+      case 'REMOVE_SEARCH_DOC': {
+        const removed = removeSearchDoc(req.handle, req.docId);
+        workerScope.postMessage({
+          id: req.id,
+          ok: true,
+          type: 'REMOVE_SEARCH_DOC',
+          removed,
+        } satisfies RustWorkerResponse);
+        return;
+      }
+
+      case 'CLEAR_SEARCH_INDEX': {
+        clearSearchIndex(req.handle);
+        workerScope.postMessage({
+          id: req.id,
+          ok: true,
+          type: 'CLEAR_SEARCH_INDEX',
+        } satisfies RustWorkerResponse);
+        return;
+      }
+
+      case 'QUERY_SEARCH_INDEX': {
+        const t0 = performance.now();
+        const hitsJson = querySearchIndex(req.handle, JSON.stringify(req.queryOptions));
+        const workerDurationMs = Number((performance.now() - t0).toFixed(3));
+        workerScope.postMessage({
+          id: req.id,
+          ok: true,
+          type: 'QUERY_SEARCH_INDEX',
+          hitsJson,
+          workerDurationMs,
+        } satisfies RustWorkerResponse);
+        return;
+      }
+
+      case 'CLOSE_SEARCH_INDEX': {
+        const closed = closeSearchIndex(req.handle);
+        workerScope.postMessage({
+          id: req.id,
+          ok: true,
+          type: 'CLOSE_SEARCH_INDEX',
+          closed,
+        } satisfies RustWorkerResponse);
         return;
       }
     }

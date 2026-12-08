@@ -24,6 +24,8 @@ try {
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & cargo bench --manifest-path rust/Cargo.toml -p ant-pdf-operations --bench pdf_ops_bench -- --warm-up-time 1 --measurement-time 2
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & cargo bench --manifest-path rust/Cargo.toml -p ant-search --bench search_bench -- --warm-up-time 1 --measurement-time 2
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
 
     Write-Host "`n=== Layer B & C: Real Microsoft Edge Browser WASM & E2E Benchmarks ===" -ForegroundColor Cyan
