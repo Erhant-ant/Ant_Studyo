@@ -113,6 +113,9 @@ export type EngineErrorCode =
   | 'WORKER_CRASHED'
   | 'INPUT_TOO_LARGE'
   | 'INVALID_HANDLE'
+  | 'ENCRYPTED_PDF'
+  | 'INVALID_PDF'
+  | 'INVALID_PAGE_SELECTION'
   | 'EXECUTION_FAILED';
 
 export class EngineError extends Error {

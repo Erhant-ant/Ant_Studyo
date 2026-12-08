@@ -7,8 +7,12 @@ import initWasm, {
   engineInfoJson,
   exciseRegisteredStream,
   exciseStreamBytes,
+  extractPagesWasm,
   memoryStatsJson,
+  mergePdfsWasm,
   openDocument,
+  optimizePdfWasm,
+  rebuildPagePlanWasm,
   registerPageStream,
   type InitOutput,
 } from '../engines/wasm/pkg/ant_wasm';
@@ -201,6 +205,108 @@ workerScope.onmessage = async (event: MessageEvent<RustWorkerRequest>) => {
           workerDurationMs,
         };
         workerScope.postMessage(res, [rewrittenBuf]);
+        return;
+      }
+
+      case 'MERGE_PDFS': {
+        const t0 = performance.now();
+        const packed = new Uint8Array(req.packedBuffer);
+        const lengths = new Uint32Array(req.byteLengths);
+        const wasmOut = mergePdfsWasm(packed, lengths, JSON.stringify(req.options ?? {}));
+        let outputBuf: ArrayBuffer;
+        let metadataJson: string;
+        try {
+          metadataJson = wasmOut.metadataJson;
+          outputBuf = toCopyOwnedBuffer(wasmOut.takeBytes());
+        } finally {
+          wasmOut.free();
+        }
+        const workerDurationMs = Number((performance.now() - t0).toFixed(3));
+        const res: RustWorkerResponse = {
+          id: req.id,
+          ok: true,
+          type: 'MERGE_PDFS',
+          outputBuffer: outputBuf,
+          metadataJson,
+          workerDurationMs,
+        };
+        workerScope.postMessage(res, [outputBuf]);
+        return;
+      }
+
+      case 'EXTRACT_PAGES': {
+        const t0 = performance.now();
+        const source = new Uint8Array(req.sourceBuffer);
+        const pages = new Uint32Array(req.oneBasedPages);
+        const wasmOut = extractPagesWasm(source, pages);
+        let outputBuf: ArrayBuffer;
+        let metadataJson: string;
+        try {
+          metadataJson = wasmOut.metadataJson;
+          outputBuf = toCopyOwnedBuffer(wasmOut.takeBytes());
+        } finally {
+          wasmOut.free();
+        }
+        const workerDurationMs = Number((performance.now() - t0).toFixed(3));
+        const res: RustWorkerResponse = {
+          id: req.id,
+          ok: true,
+          type: 'EXTRACT_PAGES',
+          outputBuffer: outputBuf,
+          metadataJson,
+          workerDurationMs,
+        };
+        workerScope.postMessage(res, [outputBuf]);
+        return;
+      }
+
+      case 'REBUILD_PAGE_PLAN': {
+        const t0 = performance.now();
+        const source = new Uint8Array(req.sourceBuffer);
+        const wasmOut = rebuildPagePlanWasm(source, JSON.stringify(req.plan));
+        let outputBuf: ArrayBuffer;
+        let metadataJson: string;
+        try {
+          metadataJson = wasmOut.metadataJson;
+          outputBuf = toCopyOwnedBuffer(wasmOut.takeBytes());
+        } finally {
+          wasmOut.free();
+        }
+        const workerDurationMs = Number((performance.now() - t0).toFixed(3));
+        const res: RustWorkerResponse = {
+          id: req.id,
+          ok: true,
+          type: 'REBUILD_PAGE_PLAN',
+          outputBuffer: outputBuf,
+          metadataJson,
+          workerDurationMs,
+        };
+        workerScope.postMessage(res, [outputBuf]);
+        return;
+      }
+
+      case 'OPTIMIZE_PDF': {
+        const t0 = performance.now();
+        const source = new Uint8Array(req.sourceBuffer);
+        const wasmOut = optimizePdfWasm(source, JSON.stringify(req.options ?? {}));
+        let outputBuf: ArrayBuffer;
+        let metadataJson: string;
+        try {
+          metadataJson = wasmOut.metadataJson;
+          outputBuf = toCopyOwnedBuffer(wasmOut.takeBytes());
+        } finally {
+          wasmOut.free();
+        }
+        const workerDurationMs = Number((performance.now() - t0).toFixed(3));
+        const res: RustWorkerResponse = {
+          id: req.id,
+          ok: true,
+          type: 'OPTIMIZE_PDF',
+          outputBuffer: outputBuf,
+          metadataJson,
+          workerDurationMs,
+        };
+        workerScope.postMessage(res, [outputBuf]);
         return;
       }
     }

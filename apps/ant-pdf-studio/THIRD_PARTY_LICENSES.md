@@ -29,6 +29,10 @@
 | `memchr` *(Rust/WASM)* | `2.8.x` | `Unlicense OR MIT` | Yes | SIMD-accelerated byte scanning inside PDF content streams |
 | `smallvec` *(Rust/WASM)* | `1.16.x` | `MIT OR Apache-2.0` | Yes | Stack-allocated PDF operator operand vectors |
 | `wasm-bindgen` *(Rust/WASM)* | `0.2.130` | `MIT OR Apache-2.0` | Yes | Local browser WebAssembly ES module bridge (`ant-wasm`) |
+| `lopdf` *(Rust/WASM, `default-features = false`)* | `0.48.0` | `MIT` | Yes | `#![forbid(unsafe_code)]` PDF object container merge, split, page-plan rebuild, compression & Object Streams (`ant-pdf-operations`) |
+| `flate2` + `miniz_oxide` *(Rust/WASM)* | `1.1.11` / `0.9.1` | `MIT OR Apache-2.0` | Yes | Pure-Rust `FlateDecode` stream compression & decompression (zero C zlib) |
+| `sha2` *(Rust/WASM)* | `0.11.3` | `MIT OR Apache-2.0` | Yes | Deterministic SHA-256 content-addressed font/image resource deduplication |
+| `nom`, `encoding_rs`, `brotli-decompressor`, `weezl`, `indexmap`, `aes`, `stringprep` *(lopdf transitive)* | Locked in `rust/Cargo.lock` | `MIT` / `Apache-2.0` / `BSD-3-Clause` | Yes | Verified via `cargo metadata`: `132` locked crates, `0` copyleft-only licenses |
 
 ---
 

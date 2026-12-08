@@ -42,7 +42,7 @@
 | **500-Document Turkish-Aware Local Index Search (`istanbul` → `İstanbul`)** | **`2.25 ms`** (`20 / 20` hits) | `< 200 ms` | **PASS (88× faster)** |
 | **App Startup Entry Chunk (`dist/assets/index-*.js`)** | **`298.7 kB`** (`89.2 kB` gzip) | `< 500 kB` | **PASS (-91% vs v0.7.0)** |
 | **Full Production Build (`npm run build`)** | **`1.05 s – 1.43 s`** | `< 10 s` | **PASS** |
-| **Multi-Browser Release Archives (`edge` / `chrome` / `firefox` MV3)** | **`11.85 MB`** *(incl. offline TR+EN OCR WASM, Noto fonts & `187.3 KB` Rust/WASM engine)* | Store-compliant | **PASS** |
+| **Multi-Browser Release Archives (`edge` / `chrome` / `firefox` MV3)** | **`12.23 MB`** *(incl. offline TR+EN OCR WASM, Noto fonts & `1,076.4 KB` / `462.6 KB` gzip Rust/WASM hybrid engine)* | Store-compliant | **PASS** |
 
 ---
 
@@ -58,3 +58,17 @@ Measured across 3 independent layers (full breakdown in [`docs/audits/ENGINE_BEN
     - `3.2 MB` (`35,000` `TJ` lines): `153.00 ms` → **`22.95 ms`** (**`-85.0%`**, `6.7×` faster; `1.1 ms` Transferable overhead)
     - `10.7 MB` (`55,000` `TJ` lines): `371.20 ms` → **`54.80 ms`** (**`-85.2%`**, `6.8×` faster; `2.6 ms` Transferable overhead)
   - 20-cycle open/close session handle leak audit: `openHandles = 0`, `storedStreamBytes = 0`.
+
+---
+
+## 4. Hybrid Rust/WASM PDF Binary Operations Benchmarks (Candidate #02)
+
+Measured across Native Rust Criterion + Real Microsoft Edge (`158.0.4370.45`) Browser WASM Web Worker vs `pdf-lib` (full details in [`docs/audits/ENGINE_BENCHMARK_REPORT.md`](docs/audits/ENGINE_BENCHMARK_REPORT.md) and [`docs/audits/CANDIDATE_02_MIGRATION_REPORT.md`](docs/audits/CANDIDATE_02_MIGRATION_REPORT.md)):
+- **Native Rust Criterion (`cargo bench -p ant-pdf-operations`):** `extract_5_pages/1000p` = **`6.97 ms`**, `merge_pdfs/2x100p` = **`2.82 ms`**, `merge_pdfs/2x500p` = **`24.11 ms`**, `rebuild_page_plan/500p` = **`9.17 ms`**, `optimize_pdf/50p+256KB font` = **`3.87 ms`**.
+- **Real Microsoft Edge (`158.0.4370.45`) Browser WASM Worker vs `pdf-lib`:**
+  - `extract_5p_from_100p / 500p / 1,000p`: `12.8 / 56.7 / 125.1 ms` → **`1.25 / 2.95 / 5.90 ms`** (**`-90.2%` / `-94.8%` / `-95.3%`**, up to **`21.2×` faster**; `-24.9%` smaller output)
+  - `merge_2x100p / 2x500p`: `115.25 / 622.70 ms` → **`4.75 / 19.40 ms`** (**`-95.9%` / `-96.9%`**, up to **`32.1×` faster**; `-12.4%` smaller output)
+  - `rebuild_500p_rev_rot_blank`: `401.25 ms` → **`6.45 ms`** (**`-98.4%`**, **`62.2×` faster**; `-29.5%` smaller output; `0` Long Tasks)
+  - `merge_2x_bilingual_fonts` (2 × 3p Noto Sans embedded): `1,299.9 KB` (`7.55 ms`) → **`655.4 KB`** (`10.50 ms`, **`-49.6%` smaller output** via SHA-256 font deduplication)
+  - `optimize_bloated_bilingual` (6p): `1,253.5 KB` (`7.60 ms`) → **`635.0 KB`** (`9.00 ms`, **`-49.3%` smaller output** via SHA-256 dedup + Object Streams)
+  - Cold combined WASM init: `11.6 ms` direct / `22.1 ms` Web Worker (lazy-loaded — `0 ms` startup impact).

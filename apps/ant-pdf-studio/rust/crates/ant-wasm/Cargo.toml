@@ -11,6 +11,10 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 ant-core = { path = "../ant-core" }
 ant-pdf-content = { path = "../ant-pdf-content" }
+ant-pdf-operations = { path = "../ant-pdf-operations" }
 serde.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+lopdf = { workspace = true, features = ["wasm_js"] }

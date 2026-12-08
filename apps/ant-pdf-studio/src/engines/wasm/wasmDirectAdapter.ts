@@ -30,7 +30,7 @@ let directExports: InitOutput | null = null;
 let directInitPromise: Promise<InitOutput> | null = null;
 let directInitDurationMs = 0;
 
-async function ensureDirectWasmReady(): Promise<InitOutput> {
+export async function ensureDirectWasmReady(): Promise<InitOutput> {
   if (directExports) return directExports;
   if (!directInitPromise) {
     const t0 = performance.now();

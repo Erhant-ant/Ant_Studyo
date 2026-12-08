@@ -88,11 +88,13 @@ All major architectural choices and technical constraint analyses are documented
 - [`ADR-005-edge-mv3-constraints-and-security.md`](docs/adr/ADR-005-edge-mv3-constraints-and-security.md) — Edge viewer limits, MV3 CSP/WASM, zero broad permissions, future Native Messaging safety
 - [`ADR-006-i18n-and-turkish-locale.md`](docs/adr/ADR-006-i18n-and-turkish-locale.md) — `tr-TR`/`en-US` typed i18n, Turkish `I/İ/ı/i` search, Unicode PDF fonts, RTL readiness
 - [`ADR-HYBRID-RUST-WASM.md`](docs/adr/ADR-HYBRID-RUST-WASM.md) — Incremental Rust + TypeScript + WebAssembly hybrid architecture, Cargo workspace (`ant-core`, `ant-pdf-content`, `ant-wasm`), Web Worker isolation, controlled fallback, and license/toolchain governance
+- [`ADR-008-pdf-binary-operations-rust.md`](docs/adr/ADR-008-pdf-binary-operations-rust.md) — Candidate #02 Rust/WASM PDF object container operations (`ant-pdf-operations` using `lopdf 0.48.0`, SHA-256 font/image resource deduplication, reachable-subgraph isolation, FlateDecode & Object Streams)
 
 ### 3.1 Hybrid Rust + TypeScript + WebAssembly Engine Layer
 - **`rust/crates/ant-core` & `rust/crates/ant-pdf-content` (`#![forbid(unsafe_code)]`):** Platform-independent Rust PDF content-stream tokenizer, full ISO 32000-1 graphics/text state machine (`q`/`Q`, `cm`, `BT`/`ET`, `Tm`, `Td`/`TD`, `TL`, `T*`, `Tf`, `Tc`, `Tw`, `Tz`, `Ts`, `Tr`), surgical sub-`TJ` array splitter, and strict DoS bounds — reusable verbatim by future Tauri native desktop builds.
-- **`rust/crates/ant-wasm` + `src/workers/rust.worker.ts`:** Locally bundled (`~187 KB` optimized `.wasm`) browser bridge running off the main thread via Transferable `ArrayBuffer` messages, session document handle cache, and `PriorityTaskScheduler`.
-- **`src/engines/`:** Typed `PdfContentEngine` contract and `pdfEngineRegistry` preventing React UI components from importing WASM directly, while retaining `TypeScriptPdfContentEngine` as a diagnosable controlled fallback.
+- **`rust/crates/ant-pdf-operations` (`#![forbid(unsafe_code)]`):** Platform-independent PDF binary operations engine (`merge_pdfs`, `extract_pages`, `rebuild_page_plan`, `optimize_pdf`) built on `lopdf 0.48.0` (`MIT`, `#![forbid(unsafe_code)]`), pure-Rust `flate2`/`miniz_oxide`, and `sha2` content-addressed resource deduplication — enforcing cycle guards, decompression-bomb limits, and encrypted-PDF rejection.
+- **`rust/crates/ant-wasm` + `src/workers/rust.worker.ts`:** Locally bundled (`1,076.44 KB` raw / `462.58 KB` gzip optimized `.wasm`, lazy-loaded on demand) browser bridge running off the main thread via Transferable `ArrayBuffer` messages, packed binary merge buffers, session document handle cache, and `PriorityTaskScheduler`.
+- **`src/engines/`:** Typed `PdfContentEngine` + `PdfOperationsEngine` contracts and `pdfEngineRegistry` + `pdfOperationsRegistry` preventing React UI components from importing WASM directly, while retaining `TypeScriptPdfContentEngine` and `TypeScriptPdfOperationsEngine` (`pdf-lib`) as diagnosable controlled fallbacks.
 
 ---
 

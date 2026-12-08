@@ -1,0 +1,21 @@
+[package]
+name = "ant-pdf-operations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+ant-core = { path = "../ant-core" }
+lopdf = { workspace = true }
+flate2 = { workspace = true }
+sha2 = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+criterion = { workspace = true }
+proptest = { workspace = true }
+
+[[bench]]
+name = "pdf_ops_bench"
+harness = false

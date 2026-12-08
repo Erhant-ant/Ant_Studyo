@@ -50,6 +50,53 @@ export class WasmExciseOutput {
 if (Symbol.dispose) WasmExciseOutput.prototype[Symbol.dispose] = WasmExciseOutput.prototype.free;
 
 /**
+ * Binary-safe WASM return envelope for PDF container operations (merge, split, reorder, optimize).
+ */
+export class WasmPdfOpOutput {
+    static __wrap(ptr) {
+        const obj = Object.create(WasmPdfOpOutput.prototype);
+        obj.__wbg_ptr = ptr;
+        WasmPdfOpOutputFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WasmPdfOpOutputFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wasmpdfopoutput_free(ptr, 0);
+    }
+    /**
+     * @returns {string}
+     */
+    get metadataJson() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wasmpdfopoutput_metadataJson(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @returns {Uint8Array}
+     */
+    takeBytes() {
+        const ret = wasm.wasmpdfopoutput_takeBytes(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+}
+if (Symbol.dispose) WasmPdfOpOutput.prototype[Symbol.dispose] = WasmPdfOpOutput.prototype.free;
+
+/**
  * Analyzes a raw PDF content stream byte slice directly from WASM linear memory.
  * @param {Uint8Array | number[]} stream_bytes
  * @returns {string}
@@ -168,6 +215,31 @@ export function exciseStreamBytes(stream_bytes, targets_json) {
 }
 
 /**
+ * Extracts the specified 1-based page numbers into a new verified PDF binary.
+ * @param {Uint8Array | number[]} source_bytes
+ * @param {Uint32Array | number[]} one_based_pages
+ * @returns {WasmPdfOpOutput}
+ */
+export function extractPagesWasm(source_bytes, one_based_pages) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArray8ToWasm0(source_bytes, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray32ToWasm0(one_based_pages, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 4, 4); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.extractPagesWasm(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WasmPdfOpOutput.__wrap(ret[0]);
+}
+
+/**
  * @returns {string}
  */
 export function memoryStatsJson() {
@@ -184,6 +256,36 @@ export function memoryStatsJson() {
 }
 
 /**
+ * Merges multiple PDF documents packed contiguously in `packed_bytes` with lengths in `byte_lengths`
+ * (ZERO Base64 / JSON byte encoding).
+ * @param {Uint8Array | number[]} packed_bytes
+ * @param {Uint32Array | number[]} byte_lengths
+ * @param {string} options_json
+ * @returns {WasmPdfOpOutput}
+ */
+export function mergePdfsWasm(packed_bytes, byte_lengths, options_json) {
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArray8ToWasm0(packed_bytes, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray32ToWasm0(byte_lengths, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passStringToWasm0(options_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 4, 4); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.mergePdfsWasm(ptr0, len0, ptr1, len1, ptr2, len2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WasmPdfOpOutput.__wrap(ret[0]);
+}
+
+/**
  * Allocates a new session document handle so page streams can be cached in WASM memory
  * across repeated edits without re-transferring untouched streams.
  * @returns {number}
@@ -194,6 +296,57 @@ export function openDocument() {
         throw takeFromExternrefTable0(ret[1]);
     }
     return ret[0] >>> 0;
+}
+
+/**
+ * Optimizes a PDF binary via SHA-256 resource deduplication, FlateDecode compression,
+ * orphan object pruning, and optional PDF 1.5+ Object Streams.
+ * @param {Uint8Array | number[]} source_bytes
+ * @param {string} options_json
+ * @returns {WasmPdfOpOutput}
+ */
+export function optimizePdfWasm(source_bytes, options_json) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArray8ToWasm0(source_bytes, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(options_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.optimizePdfWasm(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WasmPdfOpOutput.__wrap(ret[0]);
+}
+
+/**
+ * Rebuilds a PDF according to an ordered page plan (reorder, delete, duplicate, rotate, blank pages).
+ * @param {Uint8Array | number[]} source_bytes
+ * @param {string} plan_json
+ * @returns {WasmPdfOpOutput}
+ */
+export function rebuildPagePlanWasm(source_bytes, plan_json) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArray8ToWasm0(source_bytes, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(plan_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.rebuildPagePlanWasm(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WasmPdfOpOutput.__wrap(ret[0]);
 }
 
 /**
@@ -220,6 +373,9 @@ function __wbg_get_imports() {
         __wbg___wbindgen_throw_4c88d8bf264fd984: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
+        __wbg_getRandomValues_2dd18d196cda08aa: function() { return handleError(function (arg0, arg1) {
+            globalThis.crypto.getRandomValues(getArrayU8FromWasm0(arg0, arg1));
+        }, arguments); },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);
@@ -243,6 +399,15 @@ function __wbg_get_imports() {
 const WasmExciseOutputFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wasmexciseoutput_free(ptr, 1));
+const WasmPdfOpOutputFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wasmpdfopoutput_free(ptr, 1));
+
+function addToExternrefTable0(obj) {
+    const idx = wasm.__externref_table_alloc();
+    wasm.__wbindgen_externrefs.set(idx, obj);
+    return idx;
+}
 
 function getArrayU8FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
@@ -254,12 +419,36 @@ function getStringFromWasm0(ptr, len) {
     return decodeText(getUint8ArrayMemory0().subarray(ptr, ptr + len));
 }
 
+let cachedUint32ArrayMemory0 = null;
+function getUint32ArrayMemory0() {
+    if (cachedUint32ArrayMemory0 === null || cachedUint32ArrayMemory0.byteLength === 0) {
+        cachedUint32ArrayMemory0 = new Uint32Array(wasm.memory.buffer);
+    }
+    return cachedUint32ArrayMemory0;
+}
+
 let cachedUint8ArrayMemory0 = null;
 function getUint8ArrayMemory0() {
     if (cachedUint8ArrayMemory0 === null || cachedUint8ArrayMemory0.byteLength === 0) {
         cachedUint8ArrayMemory0 = new Uint8Array(wasm.memory.buffer);
     }
     return cachedUint8ArrayMemory0;
+}
+
+function handleError(f, args) {
+    try {
+        return f.apply(this, args);
+    } catch (e) {
+        const idx = addToExternrefTable0(e);
+        wasm.__wbindgen_exn_store(idx);
+    }
+}
+
+function passArray32ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 4, 4) >>> 0;
+    getUint32ArrayMemory0().set(arg, ptr / 4);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
 }
 
 function passArray8ToWasm0(arg, malloc) {
@@ -346,6 +535,7 @@ function __wbg_finalize_init(instance, module) {
     wasmInstance = instance;
     wasm = instance.exports;
     wasmModule = module;
+    cachedUint32ArrayMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();
     return wasm;

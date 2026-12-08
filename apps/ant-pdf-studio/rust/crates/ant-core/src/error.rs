@@ -35,6 +35,24 @@ pub enum AntError {
 
     #[error("Invalid request payload: {message}")]
     InvalidInput { message: String },
+
+    #[error("PDF document is encrypted and cannot be processed without decryption")]
+    EncryptedPdf,
+
+    #[error("Malformed or unsupported PDF binary: {message}")]
+    InvalidPdf { message: String },
+
+    #[error("PDF page count ({actual}) exceeded limit ({max_pages})")]
+    PageCountLimitExceeded { actual: usize, max_pages: usize },
+
+    #[error("PDF object count ({actual}) exceeded limit ({max_objects})")]
+    ObjectCountLimitExceeded { actual: usize, max_objects: usize },
+
+    #[error("Invalid page selection: {message}")]
+    InvalidPageSelection { message: String },
+
+    #[error("Cyclic indirect reference detected in PDF object graph")]
+    CyclicReferenceDetected,
 }
 
 pub type AntResult<T> = Result<T, AntError>;

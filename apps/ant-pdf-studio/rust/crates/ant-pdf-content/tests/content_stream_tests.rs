@@ -154,6 +154,7 @@ fn enforces_strict_dos_limits_on_malformed_and_adversarial_streams() {
         max_operators: 10,
         max_targets: 5,
         max_handles: 4,
+        ..EngineLimits::default()
     };
 
     // 1. Oversized stream

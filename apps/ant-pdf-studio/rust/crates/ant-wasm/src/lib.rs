@@ -8,6 +8,10 @@ use ant_pdf_content::{
     analyze_content_stream, excise_text_operators, ExciseTarget, TargetExciseOutcome,
     XObjectInvocation,
 };
+use ant_pdf_operations::{
+    extract_pages, merge_pdfs, optimize_pdf, rebuild_page_plan, MergeOptions, OptimizeOptions,
+    PagePlanItem, PdfOpOutput,
+};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
@@ -87,6 +91,57 @@ impl WasmExciseOutput {
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PdfOpMetadataPayload {
+    page_count: usize,
+    original_bytes: usize,
+    output_bytes: usize,
+    deduplicated_objects: usize,
+    compressed_streams: usize,
+    removed_orphans: usize,
+}
+
+/// Binary-safe WASM return envelope for PDF container operations (merge, split, reorder, optimize).
+#[wasm_bindgen]
+pub struct WasmPdfOpOutput {
+    output: Vec<u8>,
+    metadata_json: String,
+}
+
+#[wasm_bindgen]
+impl WasmPdfOpOutput {
+    #[wasm_bindgen(js_name = takeBytes)]
+    pub fn take_bytes(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.output)
+    }
+
+    #[wasm_bindgen(getter, js_name = metadataJson)]
+    pub fn metadata_json(&self) -> String {
+        self.metadata_json.clone()
+    }
+}
+
+fn wrap_pdf_op_output(res: PdfOpOutput) -> Result<WasmPdfOpOutput, JsValue> {
+    let meta = PdfOpMetadataPayload {
+        page_count: res.page_count,
+        original_bytes: res.original_bytes,
+        output_bytes: res.output_bytes,
+        deduplicated_objects: res.deduplicated_objects,
+        compressed_streams: res.compressed_streams,
+        removed_orphans: res.removed_orphans,
+    };
+    let metadata_json = serde_json::to_string(&meta).map_err(|e| {
+        to_js_err(AntError::InvalidInput {
+            message: e.to_string(),
+        })
+    })?;
+    Ok(WasmPdfOpOutput {
+        output: res.bytes,
+        metadata_json,
+    })
+}
+
 fn to_js_err(err: AntError) -> JsValue {
     let serialized = serde_json::to_string(&err).unwrap_or_else(|_| err.to_string());
     JsValue::from_str(&serialized)
@@ -105,6 +160,10 @@ pub fn engine_info_json() -> String {
             "graphics-text-state-tracking",
             "xobject-diagnostics",
             "session-document-handles",
+            "pdf-merge",
+            "pdf-extract-pages",
+            "pdf-rebuild-page-plan",
+            "pdf-optimize-dedup-compress",
         ],
     };
     serde_json::to_string(&info).unwrap_or_else(|_| "{}".to_string())
@@ -312,4 +371,113 @@ pub fn excise_registered_stream(
             metadata_json,
         })
     })
+}
+
+/// Merges multiple PDF documents packed contiguously in `packed_bytes` with lengths in `byte_lengths`
+/// (ZERO Base64 / JSON byte encoding).
+#[wasm_bindgen(js_name = mergePdfsWasm)]
+pub fn merge_pdfs_wasm(
+    packed_bytes: &[u8],
+    byte_lengths: &[u32],
+    options_json: &str,
+) -> Result<WasmPdfOpOutput, JsValue> {
+    let options: MergeOptions = if options_json.trim().is_empty() {
+        MergeOptions::default()
+    } else {
+        serde_json::from_str(options_json).map_err(|e| {
+            to_js_err(AntError::InvalidInput {
+                message: format!("Invalid merge options JSON: {e}"),
+            })
+        })?
+    };
+
+    let mut slices: Vec<&[u8]> = Vec::with_capacity(byte_lengths.len());
+    let mut offset = 0usize;
+    for &len_u32 in byte_lengths {
+        let len = len_u32 as usize;
+        let end = offset.checked_add(len).ok_or_else(|| {
+            to_js_err(AntError::InvalidInput {
+                message: "Packed PDF byte length overflow".to_string(),
+            })
+        })?;
+        if end > packed_bytes.len() {
+            return Err(to_js_err(AntError::InvalidInput {
+                message: format!(
+                    "Packed PDF slice {offset}..{end} exceeds buffer length {}",
+                    packed_bytes.len()
+                ),
+            }));
+        }
+        slices.push(&packed_bytes[offset..end]);
+        offset = end;
+    }
+
+    let limits = REGISTRY.with(|c| {
+        let mut st = c.borrow_mut();
+        st.total_operations += 1;
+        st.limits
+    });
+
+    let res = merge_pdfs(&slices, options, &limits).map_err(to_js_err)?;
+    wrap_pdf_op_output(res)
+}
+
+/// Extracts the specified 1-based page numbers into a new verified PDF binary.
+#[wasm_bindgen(js_name = extractPagesWasm)]
+pub fn extract_pages_wasm(
+    source_bytes: &[u8],
+    one_based_pages: &[u32],
+) -> Result<WasmPdfOpOutput, JsValue> {
+    let limits = REGISTRY.with(|c| {
+        let mut st = c.borrow_mut();
+        st.total_operations += 1;
+        st.limits
+    });
+    let res = extract_pages(source_bytes, one_based_pages, &limits).map_err(to_js_err)?;
+    wrap_pdf_op_output(res)
+}
+
+/// Rebuilds a PDF according to an ordered page plan (reorder, delete, duplicate, rotate, blank pages).
+#[wasm_bindgen(js_name = rebuildPagePlanWasm)]
+pub fn rebuild_page_plan_wasm(
+    source_bytes: &[u8],
+    plan_json: &str,
+) -> Result<WasmPdfOpOutput, JsValue> {
+    let plan: Vec<PagePlanItem> = serde_json::from_str(plan_json).map_err(|e| {
+        to_js_err(AntError::InvalidInput {
+            message: format!("Invalid page plan JSON: {e}"),
+        })
+    })?;
+    let limits = REGISTRY.with(|c| {
+        let mut st = c.borrow_mut();
+        st.total_operations += 1;
+        st.limits
+    });
+    let res = rebuild_page_plan(source_bytes, &plan, &limits).map_err(to_js_err)?;
+    wrap_pdf_op_output(res)
+}
+
+/// Optimizes a PDF binary via SHA-256 resource deduplication, FlateDecode compression,
+/// orphan object pruning, and optional PDF 1.5+ Object Streams.
+#[wasm_bindgen(js_name = optimizePdfWasm)]
+pub fn optimize_pdf_wasm(
+    source_bytes: &[u8],
+    options_json: &str,
+) -> Result<WasmPdfOpOutput, JsValue> {
+    let options: OptimizeOptions = if options_json.trim().is_empty() {
+        OptimizeOptions::default()
+    } else {
+        serde_json::from_str(options_json).map_err(|e| {
+            to_js_err(AntError::InvalidInput {
+                message: format!("Invalid optimize options JSON: {e}"),
+            })
+        })?
+    };
+    let limits = REGISTRY.with(|c| {
+        let mut st = c.borrow_mut();
+        st.total_operations += 1;
+        st.limits
+    });
+    let res = optimize_pdf(source_bytes, options, &limits).map_err(to_js_err)?;
+    wrap_pdf_op_output(res)
 }

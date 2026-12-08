@@ -571,7 +571,7 @@ export const PdfToolsDialog: React.FC<{
                     setBusy(true);
                     setErrorMsg(null);
                     try {
-                      const res = await splitOddAndEvenPages(activeTab.bytes);
+                      const res = await splitOddAndEvenPages(activeTab.bytes, activeTab.pdf?.numPages);
                       if (res.oddPdf) {
                         await onOutputPdf(res.oddPdf, `${baseStem}-odd-pages.pdf`, true);
                       }

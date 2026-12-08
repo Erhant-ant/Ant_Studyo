@@ -18,6 +18,16 @@ pub struct EngineLimits {
     pub max_targets: usize,
     /// Maximum concurrent open session document handles in WASM/native registry (default: 64)
     pub max_handles: usize,
+    /// Maximum single input PDF binary size accepted for container operations (default: 128 MiB)
+    pub max_pdf_bytes: usize,
+    /// Maximum combined input bytes across all files in a merge call (default: 256 MiB)
+    pub max_total_merge_bytes: usize,
+    /// Maximum number of source PDFs in a single merge call (default: 256)
+    pub max_merge_inputs: usize,
+    /// Maximum number of pages accepted in a single PDF operation (default: 20,000)
+    pub max_pages: usize,
+    /// Maximum number of indirect objects in a loaded PDF (default: 500,000)
+    pub max_objects: usize,
 }
 
 impl Default for EngineLimits {
@@ -30,6 +40,11 @@ impl Default for EngineLimits {
             max_graphics_stack_depth: 128,
             max_targets: 50_000,
             max_handles: 64,
+            max_pdf_bytes: 128 * 1024 * 1024,
+            max_total_merge_bytes: 256 * 1024 * 1024,
+            max_merge_inputs: 256,
+            max_pages: 20_000,
+            max_objects: 500_000,
         }
     }
 }

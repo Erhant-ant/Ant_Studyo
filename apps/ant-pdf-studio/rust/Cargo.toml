@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/ant-core",
     "crates/ant-pdf-content",
+    "crates/ant-pdf-operations",
     "crates/ant-wasm",
 ]
 
@@ -19,6 +20,9 @@ serde_json = "1.0"
 thiserror = "2.0"
 memchr = "2.7"
 smallvec = "1.13"
+lopdf = { version = "0.48", default-features = false }
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+sha2 = { version = "0.11", default-features = false }
 wasm-bindgen = "=0.2.130"
 proptest = "1.5"
 criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }

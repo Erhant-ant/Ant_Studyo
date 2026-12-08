@@ -1,4 +1,6 @@
 import type { ContentExciseTarget } from '../engines/contracts/pdfContentEngine';
+import type { PdfMergeOptions, PdfOptimizeOptions } from '../engines/contracts/pdfOperationsEngine';
+import type { PagePlanItem } from '../core/pdf/pdfTools';
 
 export type RustWorkerRequest =
   | {
@@ -53,6 +55,31 @@ export type RustWorkerRequest =
       pageNumber: number;
       streamIndex: number;
       targets: ContentExciseTarget[];
+    }
+  | {
+      id: number;
+      type: 'MERGE_PDFS';
+      packedBuffer: ArrayBuffer;
+      byteLengths: number[];
+      options?: PdfMergeOptions;
+    }
+  | {
+      id: number;
+      type: 'EXTRACT_PAGES';
+      sourceBuffer: ArrayBuffer;
+      oneBasedPages: number[];
+    }
+  | {
+      id: number;
+      type: 'REBUILD_PAGE_PLAN';
+      sourceBuffer: ArrayBuffer;
+      plan: PagePlanItem[];
+    }
+  | {
+      id: number;
+      type: 'OPTIMIZE_PDF';
+      sourceBuffer: ArrayBuffer;
+      options?: PdfOptimizeOptions;
     };
 
 export type RustWorkerResponse =
@@ -111,6 +138,14 @@ export type RustWorkerResponse =
       ok: true;
       type: 'EXCISE_STREAM' | 'EXCISE_REGISTERED_STREAM';
       rewrittenBuffer: ArrayBuffer;
+      metadataJson: string;
+      workerDurationMs: number;
+    }
+  | {
+      id: number;
+      ok: true;
+      type: 'MERGE_PDFS' | 'EXTRACT_PAGES' | 'REBUILD_PAGE_PLAN' | 'OPTIMIZE_PDF';
+      outputBuffer: ArrayBuffer;
       metadataJson: string;
       workerDurationMs: number;
     }

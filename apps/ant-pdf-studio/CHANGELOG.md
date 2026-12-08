@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 
 ## [1.1.0] - 2026-12-08
+### Added — Hybrid Rust + TypeScript + WebAssembly PDF Binary Operations Engine (Migration Candidate #02)
+- **Platform-Independent Rust Operations Crate (`rust/crates/ant-pdf-operations`, `#![forbid(unsafe_code)]`):**
+  - Built on `lopdf 0.48.0` (`MIT`, `#![forbid(unsafe_code)]`, `default-features = false` + `wasm_js`), pure-Rust `flate2`/`miniz_oxide`, and `sha2`.
+  - Implements non-destructive `merge_pdfs`, `extract_pages`, `rebuild_page_plan` (reorder, delete, duplicate with independent rotation + isolated `/Contents`, blank `A4`/`A5`/`Letter`), and `optimize_pdf` (SHA-256 content-addressed font/image/CMap/ICC resource deduplication, selective `FlateDecode` stream compression, orphan pruning, and PDF 1.5+ Object Streams).
+  - Hardened with ISO 32000-1 inherited attribute materialization (`/MediaBox`, `/CropBox`, `/Resources`, `/Rotate`), reachable-subgraph isolation (zero ghost pages), cycle-safe `/Pages` traversal, decompression-bomb limits, and explicit `AntError::EncryptedPdf` rejection.
+- **Packed-Binary WASM Worker Integration & Controlled Fallback (`src/engines/operationsRegistry.ts`, `src/core/pdf/pdfTools.ts`, `pdfAdvancedPages.ts`):**
+  - Wired `mergePdfs`, `extractPdfPages`, `rebuildPdfFromPagePlan`, `splitOddAndEvenPages`, and `optimizePdfBinary` through `pdfOperationsRegistry` over the existing dedicated `rust.worker.ts` using Transferable `ArrayBuffer`s + packed merge buffers, retaining `TypeScriptPdfOperationsEngine` (`pdf-lib`) as a Section 9 controlled fallback.
+  - Real Microsoft Edge (`158.0.4370.45`) benchmarks: **`-90.2%` to `-95.3%`** (`10.2×–21.2×`) on 100p–1,000p page extraction, **`-95.9%` to `-96.9%`** (`24.3×–32.1×`) on 2×100p–2×500p merge, **`-98.4%`** (`62.2×`) on 500p reverse/rotate/blank rebuild, and **`-49.6%` smaller output PDFs** on embedded Noto Sans bilingual merges via SHA-256 resource deduplication.
+  - Verified with `15/15` Rust tests (384-case `proptest` fuzz), `82/82` Vitest tests (12 suites incl. PDF.js-verified parity), `23/23` live Microsoft Edge E2E checks, `12.23 MB` MV3 packages, `0` copyleft Rust crates, and `0` npm CVEs.
+
 ### Added — Hybrid Rust + TypeScript + WebAssembly PDF Content Engine (Migration Candidate #01)
 - **Platform-Independent Rust Workspace (`rust/crates/ant-core`, `rust/crates/ant-pdf-content`, `rust/crates/ant-wasm`):**
   - `#![forbid(unsafe_code)]` Rust content-stream tokenizer (`memchr` + `smallvec`), full ISO 32000-1 graphics/text state machine (`q`/`Q`, `cm`, `BT`/`ET`, `Tm`, `Td`/`TD`, `TL`, `T*`, `Tf`, `Tc`, `Tw`, `Tz`, `Ts`, `Tr`), **surgical sub-`TJ` array splitting** (preserving untouched sibling words inside the same `TJ` array), Form XObject (`Do`) & invisible OCR (`3 Tr`) diagnostics, and strict DoS bounds (`EngineLimits`).

@@ -8,6 +8,8 @@ import {
 } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { getBundledUnicodeFonts } from './fontLoader';
+import { pdfOperationsRegistry } from '../../engines/operationsRegistry';
+import type { PdfOptimizeOptions, PdfOperationResult } from '../../engines/contracts/pdfOperationsEngine';
 
 export interface PdfMetadataFields {
   title?: string;
@@ -68,46 +70,27 @@ export function parsePageRange(expr: string, totalPages: number): number[] {
 
 /**
  * Non-destructively merges multiple PDFs into a new verified PDF binary.
+ * Powered by the hybrid Rust/WASM engine (off-main-thread Worker + SHA-256 font/image
+ * resource deduplication) with controlled TypeScript (`pdf-lib`) fallback.
  */
 export async function mergePdfs(sources: Uint8Array[]): Promise<Uint8Array> {
   if (sources.length === 0) {
     throw new Error('At least one PDF is required to merge.');
   }
-  const merged = await PDFDocument.create();
-  for (const bytes of sources) {
-    const src = await PDFDocument.load(bytes, { ignoreEncryption: false });
-    const indices = src.getPageIndices();
-    const copied = await merged.copyPages(src, indices);
-    for (const page of copied) {
-      merged.addPage(page);
-    }
-  }
-  return merged.save();
+  const result = await pdfOperationsRegistry.mergePdfs(sources);
+  return result.bytes;
 }
 
 /**
  * Non-destructively extracts the specified 1-based page numbers into a new PDF.
+ * Powered by the hybrid Rust/WASM engine (reachable-subgraph isolation) with controlled fallback.
  */
 export async function extractPdfPages(sourceBytes: Uint8Array, oneBasedPages: number[]): Promise<Uint8Array> {
   if (oneBasedPages.length === 0) {
     throw new Error('No valid pages selected for extraction.');
   }
-  const src = await PDFDocument.load(sourceBytes);
-  const total = src.getPageCount();
-  const validZeroBased = oneBasedPages
-    .filter((p) => p >= 1 && p <= total)
-    .map((p) => p - 1);
-
-  if (validZeroBased.length === 0) {
-    throw new Error('Selected page numbers are out of range.');
-  }
-
-  const out = await PDFDocument.create();
-  const copied = await out.copyPages(src, validZeroBased);
-  for (const page of copied) {
-    out.addPage(page);
-  }
-  return out.save();
+  const result = await pdfOperationsRegistry.extractPages(sourceBytes, oneBasedPages);
+  return result.bytes;
 }
 
 export interface PagePlanItem {
@@ -120,6 +103,7 @@ export interface PagePlanItem {
 /**
  * Builds a brand-new PDF following an explicit ordered page plan
  * (supports reorder, delete, rotate, duplicate, and blank page insertion).
+ * Powered by the hybrid Rust/WASM engine with controlled TypeScript (`pdf-lib`) fallback.
  */
 export async function rebuildPdfFromPagePlan(
   sourceBytes: Uint8Array,
@@ -128,29 +112,19 @@ export async function rebuildPdfFromPagePlan(
   if (plan.length === 0) {
     throw new Error('Resulting PDF must contain at least one page.');
   }
-  const src = await PDFDocument.load(sourceBytes);
-  const total = src.getPageCount();
-  const out = await PDFDocument.create();
+  const result = await pdfOperationsRegistry.rebuildPagePlan(sourceBytes, plan);
+  return result.bytes;
+}
 
-  for (const item of plan) {
-    if (item.sourcePage === null) {
-      const size =
-        item.blankSize === 'A5'
-          ? PageSizes.A5
-          : item.blankSize === 'Letter'
-            ? PageSizes.Letter
-            : PageSizes.A4;
-      out.addPage(size);
-    } else if (item.sourcePage >= 1 && item.sourcePage <= total) {
-      const [copied] = await out.copyPages(src, [item.sourcePage - 1]);
-      if (item.rotateDelta !== 0) {
-        const currentAngle = copied.getRotation().angle;
-        copied.setRotation(degrees((currentAngle + item.rotateDelta) % 360));
-      }
-      out.addPage(copied);
-    }
-  }
-  return out.save();
+/**
+ * Non-destructively optimizes a PDF binary via SHA-256 resource deduplication,
+ * selective FlateDecode stream compression, orphan object pruning, and PDF 1.5+ Object Streams.
+ */
+export async function optimizePdfBinary(
+  sourceBytes: Uint8Array,
+  options?: PdfOptimizeOptions,
+): Promise<PdfOperationResult> {
+  return pdfOperationsRegistry.optimizePdf(sourceBytes, options);
 }
 
 /**

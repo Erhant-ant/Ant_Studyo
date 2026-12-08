@@ -1,4 +1,5 @@
 import { PDFDocument, PageSizes } from 'pdf-lib';
+import { extractPdfPages } from './pdfTools';
 
 export interface PageAuditFinding {
   pageNumber: number;
@@ -9,38 +10,29 @@ export interface PageAuditFinding {
 
 /**
  * Separates odd pages (1, 3, 5...) and even pages (2, 4, 6...) into two non-destructive PDFs.
+ * Delegates binary extraction to the hybrid Rust/WASM operations engine.
  */
 export async function splitOddAndEvenPages(
   sourceBytes: Uint8Array,
+  knownTotalPages?: number,
 ): Promise<{ oddPdf: Uint8Array | null; evenPdf: Uint8Array | null; oddCount: number; evenCount: number }> {
-  const src = await PDFDocument.load(sourceBytes);
-  const total = src.getPageCount();
-  const oddIndices: number[] = [];
-  const evenIndices: number[] = [];
+  const total =
+    typeof knownTotalPages === 'number' && knownTotalPages > 0
+      ? knownTotalPages
+      : (await PDFDocument.load(sourceBytes)).getPageCount();
 
-  for (let i = 0; i < total; i++) {
-    if ((i + 1) % 2 === 1) oddIndices.push(i);
-    else evenIndices.push(i);
+  const oddPages: number[] = [];
+  const evenPages: number[] = [];
+
+  for (let p = 1; p <= total; p++) {
+    if (p % 2 === 1) oddPages.push(p);
+    else evenPages.push(p);
   }
 
-  let oddPdf: Uint8Array | null = null;
-  let evenPdf: Uint8Array | null = null;
+  const oddPdf = oddPages.length > 0 ? await extractPdfPages(sourceBytes, oddPages) : null;
+  const evenPdf = evenPages.length > 0 ? await extractPdfPages(sourceBytes, evenPages) : null;
 
-  if (oddIndices.length > 0) {
-    const outOdd = await PDFDocument.create();
-    const copied = await outOdd.copyPages(src, oddIndices);
-    copied.forEach((p) => outOdd.addPage(p));
-    oddPdf = await outOdd.save();
-  }
-
-  if (evenIndices.length > 0) {
-    const outEven = await PDFDocument.create();
-    const copied = await outEven.copyPages(src, evenIndices);
-    copied.forEach((p) => outEven.addPage(p));
-    evenPdf = await outEven.save();
-  }
-
-  return { oddPdf, evenPdf, oddCount: oddIndices.length, evenCount: evenIndices.length };
+  return { oddPdf, evenPdf, oddCount: oddPages.length, evenCount: evenPages.length };
 }
 
 /**

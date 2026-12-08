@@ -17,6 +17,17 @@ export class WasmExciseOutput {
 }
 
 /**
+ * Binary-safe WASM return envelope for PDF container operations (merge, split, reorder, optimize).
+ */
+export class WasmPdfOpOutput {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    takeBytes(): Uint8Array;
+    readonly metadataJson: string;
+}
+
+/**
  * Analyzes a raw PDF content stream byte slice directly from WASM linear memory.
  */
 export function analyzeStreamBytes(stream_bytes: Uint8Array | number[]): string;
@@ -49,13 +60,35 @@ export function exciseRegisteredStream(handle: number, page_number: number, stre
  */
 export function exciseStreamBytes(stream_bytes: Uint8Array | number[], targets_json: string): WasmExciseOutput;
 
+/**
+ * Extracts the specified 1-based page numbers into a new verified PDF binary.
+ */
+export function extractPagesWasm(source_bytes: Uint8Array | number[], one_based_pages: Uint32Array | number[]): WasmPdfOpOutput;
+
 export function memoryStatsJson(): string;
+
+/**
+ * Merges multiple PDF documents packed contiguously in `packed_bytes` with lengths in `byte_lengths`
+ * (ZERO Base64 / JSON byte encoding).
+ */
+export function mergePdfsWasm(packed_bytes: Uint8Array | number[], byte_lengths: Uint32Array | number[], options_json: string): WasmPdfOpOutput;
 
 /**
  * Allocates a new session document handle so page streams can be cached in WASM memory
  * across repeated edits without re-transferring untouched streams.
  */
 export function openDocument(): number;
+
+/**
+ * Optimizes a PDF binary via SHA-256 resource deduplication, FlateDecode compression,
+ * orphan object pruning, and optional PDF 1.5+ Object Streams.
+ */
+export function optimizePdfWasm(source_bytes: Uint8Array | number[], options_json: string): WasmPdfOpOutput;
+
+/**
+ * Rebuilds a PDF according to an ordered page plan (reorder, delete, duplicate, rotate, blank pages).
+ */
+export function rebuildPagePlanWasm(source_bytes: Uint8Array | number[], plan_json: string): WasmPdfOpOutput;
 
 /**
  * Registers a raw decompressed page content stream under an open document handle.
@@ -67,6 +100,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_wasmexciseoutput_free: (a: number, b: number) => void;
+    readonly __wbg_wasmpdfopoutput_free: (a: number, b: number) => void;
     readonly analyzeStreamBytes: (a: number, b: number) => [number, number, number, number];
     readonly clearPageStreams: (a: number, b: number) => [number, number];
     readonly closeDocument: (a: number) => number;
@@ -74,11 +108,19 @@ export interface InitOutput {
     readonly engineInfoJson: () => [number, number];
     readonly exciseRegisteredStream: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly exciseStreamBytes: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly extractPagesWasm: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly memoryStatsJson: () => [number, number];
+    readonly mergePdfsWasm: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly openDocument: () => [number, number, number];
+    readonly optimizePdfWasm: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly rebuildPagePlanWasm: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly registerPageStream: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly wasmexciseoutput_metadataJson: (a: number) => [number, number];
     readonly wasmexciseoutput_takeBytes: (a: number) => [number, number];
+    readonly wasmpdfopoutput_metadataJson: (a: number) => [number, number];
+    readonly wasmpdfopoutput_takeBytes: (a: number) => [number, number];
+    readonly __wbindgen_exn_store: (a: number) => void;
+    readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

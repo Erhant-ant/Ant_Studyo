@@ -287,7 +287,165 @@ try {
     }
     const memStatsAfter20 = await workerWasm.getMemoryStats();
 
+    // =========================================================================
+    // Candidate #02 — PDF Binary Operations (Merge, Split/Extract, Reorder/Rotate, Optimize)
+    // Real Microsoft Edge Browser WASM (Direct & Dedicated Web Worker) vs TypeScript pdf-lib
+    // =========================================================================
+    const tsOps = new B.TypeScriptPdfOperationsEngine();
+    const directOps = new B.DirectWasmPdfOperationsEngine();
+    const workerOps = new B.WasmPdfOperationsEngine();
+    await tsOps.initialize();
+    await directOps.initialize();
+    await workerOps.initialize();
+
+    const buildSyntheticPdf = async (pageCount) => {
+      const doc = await B.PDFDocument.create();
+      const font = await doc.embedFont(B.StandardFonts.Helvetica);
+      for (let i = 1; i <= pageCount; i++) {
+        const p = doc.addPage(B.PageSizes.A4);
+        p.drawText(
+          `Ant PDF Studio Candidate 02 Benchmark Page ${i} of ${pageCount} — Academic Corpus Line`,
+          { x: 48, y: 760, size: 11, font },
+        );
+      }
+      return doc.save();
+    };
+
+    const pdf100 = await buildSyntheticPdf(100);
+    const pdf500 = await buildSyntheticPdf(500);
+    const pdf1000 = await buildSyntheticPdf(1000);
+    const bloatedBilingual = (await tsOps.mergePdfs([samplePdf, samplePdf])).bytes;
+
+    const plan500 = [];
+    for (let p = 500; p >= 1; p--) {
+      plan500.push({ sourcePage: p, rotateDelta: p % 2 === 0 ? 90 : 0 });
+    }
+    plan500.push({ sourcePage: null, rotateDelta: 0, blankSize: 'A4' });
+
+    const opsScenarios = [
+      {
+        name: 'extract_5p_from_100p',
+        runs: 10,
+        inputBytes: pdf100.byteLength,
+        run: (eng) => eng.extractPages(pdf100, [1, 25, 50, 75, 100]),
+      },
+      {
+        name: 'extract_5p_from_500p',
+        runs: 8,
+        inputBytes: pdf500.byteLength,
+        run: (eng) => eng.extractPages(pdf500, [1, 100, 250, 400, 500]),
+      },
+      {
+        name: 'extract_5p_from_1000p',
+        runs: 6,
+        inputBytes: pdf1000.byteLength,
+        run: (eng) => eng.extractPages(pdf1000, [1, 250, 500, 750, 1000]),
+      },
+      {
+        name: 'merge_2x100p',
+        runs: 8,
+        inputBytes: pdf100.byteLength * 2,
+        run: (eng) => eng.mergePdfs([pdf100, pdf100]),
+      },
+      {
+        name: 'merge_2x500p',
+        runs: 5,
+        inputBytes: pdf500.byteLength * 2,
+        run: (eng) => eng.mergePdfs([pdf500, pdf500]),
+      },
+      {
+        name: 'merge_2x_bilingual_fonts',
+        runs: 8,
+        inputBytes: samplePdf.byteLength * 2,
+        run: (eng) => eng.mergePdfs([samplePdf, samplePdf]),
+      },
+      {
+        name: 'rebuild_500p_rev_rot_blank',
+        runs: 6,
+        inputBytes: pdf500.byteLength,
+        run: (eng) => eng.rebuildPagePlan(pdf500, plan500),
+      },
+      {
+        name: 'optimize_bloated_bilingual',
+        runs: 6,
+        inputBytes: bloatedBilingual.byteLength,
+        run: (eng) => eng.optimizePdf(bloatedBilingual),
+      },
+    ];
+
+    const pdfOpsResults = [];
+    for (const sc of opsScenarios) {
+      // Warmup
+      await sc.run(tsOps);
+      await sc.run(directOps);
+      await sc.run(workerOps);
+
+      // 1. TS pdf-lib (Main thread)
+      longTasks = [];
+      const tsSamples = [];
+      let tsOutBytes = 0;
+      for (let r = 0; r < sc.runs; r++) {
+        const t0 = performance.now();
+        const res = await sc.run(tsOps);
+        tsSamples.push(performance.now() - t0);
+        tsOutBytes = res.outputBytes;
+      }
+      await new Promise((r) => setTimeout(r, 40));
+      const tsLongTasks = [...longTasks];
+
+      // 2. Rust WASM Direct
+      const directSamples = [];
+      for (let r = 0; r < sc.runs; r++) {
+        const t0 = performance.now();
+        await sc.run(directOps);
+        directSamples.push(performance.now() - t0);
+      }
+
+      // 3. Rust WASM Dedicated Worker
+      longTasks = [];
+      const workerSamples = [];
+      const xferSamples = [];
+      let rustOutBytes = 0;
+      let dedupObjects = 0;
+      let compressedStreams = 0;
+      for (let r = 0; r < sc.runs; r++) {
+        const t0 = performance.now();
+        const res = await sc.run(workerOps);
+        workerSamples.push(performance.now() - t0);
+        xferSamples.push(res.transferOverheadMs);
+        rustOutBytes = res.outputBytes;
+        dedupObjects = res.deduplicatedObjects;
+        compressedStreams = res.compressedStreams;
+      }
+      await new Promise((r) => setTimeout(r, 40));
+      const workerLongTasks = [...longTasks];
+
+      const tsMed = stats(tsSamples).median;
+      const directMed = stats(directSamples).median;
+      const workerMed = stats(workerSamples).median;
+
+      pdfOpsResults.push({
+        name: sc.name,
+        runs: sc.runs,
+        inputKb: Number((sc.inputBytes / 1024).toFixed(1)),
+        tsOutKb: Number((tsOutBytes / 1024).toFixed(1)),
+        rustOutKb: Number((rustOutBytes / 1024).toFixed(1)),
+        sizeDeltaPct: Number((((rustOutBytes - tsOutBytes) / Math.max(1, tsOutBytes)) * 100).toFixed(1)),
+        dedupObjects,
+        compressedStreams,
+        ts: stats(tsSamples),
+        directWasm: stats(directSamples),
+        workerWasm: stats(workerSamples),
+        workerTransferOverhead: stats(xferSamples),
+        speedupDirectPct: Number((((tsMed - directMed) / Math.max(0.001, tsMed)) * 100).toFixed(1)),
+        speedupWorkerPct: Number((((tsMed - workerMed) / Math.max(0.001, tsMed)) * 100).toFixed(1)),
+        tsMainThreadLongTasks: tsLongTasks.length,
+        workerMainThreadLongTasks: workerLongTasks.length,
+      });
+    }
+
     if (observer) observer.disconnect();
+    await workerOps.dispose();
     await workerWasm.dispose();
 
     const jsHeapMb =
@@ -301,6 +459,7 @@ try {
       workerUsesWorker: workerInfo.usesWorker,
       directVersion: directInfo.version,
       streamResults,
+      pdfOpsResults,
       e2eEditSave: {
         ts: stats(e2eTs),
         rustWorker: stats(e2eRust),
@@ -320,7 +479,7 @@ try {
   console.log(
     `Cold Init: Direct WASM=${report.directColdInitMs} ms | Worker WASM=${report.workerColdInitMs} ms (usesWorker=${report.workerUsesWorker})`,
   );
-  console.log('');
+  console.log('\n--- Candidate #01: Content-Stream Excision ---');
   for (const r of report.streamResults) {
     console.log(
       `${r.name.padEnd(25)} (${String(r.sizeKb).padStart(7)} KB) | ` +
@@ -328,6 +487,15 @@ try {
         `WASM-Direct med=${r.directWasmExcise.median}ms (${r.speedupDirectPct}%) | ` +
         `WASM-Worker med=${r.workerWasmExcise.median}ms (${r.speedupWorkerPct}%, xfer=${r.workerTransferOverhead.median}ms, LT=${r.workerMainThreadLongTasks}) | ` +
         `CachedHandle med=${r.workerCachedExcise.median}ms (${r.speedupCachedPct}%)`,
+    );
+  }
+  console.log('\n--- Candidate #02: PDF Binary Operations (pdf-lib vs Rust/WASM) ---');
+  for (const r of report.pdfOpsResults) {
+    console.log(
+      `${r.name.padEnd(28)} (in=${String(r.inputKb).padStart(7)} KB) | ` +
+        `TS med=${r.ts.median}ms (LT=${r.tsMainThreadLongTasks}, out=${r.tsOutKb}KB) | ` +
+        `WASM-Direct med=${r.directWasm.median}ms (${r.speedupDirectPct}%) | ` +
+        `WASM-Worker med=${r.workerWasm.median}ms (${r.speedupWorkerPct}%, xfer=${r.workerTransferOverhead.median}ms, LT=${r.workerMainThreadLongTasks}, out=${r.rustOutKb}KB [${r.sizeDeltaPct}%], dedup=${r.dedupObjects})`,
     );
   }
   console.log('');
