@@ -25,6 +25,12 @@ apps/*/frontend/linux/flutter/ephemeral/
 apps/*/frontend/macos/Flutter/ephemeral/
 **/coverage/
 
+# Node / Web Apps
+node_modules/
+**/node_modules/
+apps/*/releases/
+apps/*/public/ocr/
+
 # Local Binary Tools, Packaging Artifacts & Runtime Data
 apps/*/tools/
 apps/*/dist/

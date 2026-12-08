@@ -29,7 +29,7 @@ foreach ($pattern in $BannedPaths) {
 }
 
 $TextFiles = Get-ChildItem -Path $RepoRoot -Recurse -File -Include *.md,*.py,*.dart,*.ps1,*.yml,*.yaml,*.json,*.txt,*.svg,*.html |
-    Where-Object { $_.FullName -notmatch '\\(\.git|\.venv|build|dist|\.dart_tool|tools|assets\\fonts)\\' -and $_.Name -ne 'verify-repo.ps1' }
+    Where-Object { $_.FullName -notmatch '\\(\.git|\.venv|node_modules|build|dist|releases|\.dart_tool|tools|assets\\fonts)\\' -and $_.Name -ne 'verify-repo.ps1' }
 
 foreach ($file in $TextFiles) {
     $content = Get-Content -Path $file.FullName -Raw -ErrorAction SilentlyContinue

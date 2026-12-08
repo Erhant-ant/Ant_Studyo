@@ -7,6 +7,12 @@ const root = join(__dirname, '..');
 const ocrOut = join(root, 'public', 'ocr');
 const langOut = join(ocrOut, 'lang');
 
+if (!existsSync(join(root, 'node_modules'))) {
+  console.error('\n[Ant PDF Studio] Dependencies are not installed yet.');
+  console.error('Please run "npm install" once in this folder before running dev/build.\n');
+  process.exit(1);
+}
+
 mkdirSync(langOut, { recursive: true });
 
 const copies = [

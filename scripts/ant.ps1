@@ -46,24 +46,45 @@ $IsNodeApp = (Test-Path (Join-Path $AppDir 'package.json')) -and (-not (Test-Pat
 if ($IsNodeApp) {
     Push-Location $AppDir
     try {
+        $HasNodeModules = Test-Path (Join-Path $AppDir 'node_modules')
         switch ($Command) {
             'setup' {
+                Write-Host "Installing dependencies for $App (npm install)..." -ForegroundColor Cyan
                 & npm install
                 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
             'build' {
+                if (-not $HasNodeModules) {
+                    Write-Host "First-time build: installing dependencies (npm install)..." -ForegroundColor Yellow
+                    & npm install
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                }
                 & npm run build
                 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
             'start' {
-                Write-Host "Starting $App locally at http://localhost:5173 (Ctrl+C to stop)..." -ForegroundColor Cyan
-                & npm run dev
+                if (-not $HasNodeModules) {
+                    Write-Host "First-time launch detected for ${App}: running one-time 'npm install'..." -ForegroundColor Yellow
+                    & npm install
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                }
+                Write-Host "Preparing offline assets and starting $App at http://localhost:5173 (Ctrl+C to stop)..." -ForegroundColor Cyan
+                if ($NoBrowser) {
+                    & npm run dev
+                } else {
+                    & npm run dev -- --open
+                }
                 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
             'stop' {
                 Write-Host "Press Ctrl+C in the running '$App' terminal window to stop Vite dev server." -ForegroundColor Yellow
             }
             'test' {
+                if (-not $HasNodeModules) {
+                    Write-Host "First-time test: installing dependencies (npm install)..." -ForegroundColor Yellow
+                    & npm install
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                }
                 & npm run typecheck
                 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 & npm test
@@ -93,6 +114,12 @@ switch ($Command) {
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
     'start' {
+        $VenvPyCheck = Join-Path $AppDir 'backend\.venv\Scripts\python.exe'
+        if (-not (Test-Path $VenvPyCheck)) {
+            Write-Host "First-time launch detected for ${App}: running one-time setup (Python venv + FFmpeg)..." -ForegroundColor Yellow
+            & (Join-Path $ScriptsDir 'setup.ps1') -AutoInstallFFmpeg
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
         if ($NoBrowser) {
             & (Join-Path $ScriptsDir 'start.ps1') -NoBrowser
         } else {
