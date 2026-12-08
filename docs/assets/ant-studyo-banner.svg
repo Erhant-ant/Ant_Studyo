@@ -1,61 +1,76 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Ant Studyo — Free Local-First Open-Source Software Suite">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="Ant Studyo — Free Offline Open-Source Alternatives to Paid Tools">
   <defs>
     <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#0B1019"/>
-      <stop offset="55%" stop-color="#151D2B"/>
+      <stop offset="55%" stop-color="#131C2E"/>
       <stop offset="100%" stop-color="#0F172A"/>
     </linearGradient>
     <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#7C3AED"/>
       <stop offset="100%" stop-color="#06B6D4"/>
     </linearGradient>
-    <radialGradient id="glowLeft" cx="18%" cy="45%" r="40%">
-      <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.22"/>
+    <radialGradient id="glowLeft" cx="15%" cy="40%" r="42%">
+      <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.24"/>
       <stop offset="100%" stop-color="#7C3AED" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="glowRight" cx="85%" cy="55%" r="35%">
-      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.16"/>
+    <radialGradient id="glowRight" cx="86%" cy="55%" r="38%">
+      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.18"/>
       <stop offset="100%" stop-color="#06B6D4" stop-opacity="0"/>
     </radialGradient>
   </defs>
 
-  <rect width="1200" height="320" rx="20" fill="url(#bgGrad)"/>
-  <rect width="1200" height="320" rx="20" fill="url(#glowLeft)"/>
-  <rect width="1200" height="320" rx="20" fill="url(#glowRight)"/>
-  <rect x="1" y="1" width="1198" height="318" rx="19" fill="none" stroke="#202938" stroke-width="2"/>
-
-  <!-- Subtle Waveform Grid Decoration -->
-  <g opacity="0.18" fill="url(#accentGrad)">
-    <rect x="920" y="128" width="10" height="64" rx="5"/>
-    <rect x="942" y="96" width="10" height="128" rx="5"/>
-    <rect x="964" y="68" width="10" height="184" rx="5"/>
-    <rect x="986" y="106" width="10" height="108" rx="5"/>
-    <rect x="1008" y="80" width="10" height="160" rx="5"/>
-    <rect x="1030" y="116" width="10" height="88" rx="5"/>
-    <rect x="1052" y="92" width="10" height="136" rx="5"/>
-    <rect x="1074" y="130" width="10" height="60" rx="5"/>
-    <rect x="1096" y="112" width="10" height="96" rx="5"/>
-    <rect x="1118" y="140" width="10" height="40" rx="5"/>
-  </g>
+  <rect width="1200" height="360" rx="22" fill="url(#bgGrad)"/>
+  <rect width="1200" height="360" rx="22" fill="url(#glowLeft)"/>
+  <rect width="1200" height="360" rx="22" fill="url(#glowRight)"/>
+  <rect x="1.5" y="1.5" width="1197" height="357" rx="21" fill="none" stroke="#243247" stroke-width="2"/>
 
   <!-- Brand Mark -->
-  <g transform="translate(76, 84)">
-    <rect width="144" height="144" rx="32" fill="#151D2B" stroke="url(#accentGrad)" stroke-width="3"/>
-    <rect x="28" y="58" width="12" height="28" rx="6" fill="url(#accentGrad)"/>
-    <rect x="48" y="40" width="12" height="64" rx="6" fill="url(#accentGrad)"/>
-    <rect x="68" y="24" width="12" height="96" rx="6" fill="url(#accentGrad)"/>
-    <rect x="88" y="44" width="12" height="56" rx="6" fill="url(#accentGrad)"/>
-    <rect x="108" y="60" width="12" height="24" rx="6" fill="url(#accentGrad)"/>
+  <g transform="translate(56, 62)">
+    <rect width="128" height="128" rx="28" fill="#151D2B" stroke="url(#accentGrad)" stroke-width="3"/>
+    <rect x="24" y="52" width="11" height="24" rx="5.5" fill="url(#accentGrad)"/>
+    <rect x="42" y="34" width="11" height="60" rx="5.5" fill="url(#accentGrad)"/>
+    <rect x="60" y="20" width="11" height="88" rx="5.5" fill="url(#accentGrad)"/>
+    <rect x="78" y="38" width="11" height="52" rx="5.5" fill="url(#accentGrad)"/>
+    <rect x="96" y="54" width="11" height="20" rx="5.5" fill="url(#accentGrad)"/>
   </g>
 
   <!-- Title & Tagline -->
-  <text x="254" y="138" fill="#F8FAFC" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="58" font-weight="800" letter-spacing="-1">
+  <text x="212" y="112" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="52" font-weight="800" letter-spacing="-1">
     ANT STUDYO
   </text>
-  <text x="256" y="182" fill="#06B6D4" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="22" font-weight="600">
-    Free, Local-First Open-Source Alternatives to Paid Tools
+  <rect x="556" y="76" width="176" height="32" rx="16" fill="#064E3B" stroke="#22C55E" stroke-width="1.5"/>
+  <text x="644" y="97" text-anchor="middle" fill="#86EFAC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">
+    100% FREE &amp; OFFLINE
   </text>
-  <text x="256" y="218" fill="#94A3B8" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="16" font-weight="400">
-    Zero Subscriptions • Zero Cloud Lock-in • Zero Ads • Privacy-First Desktop &amp; Localhost Web Apps
+
+  <text x="214" y="152" fill="#38BDF8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="700">
+    Open-Source Local Alternatives to Paid Software &amp; Ad-Riddled Websites
   </text>
+  <text x="214" y="184" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="400">
+    No Subscriptions • No Cloud Uploads • No Watermarks • No Accounts • English &amp; Türkçe Built-In
+  </text>
+
+  <!-- App Pills Row -->
+  <g transform="translate(56, 224)">
+    <!-- Pill 1: Ant PDF Studio -->
+    <rect x="0" y="0" width="352" height="96" rx="14" fill="#151F32" stroke="#22C55E" stroke-width="1.8"/>
+    <rect x="16" y="14" width="112" height="22" rx="11" fill="#14532D"/>
+    <text x="72" y="29" text-anchor="middle" fill="#86EFAC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">READY • v1.1.0</text>
+    <text x="16" y="58" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="800">Ant PDF Studio</text>
+    <text x="16" y="80" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12.5">Edit PDFs, UYAP .udf, DOCX, OCR — Replaces Adobe</text>
+
+    <!-- Pill 2: Ant Audio Converter -->
+    <rect x="370" y="0" width="352" height="96" rx="14" fill="#151F32" stroke="#06B6D4" stroke-width="1.8"/>
+    <rect x="386" y="14" width="112" height="22" rx="11" fill="#164E63"/>
+    <text x="442" y="29" text-anchor="middle" fill="#67E8F9" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">READY • v1.2.0</text>
+    <text x="386" y="58" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="800">Ant Audio Converter</text>
+    <text x="386" y="80" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12.5">YouTube MP3/4K MP4, Car USB, FFmpeg Studio</text>
+
+    <!-- Pill 3: Upcoming Apps -->
+    <rect x="740" y="0" width="348" height="96" rx="14" fill="#151F32" stroke="#7C3AED" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <rect x="756" y="14" width="136" height="22" rx="11" fill="#3B0764"/>
+    <text x="824" y="29" text-anchor="middle" fill="#D8B4FE" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">SPECS PUBLISHED</text>
+    <text x="756" y="58" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="800">Image Forge • DevBox • FileDrop</text>
+    <text x="756" y="80" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12.5">TinyPNG/Remove.bg, JWT/JSON, LAN AirDrop/Loom</text>
+  </g>
 </svg>

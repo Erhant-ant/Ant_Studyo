@@ -1,100 +1,183 @@
-# Ant PDF Studio
+<div align="center">
+  <h1>Ant PDF Studio</h1>
+  <p>
+    <strong>Free, 100% Offline Adobe Acrobat Pro Alternative • Direct In-Place PDF Text &amp; Table Editor • Turkish UYAP (<code>.udf</code>) Viewer, Editor &amp; Converter • Word DOCX Studio • Offline TR+EN OCR</strong>
+  </p>
 
-**Offline-first professional PDF editing, Word-compatible document authoring, and academic research workspace — built first as a Microsoft Edge Manifest V3 extension and architected for Chrome, Firefox, and standalone desktop apps.**
+  <p>
+    <a href="README.md"><strong>🇬🇧 English (Primary)</strong></a>
+    &nbsp;|&nbsp;
+    <a href="README.tr.md">🇹🇷 Türkçe</a>
+    &nbsp;|&nbsp;
+    <a href="../../README.md">🏠 Back to Ant_Studyo Suite</a>
+  </p>
 
-> **Centralized Brand Configuration:** The temporary product name **Ant PDF Studio** is managed centrally in [`src/config/brand.ts`](src/config/brand.ts) and can be updated across the entire application from one location.
-
----
-
-## Core Principles
-
-- **100% Offline-First:** Core viewing, text extraction, editing, DOCX/PDF export, citation formatting, and PDF manipulation run completely on your device.
-- **Zero Subscriptions & Zero Mandatory Accounts:** No sign-in walls, no telemetry, no unauthorized document uploads.
-- **Honest Engineering:** Every button, menu item, and format capability exposed in the UI genuinely works. Planned roadmap features are clearly marked in [`ROADMAP.md`](ROADMAP.md) and [`FORMAT_SUPPORT_MATRIX.md`](FORMAT_SUPPORT_MATRIX.md) rather than faked.
-- **Data Safety First:** Continuous debounced auto-save to IndexedDB, version snapshots, soft-delete trash recovery, crash recovery, non-destructive PDF operations, and portable `.antstudio.zip` workspace backups.
-- **Full Turkish (`tr-TR`) & English (`en-US`) Support:** Built-in i18n with Turkish `I / İ / ı / i` locale-aware search, Unicode Turkish PDF font embedding, and RTL-ready layout tokens.
-
----
-
-## Key Capabilities (Current Release `v1.1.0` — Direct In-Place PDF Editing, UYAP `.udf` & Phases 0–8 Production Release)
-
-1. **Virtualized Multi-Tab PDF & Document Viewer (`pdfjs-dist`):**
-   - Multi-tab viewing, drag-and-drop, File System Access API + fallback picker.
-   - Viewport-virtualized lazy canvas rendering for smooth performance on 500–1,000+ page documents.
-   - Zoom, Fit Width/Page, Single/Two-Page/Continuous Scroll, Rotate, Presentation Mode, Night Reading Mode.
-   - Full-text search (case-sensitive, whole-word, Turkish locale folding) with match list & jump-to-highlight.
-   - Rectangular Area Selection tool (extract crisp image snippet or coordinate-clustered editable table directly into the editor).
-2. **Research & Bidirectional Text Transfer System (Core Differentiator):**
-   - Floating Quick-Action Selection Menu on PDF text selection.
-   - **Smart Text Cleaning Engine:** Fixes broken PDF line wraps, rejoins hyphenated words (EN & TR), reconstructs multi-column reading order, strips headers/footers/page numbers, preserves Turkish Unicode, with toggleable side-by-side Original vs. Cleaned diff preview.
-   - **Verified Metadata Extraction (Zero Fabrication):** Reads PDF Info/XMP + heuristic DOI/ISBN/Year extraction, clearly distinguishes auto-detected vs. verified fields, never invents missing metadata.
-   - **Bidirectional Source Backlinks:** Clicking any transferred quote/citation in the right editor immediately opens the source PDF, navigates to the exact page, and highlights the exact bounding-box region—with source file relocation if moved.
-   - **Citations & Reference Exchange:** APA 7, MLA, Chicago, Harvard, IEEE, Vancouver formatters + BibTeX (`.bib`), RIS (`.ris`), CSL-JSON import/export.
-   - **Local Read Aloud & EN-TR Vocabulary Deck:** Offline Web Speech API narration + personal flashcard glossary with CSV/Anki TSV export.
-3. **Word-Like Rich Document Editor (`Tiptap` / `ProseMirror`):**
-   - Headings, fonts, sizes, bold/italic/underline/strike, sub/superscript, colors, highlight, alignment, spacing, lists, editable tables, images, links, footnotes, auto Table of Contents, Bibliography generator, Find & Replace, Page Setup (A4/A5/Letter), Split/Fullscreen/Focus/Paginated modes.
-   - **True Editable DOCX Export & Import:** Generates genuine editable Word `.docx` files (never rasterized page images!) and imports `.docx` with an explicit Conversion Report flagging unsupported Word constructs.
-   - **Unicode-Safe PDF Export (`pdf-lib` + `@pdf-lib/fontkit`):** Embeds full unsubsetted Noto Sans TTF so Turkish characters render and search accurately.
-   - **Extended Format Interoperability (Phase 4):** Native client-side **Turkish UYAP `.udf`** (`format_id="1.8"`) read/edit/export (with `sign.sgn` e-İmza detection & cross-export to `.udf`/`.pdf`/`.docx`/`.odt`/`.rtf`/`.epub`/`.html`/`.md`/`.txt`), `.odt` import/export, DRM-free sanitized `.epub` reader & EPUB 3 export, Unicode Turkish `.rtf` export, `.csv`/`.tsv` and multi-sheet `.xlsx` editable table import, and `.pptx` slide & speaker notes reader.
-4. **Direct In-Place PDF Content Editing & Non-Destructive PDF Tools:**
-   - **Direct In-Place PDF Editor (`Edit PDF` / `PDF Düzenle`):** Edit, move, or delete existing PDF text directly in place without converting to DOCX—rewriting real PDF `/Contents` (`BT..ET`/`Tj`/`TJ`) streams with embedded Unicode Turkish Noto Sans (transparently disclosing opaque Form XObjects/raster scans), plus adding new text blocks, editable PDF tables, PNG/JPEG images, and full-PDF Find & Replace.
-   - Merge PDFs, Split/Extract Page Ranges, Delete/Duplicate/Insert Blank/Rotate/Reorder pages, Page Numbers, Headers/Footers, Text Watermark, plus **Phase 3B Advanced Page Tools** (Odd/Even split, 2-Up landscape imposition, Book two-page spread splitter, Blank & Duplicate page detector).
-   - Metadata Inspector/Editor & Privacy Metadata Sanitizer; Security Inspector checking for PDF JavaScript, attachments, and external links.
-5. **100% Offline TR+EN OCR Studio & Searchable PDF (Phase 5):**
-   - Bundled local `tesseract.js` v7 WASM worker + Turkish (`tur`) & English (`eng`) LSTM traineddata (zero CDN downloads, strict MV3 CSP compliant).
-   - Pure Canvas scan preprocessing (contrast stretch, shadow normalization, 3×3 median denoise, Otsu binarization, auto-deskew), pause/resume/cancel, per-word confidence verification editor flagging `< 75%` words, automatic table detection, invisible-layer **Searchable PDF** creation, and DOCX/Editor transfer.
-6. **Academic Research Suite (Phase 6):**
-   - **Literature Review Matrix:** 13 default academic columns, add/delete/reorder columns, direct PDF-to-cell transfer, clickable PDF backlinks, and exports to **XLSX**, **CSV**, **DOCX**, **PDF**, and **JSON**.
-   - **Visual Research Board:** Infinite zoomable concept & quote canvas with draggable cards, clickable PDF quote backlinks, labeled SVG arrows, and PNG/PDF export.
-   - **Multi-Document Comparison:** Side-by-side synchronized diff (PDF↔PDF, PDF↔DOCX, PDF↔Draft) with word/line statistics and Markdown report export.
-   - **Local Multi-Folder Full-Text Search:** User-permitted local folder indexing in IndexedDB with instant Turkish (`I/İ/ı/i`) search, file-type, and author filters.
-7. **Professional PDF Forms, Signatures, Verified Physical Redaction, Batch Queue & Opt-In AI (Phase 7):**
-   - **Interactive AcroForms:** Inspect, validate required fields, fill, flatten to non-editable PDF, export CSV, and create new form fields (text, checkbox, dropdown, radio, date, signature box).
-   - **Visual Signatures & ECDSA P-256 Integrity Seal:** Draw/upload/type visual signatures + offline WebCrypto ECDSA P-256 / SHA-256 tamper-detection seal (explicitly distinguished from legally qualified 5070 e-İmza / eIDAS QES).
-   - **Verified Physical Redaction & PII Scanner:** Scans T.C. Kimlik (official checksum), TR IBAN, email, phone, Luhn card & custom terms; physically rasterizes black masks, strips underlying text streams/metadata, and runs a post-redaction PDF.js + binary leak audit.
-   - **Concurrent Batch Queue Manager:** Non-destructive multi-PDF queue (1–4 workers, pause/resume/cancel, retry failed, ZIP output).
-   - **Strictly Opt-In AI Assistant:** Disabled by default; supports local Ollama/LM Studio and optional cloud APIs with AES-GCM-256 PBKDF2 key encryption, prompt-injection delimiters, and mandatory per-action consent.
-8. **Production Optimization, Accessibility & Multi-Platform Packaging (Phase 8):**
-   - Modular code-splitting & lazy dialogs (-91% startup JS chunk), `2.25 ms` 500-document Turkish local search, live WCAG 2.2 AA Edge accessibility audit, automated Edge/Chrome/Firefox MV3 release packaging (`npm run package:all`), and Tauri v2 desktop configuration (`desktop/tauri.conf.json`).
+  <p>
+    <img src="https://img.shields.io/badge/Version-v1.1.0-22C55E?style=for-the-badge" alt="Version v1.1.0" />
+    <img src="https://img.shields.io/badge/Offline-100%25%20Local-0EA5E9?style=for-the-badge" alt="100% Offline" />
+    <img src="https://img.shields.io/badge/Browser-Edge%20%7C%20Chrome%20%7C%20Firefox%20MV3-7C3AED?style=for-the-badge" alt="Edge Chrome Firefox MV3" />
+    <img src="https://img.shields.io/badge/UYAP%20.UDF-Open%20%7C%20Edit%20%7C%20Export-10B981?style=for-the-badge" alt="UYAP UDF Support" />
+    <img src="https://img.shields.io/badge/Tests-68%20Unit%20%2B%2023%20Edge%20E2E-151D2B?style=for-the-badge" alt="68 Unit + 23 Edge E2E Tests" />
+    <img src="https://img.shields.io/badge/Security-0%20CVEs-22C55E?style=for-the-badge" alt="0 CVEs" />
+  </p>
+</div>
 
 ---
 
-## Quick Start
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/store-studio-dark-en.png" alt="Ant PDF Studio Dark Mode English Split Screen" width="100%" />
+      <br/><sub><b>English • Dark Theme</b> — Split PDF Editor + Word DOCX Research Studio</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/store-studio-split-tr.png" alt="Ant PDF Studio Light Mode Turkish Split Screen" width="100%" />
+      <br/><sub><b>Türkçe • Light Theme</b> — Direct PDF Editing, UYAP .UDF &amp; Academic Citations</sub>
+    </td>
+  </tr>
+</table>
 
-```bash
-# Install dependencies
-npm install
+---
 
-# Run local web development studio
-npm run dev
+## 🌟 Why People Switch to Ant PDF Studio
 
-# Build unpacked Microsoft Edge Manifest V3 extension into dist/
-npm run build
+Stop paying monthly subscriptions to **Adobe Acrobat Pro**, **Foxit**, or **Smallpdf**, and stop uploading confidential legal, medical, or academic files to ad-filled websites.
 
-# Run unit, integration, security & round-trip tests
-npm test
+**Ant PDF Studio** runs **100% offline inside your browser** (as a **Microsoft Edge / Chrome / Firefox Manifest V3 extension** or local web app):
 
-# Run real synthetic PDF & 500-doc search benchmarks
-npm run bench
+- ✅ **Edit PDF Text, Tables & Images Directly (No DOCX Conversion!):** Surgically rewrites real PDF `/Contents` (`BT..ET`/`Tj`/`TJ`) streams with full Unicode font embedding — never faked with white rectangles over selectable text.
+- ✅ **Full Turkish UYAP (`.udf`) Support:** Open `.udf` court petitions and official documents, edit text/styles/tables freely, detect `sign.sgn` electronic signatures automatically, and export back to genuine `.udf` (`format_id="1.8"`) OR to `.pdf`, `.docx`, `.odt`, `.rtf`, `.epub`, `.html`, `.md`, `.txt`.
+- ✅ **100% Offline OCR (Turkish + English):** Bundled local `tesseract.js` WASM engine turns scanned PDFs and photos into searchable PDFs with zero internet connection.
+- ✅ **Zero Subscriptions • Zero Accounts • Zero Watermarks • Zero Cloud Uploads.**
 
-# Generate verified Edge, Chrome & Firefox MV3 store ZIP packages + SHA256SUMS
-npm run package:all
+---
+
+## 🖼️ Visual How-To Guide (Anyone Can Use It!)
+
+<div align="center">
+  <img src="docs/assets/ant-pdf-studio-workflow-en.svg" alt="Ant PDF Studio 3 Everyday Visual Workflows" width="100%" />
+</div>
+
+---
+
+## 📊 Comparison: Ant PDF Studio vs. Paid & Online PDF Tools
+
+| Feature | **Ant PDF Studio (Free)** | Adobe Acrobat Pro (Paid) | Smallpdf / iLovePDF (Online) | UYAP Editor (Java) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Price & Subscription** | **\$0 Forever (Open Source)** | Paid Monthly Subscription | Freemium / Daily Limits | Free (Java Required) |
+| **100% Offline (Files Stay on Your PC)** | ✅ Yes | ✅ Yes | ❌ Cloud Uploads | ✅ Yes |
+| **Edit Existing PDF Text & Tables Directly** | ✅ Yes (Real Stream Rewrite) | ✅ Yes | ⚠️ Limited / Watermark | ❌ No |
+| **Open, Edit & Convert UYAP `.udf` Files** | ✅ Yes (`.udf`, `.pdf`, `.docx`, etc.) | ❌ No | ❌ No | ✅ `.udf` Only (Requires Java) |
+| **Offline TR + EN OCR (Searchable PDF)** | ✅ Yes (Local WASM) | ✅ Paid Only | ⚠️ Paid / Cloud | ❌ No |
+| **Word-Like Split Editor & Clickable Citations** | ✅ Yes (APA/MLA/IEEE + DOCX) | ❌ No | ❌ No | ❌ No |
+| **Verified Physical Redaction + PII Scanner** | ✅ Yes (T.C. Kimlik, IBAN, Cards) | ✅ Paid Only | ❌ No | ❌ No |
+| **Zero Ads, Zero Watermarks, Zero Sign-In** | ✅ Yes | ❌ Account Required | ❌ Ads & Limits | ✅ Yes |
+
+---
+
+## 🚀 Easy Installation Guide (2 Minutes — No Coding Skills Needed!)
+
+```mermaid
+flowchart LR
+    A["1. Install Node.js 20+<br/>(Free official installer)"] --> B["2. Download Ant_Studyo<br/>(ZIP or git clone)"]
+    B --> C{"Choose how you want<br/>to open it"}
+    C --> D["Option A: Browser Extension<br/>npm install → npm run build<br/>Load dist/ in Edge/Chrome"]
+    C --> E["Option B: Instant Web App<br/>npm install → npm run dev<br/>Open localhost:5173"]
 ```
 
-To load the unpacked extension into Microsoft Edge, follow [`EDGE_INSTALLATION.md`](EDGE_INSTALLATION.md). For Chrome, Firefox MV3, and Tauri v2 desktop builds, see [`MULTI_PLATFORM_PACKAGING.md`](MULTI_PLATFORM_PACKAGING.md).
+### Step-by-Step Instructions
+
+1. **Install [Node.js 20+](https://nodejs.org/)** *(one-time free installer — click Next → Next → Finish)*.
+2. **Download the project:** Click the green **`<> Code → Download ZIP`** button on GitHub (and extract it), **OR** run:
+   ```powershell
+   git clone https://github.com/Erhant-ant/Ant_Studyo.git
+   ```
+3. **Open a Terminal / PowerShell** inside `apps/ant-pdf-studio` and run:
+
+#### Option A — Run Immediately in Any Browser (`http://localhost:5173`)
+```powershell
+cd Ant_Studyo\apps\ant-pdf-studio
+npm install
+npm run dev
+```
+Open **`http://localhost:5173`** in Microsoft Edge, Chrome, or Firefox. Drag and drop any `.pdf` or `.udf` file!
+
+#### Option B — Install Permanently as a Browser Extension (Edge / Chrome — Works With 1 Click Forever!)
+```powershell
+cd Ant_Studyo\apps\ant-pdf-studio
+npm install
+npm run build
+```
+1. Open **`edge://extensions`** (in Microsoft Edge) or **`chrome://extensions`** (in Chrome).
+2. Switch **Developer mode** to **ON**.
+3. Click **Load unpacked** and select the **`dist`** folder inside `apps/ant-pdf-studio`.
+4. Pin **Ant PDF Studio** to your toolbar — click it anytime with **no terminal and no internet needed**!
+
+*(For Chrome/Firefox MV3 release ZIPs run `npm run package:all`; see [`EDGE_INSTALLATION.md`](EDGE_INSTALLATION.md) and [`MULTI_PLATFORM_PACKAGING.md`](MULTI_PLATFORM_PACKAGING.md).)*
 
 ---
 
-## Project Documentation Map
+## 📖 Quick Everyday Guides
 
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — System design, data flows, and ADRs (`docs/adr/`)
-- [`docs/COMPETITOR_ANALYSIS.md`](docs/COMPETITOR_ANALYSIS.md) — 19-product competitor research & feature matrix
-- [`ROADMAP.md`](ROADMAP.md) — Phased delivery plan (Phases 0–8) & acceptance criteria
-- [`FEATURES.md`](FEATURES.md) — Honest inventory of implemented vs. planned capabilities
-- [`FORMAT_SUPPORT_MATRIX.md`](FORMAT_SUPPORT_MATRIX.md) — Per-format capability matrix (10 dimensions)
-- [`SECURITY.md`](SECURITY.md) / [`PRIVACY.md`](PRIVACY.md) / [`THREAT_MODEL.md`](THREAT_MODEL.md) — Security controls, privacy guarantees & threat model
-- [`TEST_PLAN.md`](TEST_PLAN.md) & [`PERFORMANCE.md`](PERFORMANCE.md) — Verification suite & measured hardware benchmarks
-- [`DEVELOPMENT_STATUS.md`](DEVELOPMENT_STATUS.md) & [`CHANGELOG.md`](CHANGELOG.md) — Live progress report & change history
-- [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) — Audited open-source dependency license register
-- [`USER_GUIDE_TR.md`](USER_GUIDE_TR.md) & [`USER_GUIDE_EN.md`](USER_GUIDE_EN.md) — User guides in Turkish and English
-- [`EDGE_INSTALLATION.md`](EDGE_INSTALLATION.md) & [`CHROMEWEBSTORE.md`](CHROMEWEBSTORE.md) — Extension loading & store readiness
+### ✏️ 1. How to Edit Text, Tables & Images Directly Inside a PDF
+1. Drag and drop your `.pdf` file onto the Ant PDF Studio window.
+2. Click **`Edit PDF`** in the PDF viewer toolbar (or **`Edit → Edit PDF Content`**).
+3. **Click any line of text or table cell** directly on the PDF page to type new text, change size/bold/color, drag the handle to move it, or click the trash icon to delete it.
+4. Click **`+ Text`**, **`+ Table`**, **`+ Image`**, or **`PDF Find & Replace`** to insert new objects or replace words across every page.
+5. Click **`Apply to PDF`** (updates live) or **`Apply & Download`** (saves a clean non-destructive `-duzenlenmis.pdf` copy without touching your original file!).
+
+### ⚖️ 2. How to Open, Edit & Convert Turkish UYAP (`.udf`) Files
+1. Drag and drop any `.udf` file (court petitions, decisions, contracts) into Ant PDF Studio — **no Java installation required!**
+2. If the file carries an electronic signature (`sign.sgn`), Ant PDF Studio automatically alerts you that saving edits produces an unsigned copy (which must be re-signed via UYAP for official submission).
+3. Edit paragraphs, headings, bold/italic/underline styles, alignments, and merged tables cleanly in the Word-like editor.
+4. Export to **any format** under **`File`**:
+   - **`Export as UYAP UDF (.udf)`** *(genuine `format_id="1.8"` compatible with UYAP Editor)*
+   - **`Export as PDF (.pdf)`** *(embedded Turkish Unicode Noto Sans)*
+   - **`Export as Word (.docx)`**, **`.odt`**, **`.rtf`**, **`.epub`**, **`.html`**, **`.md`**, or **`.txt`**.
+
+### 🎓 3. Academic Research, Offline OCR & Pro PDF Tools
+- **Bidirectional Quote Transfer:** Highlight PDF text → Smart Text Cleaner fixes broken lines & hyphenation → 1-click transfer to the Right Word Editor with APA 7 / MLA / Chicago / Harvard / IEEE / Vancouver citation → **click the citation badge anytime to jump back to the exact PDF page & highlighted coordinates!**
+- **Offline TR + EN OCR (`Tools → Offline OCR`):** Convert scanned PDFs or photos into selectable **Searchable PDFs** or editable **DOCX** completely offline.
+- **Page, Form & Security Tools:** Merge/Split/Rotate/Reorder, Odd/Even, 2-Up, Book Spreads, Blank/Duplicate detector, AcroForms (fill/create/flatten), Visual + ECDSA P-256 tamper-detection seal, Verified Physical Redaction + PII scanner (T.C. Kimlik, IBAN, cards), Batch Queue Manager, and Strictly Opt-In AI Assistant (disabled by default).
+
+---
+
+## ❓ Frequently Asked Questions (FAQ)
+
+<details>
+<summary><b>Does "Edit PDF" really change the PDF text, or does it just draw a white box on top?</b></summary>
+<br/>
+It <b>genuinely rewrites the real PDF <code>/Contents</code> stream</b> (<code>BT..ET</code>, <code>Tj</code>/<code>TJ</code>/<code>'</code>/<code>"</code>) — the old text is physically excised from the PDF stream and replaced with real searchable Unicode text (verified by automated PDF.js text-extraction tests!). If a page contains an opaque Form XObject or scanned raster image where stream excision isn't possible, Ant PDF Studio transparently reports it instead of hiding it.
+</details>
+
+<details>
+<summary><b>Can I open UYAP <code>.udf</code> files on Windows, macOS, or Linux without installing Java?</b></summary>
+<br/>
+<b>Yes!</b> Ant PDF Studio parses and writes native UYAP <code>format_id="1.8"</code> ZIP/XML archives directly inside your browser using TypeScript — zero Java runtime needed.
+</details>
+
+<details>
+<summary><b>Does Ant PDF Studio work with Turkish characters (<code>ğ, ü, ş, ı, İ, ö, ç</code>)?</b></summary>
+<br/>
+<b>100% native support.</b> Full Turkish <code>I/İ/ı/i</code> case-aware search, bundled unsubsetted Noto Sans Unicode PDF font embedding, offline Turkish Tesseract OCR model, and complete Turkish + English runtime UI switching.
+</details>
+
+<details>
+<summary><b>Are my original PDF or UYAP files overwritten?</b></summary>
+<br/>
+<b>Never.</b> All operations are strictly non-destructive and always produce a verified new output file while preserving your original file untouched.
+</details>
+
+---
+
+## 🛠️ Developer Verification Commands
+
+```powershell
+npm run typecheck   # Strict TypeScript check (0 errors)
+npm test            # 68/68 Vitest unit, security, PDF stream & UYAP .udf tests
+npm run build       # Production MV3 bundle into dist/
+npm run test:e2e    # 23/23 live Microsoft Edge E2E checks (OCR, PDF Edit, UYAP, High-DPI, WCAG)
+npm run package:all # Build verified Edge, Chrome & Firefox MV3 store ZIPs + SHA256SUMS
+```
+
+> **Centralized Brand Configuration:** The product name is managed in one file ([`src/config/brand.ts`](src/config/brand.ts)). Full documentation map: [`FEATURES.md`](FEATURES.md) • [`FORMAT_SUPPORT_MATRIX.md`](FORMAT_SUPPORT_MATRIX.md) • [`ARCHITECTURE.md`](ARCHITECTURE.md) • [`SECURITY.md`](SECURITY.md) • [`PRIVACY.md`](PRIVACY.md) • [`USER_GUIDE_EN.md`](USER_GUIDE_EN.md) • [`USER_GUIDE_TR.md`](USER_GUIDE_TR.md) • [`CHANGELOG.md`](CHANGELOG.md).

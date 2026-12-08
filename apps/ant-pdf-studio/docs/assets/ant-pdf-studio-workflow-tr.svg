@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 450" width="1160" height="450" role="img" aria-label="Ant PDF Studio Nasıl Kullanılır — Görsel Rehber">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#131D31"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1160" height="450" rx="18" fill="url(#bg)" stroke="#243247" stroke-width="2"/>
+  <text x="36" y="46" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="23" font-weight="800">
+    Ant PDF Studio — Görsel Kullanım Rehberi (3 Temel İş Akışı)
+  </text>
+  <text x="36" y="68" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13.5">
+    Öğrenciler, avukatlar, öğretmenler, akademisyenler ve günlük kullanıcılar için — %100 ücretsiz ve çevrim dışı
+  </text>
+
+  <!-- Row 1: Direct PDF Editing -->
+  <rect x="30" y="88" width="1100" height="106" rx="14" fill="#111B2E" stroke="#1D4ED8" stroke-width="1.5"/>
+  <rect x="44" y="100" width="330" height="22" rx="11" fill="#1E3A8A"/>
+  <text x="209" y="115" text-anchor="middle" fill="#93C5FD" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700">
+    1. PDF İÇİNDEKİ YAZI VE TABLOLARI DOĞRUDAN DEĞİŞTİR
+  </text>
+
+  <g transform="translate(44, 130)">
+    <rect width="234" height="52" rx="8" fill="#192742" stroke="#334E7B"/>
+    <text x="14" y="22" fill="#60A5FA" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="800">ADIM 1 • PDF YÜKLE</text>
+    <text x="14" y="40" fill="#E2E8F0" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">PDF dosyanı sürükle bırak</text>
+  </g>
+  <path d="M284 156 L306 156 M299 150 L306 156 L299 162" fill="none" stroke="#60A5FA" stroke-width="2.2" stroke-linecap="round"/>
+
+  <g transform="translate(312, 130)">
+    <rect width="252" height="52" rx="8" fill="#192742" stroke="#334E7B"/>
+    <text x="14" y="22" fill="#60A5FA" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="800">ADIM 2 • "PDF DÜZENLE"</text>
+    <text x="14" y="40" fill="#E2E8F0" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">Sayfadaki her satır tıklanabilir olur</text>
+  </g>
+  <path d="M570 156 L592 156 M585 150 L592 156 L585 162" fill="none" stroke="#60A5FA" stroke-width="2.2" stroke-linecap="round"/>
+
+  <g transform="translate(598, 130)">
+    <rect width="256" height="52" rx="8" fill="#192742" stroke="#334E7B"/>
+    <text x="14" y="22" fill="#60A5FA" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="800">ADIM 3 • DEĞİŞTİR / EKLE</text>
+    <text x="14" y="40" fill="#E2E8F0" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">Yazı düzelt, tablo/resim ekle, bul-değiştir</text>
+  </g>
+  <path d="M860 156 L882 156 M875 150 L882 156 L875 162" fill="none" stroke="#60A5FA" stroke-width="2.2" stroke-linecap="round"/>
+
+  <g transform="translate(888, 130)">
+    <rect width="228" height="52" rx="8" fill="#15324D" stroke="#38BDF8" stroke-width="1.5"/>
+    <text x="14" y="22" fill="#7DD3FC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="800">ADIM 4 • UYGULA &amp; İNDİR</text>
+    <text x="14" y="40" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">Gerçek düzenlenmiş .PDF indir</text>
+  </g>
+
+  <!-- Row 2: UYAP .udf Support -->
+  <rect x="30" y="208" width="1100" height="106" rx="14" fill="#111B2E" stroke="#15803D" stroke-width="1.5"/>
+  <rect x="44" y="220" width="332" height="22" rx="11" fill="#14532D"/>
+  <text x="210" y="235" text-anchor="middle" fill="#86EFAC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700">
+    2. UYAP (.UDF) DOSYALARINI AÇ, DÜZENLE VE ÇEVİR
+  </text>
+
+  <g transform="translate(44, 250)">
+    <rect width="234" height="52" rx="8" fill="#182B2B" stroke="#2B5B4A"/>
+    <text x="14" y="22" fill="#4ADE80" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="800">ADIM 1 • .UDF SÜRÜKLE</text>
+    <text x="14" y="40" fill="#E2E8F0" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">UYAP dilekçe ve kararını aç</text>
+  </g>
+  <path d="M284 276 L306 276 M299 270 L306 276 L299 282" fill="none" stroke="#4ADE80" stroke-width="2.2" stroke-linecap="round"/>
+
+  <g transform="translate(312, 250)">
+    <rect width="252" height="52" rx="8" fill="#182B2B" stroke="#2B5B4A"/>
+    <text x="14" y="22" fill="#4ADE80" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="800">ADIM 2 • e-İMZA KONTROLÜ</text>
+    <text x="14" y="40" fill="#E2E8F0" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">sign.sgn algılar, tabloları korur</text>
+  </g>
+  <path d="M570 276 L592 276 M585 270 L592 276 L585 282" fill="none" stroke="#4ADE80" stroke-width="2.2" stroke-linecap="round"/>
+
+  <g transform="translate(598, 250)">
+    <rect width="256" height="52" rx="8" fill="#182B2B" stroke="#2B5B4A"/>
+    <text x="14" y="22" fill="#4ADE80" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="800">ADIM 3 • WORD GİBİ DÜZENLE</text>
+    <text x="14" y="40" fill="#E2E8F0" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">Metin, hizalama, stil ve tablo değiştir</text>
+  </g>
+  <path d="M860 276 L882 276 M875 270 L882 276 L875 282" fill="none" stroke="#4ADE80" stroke-width="2.2" stroke-linecap="round"/>
+
+  <g transform="translate(888, 250)">
+    <rect width="228" height="52" rx="8" fill="#123828" stroke="#22C55E" stroke-width="1.5"/>
+    <text x="14" y="22" fill="#86EFAC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="800">ADIM 4 • İSTEDİĞİN FORMAT</text>
+    <text x="14" y="40" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">.UDF • .PDF • .DOCX • .ODT • .RTF</text>
+  </g>
+
+  <!-- Row 3: Academic Research & OCR -->
+  <rect x="30" y="328" width="1100" height="104" rx="14" fill="#111B2E" stroke="#7C3AED" stroke-width="1.5"/>
+  <rect x="44" y="340" width="372" height="22" rx="11" fill="#3B0764"/>
+  <text x="230" y="355" text-anchor="middle" fill="#D8B4FE" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700">
+    3. AKADEMİK ARAŞTIRMA, ÇEVRİM DIŞI OCR VE KAYNAK BAĞI
+  </text>
+
+  <g transform="translate(44, 370)">
+    <rect width="234" height="50" rx="8" fill="#211A3A" stroke="#5B3A99"/>
+    <text x="14" y="21" fill="#C084FC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="800">METİN SEÇ VEYA OCR YAP</text>
+    <text x="14" y="39" fill="#E2E8F0" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">PDF'den seç veya taramayı okut</text>
+  </g>
+  <path d="M284 395 L306 395 M299 389 L306 395 L299 401" fill="none" stroke="#C084FC" stroke-width="2.2" stroke-linecap="round"/>
+
+  <g transform="translate(312, 370)">
+    <rect width="252" height="50" rx="8" fill="#211A3A" stroke="#5B3A99"/>
+    <text x="14" y="21" fill="#C084FC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="800">AKILLI METİN TEMİZLEME</text>
+    <text x="14" y="39" fill="#E2E8F0" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">Kırık satır ve tireleri otomatik düzeltir</text>
+  </g>
+  <path d="M570 395 L592 395 M585 389 L592 395 L585 401" fill="none" stroke="#C084FC" stroke-width="2.2" stroke-linecap="round"/>
+
+  <g transform="translate(598, 370)">
+    <rect width="256" height="50" rx="8" fill="#211A3A" stroke="#5B3A99"/>
+    <text x="14" y="21" fill="#C084FC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="800">SAĞ EDİTÖRE AKTAR</text>
+    <text x="14" y="39" fill="#E2E8F0" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">APA / MLA / IEEE kaynak etiketi ekler</text>
+  </g>
+  <path d="M860 395 L882 395 M875 389 L882 395 L875 401" fill="none" stroke="#C084FC" stroke-width="2.2" stroke-linecap="round"/>
+
+  <g transform="translate(888, 370)">
+    <rect width="228" height="50" rx="8" fill="#2D1B54" stroke="#A855F7" stroke-width="1.5"/>
+    <text x="14" y="21" fill="#E9D5FF" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="800">TIKLA, KAYNAĞA DÖN!</text>
+    <text x="14" y="39" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">Tam sayfa ve satıra anında atlar</text>
+  </g>
+</svg>

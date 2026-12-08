@@ -4,9 +4,18 @@ Ant Studyo's mission is to provide **zero-cost, zero-telemetry, 100% local open-
 
 ---
 
-## Released Apps
+## Released Production Apps
 
-### ✅ 1. `ant-audio-converter` (`v1.2.0`)
+### ✅ 1. `ant-pdf-studio` (`v1.1.0`)
+- **Replaces:** Adobe Acrobat Pro, Foxit PDF Editor, Smallpdf, iLovePDF, ABBYY FineReader, UYAP Document Editor (`.udf` viewer/converter), paid academic PDF workspaces.
+- **Location:** [`apps/ant-pdf-studio`](../apps/ant-pdf-studio/)
+- **Key Highlights:**
+  - **Direct In-Place PDF Content Editing:** Edit, move, or delete existing PDF text directly in real `/Contents` streams (no DOCX conversion, no white-box fakery), add new text blocks, editable PDF tables, PNG/JPG images, and run PDF-wide Find & Replace.
+  - **Full Turkish UYAP (`.udf`) Support:** Open, edit, and export Ministry of Justice UYAP `.udf` (`format_id="1.8"`) files with `sign.sgn` e-İmza detection and 1-click export back to `.udf` or to `.pdf`, `.docx`, `.odt`, `.rtf`, `.epub`, `.html`, `.md`, `.txt`.
+  - **Word-Compatible Authoring & Academic Suite:** True editable `.docx`/`.odt` round-trip, Smart Text Cleaner, clickable bidirectional PDF citations (APA 7, MLA, Chicago, Harvard, IEEE, Vancouver), Literature Review Matrix (XLSX/CSV/DOCX/PDF), Visual Research Board, Document Diff, and 500-doc local folder search.
+  - **Offline TR+EN OCR & Pro Security Tools:** Local WASM Tesseract OCR (Searchable PDF), Interactive AcroForms, Visual + ECDSA P-256 tamper-detection seal, Verified Physical Redaction + PII Scanner (T.C. Kimlik, IBAN, cards), Concurrent Batch Queue, Strictly Opt-In AES-GCM-256 AI Assistant, and Edge/Chrome/Firefox MV3 extension packages.
+
+### ✅ 2. `ant-audio-converter` (`v1.2.0`)
 - **Replaces:** Paid YouTube-to-MP3/MP4 converters, desktop shareware converters, 4K video downloaders, subscription ID3 taggers.
 - **Location:** [`apps/ant-audio-converter`](../apps/ant-audio-converter/)
 - **Key Highlights:** Built-in YouTube discovery & always-on smart word prediction (`Tab` + next-word chaining, protobuf `sp` filters), Video+Audio studio (`MP4`/`MKV`/`WEBM` up to 4K, subtitles, chapters trim), FFmpeg multi-codec audio engine (`MP3` 64–320 CBR/VBR, `WAV`, `FLAC`, `M4A`, `AAC`, `OGG`, `OPUS`), **Car Audio Compatibility**, batch URL/playlist analyzer, WebSocket live queue, HTTP `Range` player, Mutagen metadata editor, Windows FAT32 USB manager with SHA-256 verification.
@@ -14,11 +23,6 @@ Ant Studyo's mission is to provide **zero-cost, zero-telemetry, 100% local open-
 ---
 
 ## Upcoming Apps (Specs Published)
-
-### 🚧 2. `ant-pdf-studio` (`v0.1 Spec`)
-- **Replaces:** Adobe Acrobat Pro, SmallPDF, iLovePDF, DocHub.
-- **Location:** [`apps/ant-pdf-studio`](../apps/ant-pdf-studio/)
-- **Core Capabilities:** Lossless merge/split/page reorder, PDF compression, local Tesseract OCR (Turkish & English), PII permanent redaction, watermark/password protect/unlock (user-known passwords), PDF ↔ PNG/WebP rendering.
 
 ### 🚧 3. `ant-image-forge` (`v0.1 Spec`)
 - **Replaces:** TinyPNG Pro, Remove.bg, CloudConvert Image, Squoosh pro workflows.

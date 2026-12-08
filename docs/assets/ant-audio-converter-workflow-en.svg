@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 280" width="1160" height="280" role="img" aria-label="Ant Audio Converter Visual Guide">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#141F35"/>
+    </linearGradient>
+    <linearGradient id="cGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1160" height="280" rx="18" fill="url(#bg)" stroke="#243247" stroke-width="2"/>
+  <text x="36" y="48" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="23" font-weight="800">
+    Ant Audio Converter — Visual How-To Guide (Zero Ads, Zero Limits)
+  </text>
+  <text x="36" y="72" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14">
+    Convert YouTube links or local files into high-quality MP3 / FLAC / 4K MP4 and copy safely to Car USB drives
+  </text>
+
+  <!-- 4 Cards -->
+  <g transform="translate(36, 102)">
+    <rect width="246" height="146" rx="14" fill="#132036" stroke="#06B6D4" stroke-width="1.5"/>
+    <circle cx="34" cy="34" r="16" fill="url(#cGrad)"/>
+    <text x="34" y="39" text-anchor="middle" fill="#FFF" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="800">1</text>
+    <text x="62" y="39" fill="#67E8F9" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="800">Launch Locally</text>
+    <text x="20" y="76" fill="#E2E8F0" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13">Double-click start.bat</text>
+    <text x="20" y="98" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">Opens automatically in your</text>
+    <text x="20" y="116" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">browser at 127.0.0.1:8765</text>
+  </g>
+  <path d="M288 175 L312 175 M305 168 L312 175 L305 182" fill="none" stroke="#06B6D4" stroke-width="2.5" stroke-linecap="round"/>
+
+  <g transform="translate(318, 102)">
+    <rect width="246" height="146" rx="14" fill="#132036" stroke="#06B6D4" stroke-width="1.5"/>
+    <circle cx="34" cy="34" r="16" fill="url(#cGrad)"/>
+    <text x="34" y="39" text-anchor="middle" fill="#FFF" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="800">2</text>
+    <text x="62" y="39" fill="#67E8F9" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="800">Search or Drop</text>
+    <text x="20" y="76" fill="#E2E8F0" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13">Built-in YouTube search</text>
+    <text x="20" y="98" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">Paste URLs / playlists, or drag</text>
+    <text x="20" y="116" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">local media files (offline!)</text>
+  </g>
+  <path d="M570 175 L594 175 M587 168 L594 175 L587 182" fill="none" stroke="#06B6D4" stroke-width="2.5" stroke-linecap="round"/>
+
+  <g transform="translate(600, 102)">
+    <rect width="246" height="146" rx="14" fill="#132036" stroke="#7C3AED" stroke-width="1.5"/>
+    <circle cx="34" cy="34" r="16" fill="url(#cGrad)"/>
+    <text x="34" y="39" text-anchor="middle" fill="#FFF" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="800">3</text>
+    <text x="62" y="39" fill="#C084FC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="800">Pick Format</text>
+    <text x="20" y="76" fill="#E2E8F0" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13">MP3 320 • FLAC • 4K MP4</text>
+    <text x="20" y="98" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">1-click Car Audio profile, loudnorm,</text>
+    <text x="20" y="116" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">trim, subtitles &amp; cover tags</text>
+  </g>
+  <path d="M852 175 L876 175 M869 168 L876 175 L869 182" fill="none" stroke="#7C3AED" stroke-width="2.5" stroke-linecap="round"/>
+
+  <g transform="translate(882, 102)">
+    <rect width="242" height="146" rx="14" fill="#13293B" stroke="#22C55E" stroke-width="1.8"/>
+    <circle cx="34" cy="34" r="16" fill="#22C55E"/>
+    <text x="34" y="39" text-anchor="middle" fill="#052E16" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="800">4</text>
+    <text x="62" y="39" fill="#86EFAC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="800">Play or USB Sync</text>
+    <text x="20" y="76" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13">Library &amp; Car USB Drive</text>
+    <text x="20" y="98" fill="#CBD5E1" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">Auto-detects USB sticks, FAT32</text>
+    <text x="20" y="116" fill="#CBD5E1" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">safe + SHA-256 verified copy</text>
+  </g>
+</svg>

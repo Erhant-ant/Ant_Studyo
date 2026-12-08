@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 400" width="1160" height="400" role="img" aria-label="Ant Studyo 3 Adımda Kolay Kurulum ve Başlangıç Rehberi">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#141E33"/>
+    </linearGradient>
+    <linearGradient id="pdfGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22C55E"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="audGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1160" height="400" rx="18" fill="url(#bg)" stroke="#243247" stroke-width="2"/>
+
+  <!-- Header -->
+  <text x="40" y="48" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="24" font-weight="800">
+    3 Adımda Kolay Görsel Kurulum — 2 Dakikada Kullanıma Hazır
+  </text>
+  <text x="40" y="72" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14">
+    Üyelik yok • Kredi kartı yok • Reklam yok • Dosyalarınız yalnızca kendi bilgisayarınızda kalır
+  </text>
+
+  <!-- Track A: Ant PDF Studio -->
+  <rect x="32" y="96" width="1096" height="132" rx="14" fill="#111A2C" stroke="#1E3A5F" stroke-width="1.5"/>
+  <rect x="46" y="108" width="276" height="26" rx="13" fill="#14532D"/>
+  <text x="184" y="125" text-anchor="middle" fill="#86EFAC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="700">
+    SEÇENEK A — ANT PDF STUDIO (PDF &amp; UYAP .UDF)
+  </text>
+
+  <g transform="translate(48, 144)">
+    <rect width="318" height="72" rx="10" fill="#18253C" stroke="#2D4363"/>
+    <circle cx="28" cy="36" r="16" fill="url(#pdfGrad)"/>
+    <text x="28" y="41" text-anchor="middle" fill="#052E16" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="800">1</text>
+    <text x="56" y="30" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">İndir ve Klasörü Aç</text>
+    <text x="56" y="51" fill="#CBD5E1" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">ZIP indir (veya git clone) → klasöre gir:</text>
+    <text x="56" y="65" fill="#86EFAC" font-family="Consolas, monospace" font-size="11">apps/ant-pdf-studio</text>
+  </g>
+  <path d="M372 180 L402 180 M394 173 L402 180 L394 187" fill="none" stroke="#22C55E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <g transform="translate(410, 144)">
+    <rect width="318" height="72" rx="10" fill="#18253C" stroke="#2D4363"/>
+    <circle cx="28" cy="36" r="16" fill="url(#pdfGrad)"/>
+    <text x="28" y="41" text-anchor="middle" fill="#052E16" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="800">2</text>
+    <text x="56" y="30" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">Kur ve Başlat (2 Komut)</text>
+    <text x="56" y="50" fill="#86EFAC" font-family="Consolas, monospace" font-size="11.5">npm install  &amp;  npm run dev</text>
+    <text x="56" y="65" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11">Ya da npm run build → dist/ Edge eklentisi yükle</text>
+  </g>
+  <path d="M734 180 L764 180 M756 173 L764 180 L756 187" fill="none" stroke="#22C55E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <g transform="translate(772, 144)">
+    <rect width="340" height="72" rx="10" fill="#18253C" stroke="#22C55E" stroke-width="1.5"/>
+    <circle cx="28" cy="36" r="16" fill="url(#pdfGrad)"/>
+    <text x="28" y="41" text-anchor="middle" fill="#052E16" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="800">3</text>
+    <text x="56" y="30" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">PDF veya .UDF Bırak ve Düzenle!</text>
+    <text x="56" y="50" fill="#CBD5E1" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">http://localhost:5173 aç → Dosyayı sürükle bırak</text>
+    <text x="56" y="65" fill="#86EFAC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.5">"PDF Düzenle"ye bas veya .UDF / .PDF / .DOCX kaydet</text>
+  </g>
+
+  <!-- Track B: Ant Audio Converter -->
+  <rect x="32" y="244" width="1096" height="132" rx="14" fill="#111A2C" stroke="#1E3A5F" stroke-width="1.5"/>
+  <rect x="46" y="256" width="318" height="26" rx="13" fill="#164E63"/>
+  <text x="205" y="273" text-anchor="middle" fill="#67E8F9" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="700">
+    SEÇENEK B — ANT AUDIO CONVERTER (MP3 / 4K MP4 / USB)
+  </text>
+
+  <g transform="translate(48, 292)">
+    <rect width="318" height="72" rx="10" fill="#18253C" stroke="#2D4363"/>
+    <circle cx="28" cy="36" r="16" fill="url(#audGrad)"/>
+    <text x="28" y="41" text-anchor="middle" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="800">1</text>
+    <text x="56" y="30" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">Tek Seferlik Otomatik Kurulum</text>
+    <text x="56" y="50" fill="#67E8F9" font-family="Consolas, monospace" font-size="11">.\scripts\ant.ps1 setup</text>
+    <text x="56" y="65" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11">Python ortamını ve FFmpeg'i otomatik kurar</text>
+  </g>
+  <path d="M372 328 L402 328 M394 321 L402 328 L394 335" fill="none" stroke="#06B6D4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <g transform="translate(410, 292)">
+    <rect width="318" height="72" rx="10" fill="#18253C" stroke="#2D4363"/>
+    <circle cx="28" cy="36" r="16" fill="url(#audGrad)"/>
+    <text x="28" y="41" text-anchor="middle" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="800">2</text>
+    <text x="56" y="30" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">Derle ve Başlat</text>
+    <text x="56" y="50" fill="#67E8F9" font-family="Consolas, monospace" font-size="11">.\scripts\ant.ps1 build &amp; start</text>
+    <text x="56" y="65" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11">Sonrasında sadece start.bat'a çift tıklayın!</text>
+  </g>
+  <path d="M734 328 L764 328 M756 321 L764 328 L756 335" fill="none" stroke="#06B6D4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <g transform="translate(772, 292)">
+    <rect width="340" height="72" rx="10" fill="#18253C" stroke="#06B6D4" stroke-width="1.5"/>
+    <circle cx="28" cy="36" r="16" fill="url(#audGrad)"/>
+    <text x="28" y="41" text-anchor="middle" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="800">3</text>
+    <text x="56" y="30" fill="#F8FAFC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">Dönüştür ve Araç USB'sine At!</text>
+    <text x="56" y="50" fill="#CBD5E1" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12">Tarayıcıda http://127.0.0.1:8765 otomatik açılır</text>
+    <text x="56" y="65" fill="#67E8F9" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.5">YouTube ara veya dosya bırak → MP3 / 4K MP4 / USB</text>
+  </g>
+</svg>
