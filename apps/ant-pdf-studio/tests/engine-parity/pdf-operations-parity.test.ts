@@ -196,6 +196,14 @@ describe('Candidate #02 — PDF Operations Engine Parity & Correctness (Rust/WAS
         rustCalls++;
         throw new EngineError('INIT_FAILED', 'rust-wasm', 'Simulated WASM init failure', { recoverable: true });
       },
+      inspectSecurity: async () => {
+        rustCalls++;
+        throw new EngineError('WORKER_CRASHED', 'rust-wasm', 'Simulated worker crash', { recoverable: true });
+      },
+      sanitizeSecurity: async () => {
+        rustCalls++;
+        throw new EngineError('WORKER_CRASHED', 'rust-wasm', 'Simulated worker crash', { recoverable: true });
+      },
       dispose: async () => {},
     };
 
@@ -213,5 +221,62 @@ describe('Candidate #02 — PDF Operations Engine Parity & Correctness (Rust/WAS
     } finally {
       pdfOperationsRegistry.resetDefaultEngines();
     }
+  });
+
+  it('Candidate #05: inspects Turkish UTF-16BE metadata, catches compressed /ObjStm JavaScript & /Launch, and deeply sanitizes page actions', async () => {
+    const sample = await generateSampleAcademicPdf();
+    const tsClean = await tsEngine.inspectSecurity(sample);
+    const rustClean = await rustEngine.inspectSecurity(sample);
+
+    expect(rustClean.engineUsed).toBe('rust-wasm');
+    expect(rustClean.report.pageCount).toBe(tsClean.report.pageCount);
+    expect(rustClean.report.isEncrypted).toBe(false);
+    expect(rustClean.report.hasEmbeddedJavaScript).toBe(false);
+    expect(rustClean.report.metadataFields).toEqual(tsClean.report.metadataFields);
+    expect(rustClean.report.metadataFields.Title).toContain('Çevrim Dışı');
+    expect(rustClean.report.metadataFields.Author).toContain('Ayşe Yılmaz');
+
+    // Craft a PDF 1.5 with /JavaScript + /Launch + page /AA saved inside compressed Object Streams (/ObjStm)
+    const { PDFName, PDFString } = await import('pdf-lib');
+    const doc = await PDFDocument.load(sample);
+    const jsAction = doc.context.obj({
+      Type: 'Action',
+      S: 'JavaScript',
+      JS: PDFString.of('app.alert(1)'),
+    });
+    const jsRef = doc.context.register(jsAction);
+    const launchAction = doc.context.obj({
+      Type: 'Action',
+      S: 'Launch',
+      F: PDFString.of('cmd.exe'),
+    });
+    const launchRef = doc.context.register(launchAction);
+    doc.catalog.set(PDFName.of('OpenAction'), jsRef);
+    const p1 = doc.getPage(0);
+    p1.node.set(PDFName.of('AA'), doc.context.obj({ O: launchRef }));
+    const compressedThreatBytes = await doc.save({ useObjectStreams: true });
+
+    // Confirm raw-byte regex TS inspector is BLIND to the compressed /ObjStm JavaScript!
+    const tsBlind = await tsEngine.inspectSecurity(compressedThreatBytes);
+    expect(tsBlind.report.hasEmbeddedJavaScript).toBe(false);
+
+    // Rust/WASM structural inspector decompresses /ObjStm and CATCHES JS, /OpenAction, /Launch, /AA!
+    const rustCaught = await rustEngine.inspectSecurity(compressedThreatBytes);
+    expect(rustCaught.report.hasEmbeddedJavaScript).toBe(true);
+    expect(rustCaught.report.javascriptEvidence).toContain('/JavaScript');
+    expect(rustCaught.report.javascriptEvidence).toContain('/OpenAction');
+    expect(rustCaught.report.suspiciousActions).toContain('/Launch');
+    expect(rustCaught.report.suspiciousActions).toContain('/AA');
+
+    // Deep Rust/WASM sanitizer removes Info, Catalog OpenAction AND Page-level /AA + /Launch!
+    const sanitized = await rustEngine.sanitizeSecurity(compressedThreatBytes);
+    expect(sanitized.pageCount).toBe(3);
+    const afterInspect = await rustEngine.inspectSecurity(sanitized.bytes);
+    expect(afterInspect.report.hasEmbeddedJavaScript).toBe(false);
+    expect(afterInspect.report.suspiciousActions).toEqual([]);
+    expect(afterInspect.report.metadataFields).toEqual({});
+    // Verify text remains 100% intact in PDF.js after deep sanitization
+    const textsAfter = await extractAllPageTextsViaPdfJs(sanitized.bytes);
+    expect(textsAfter[0]).toContain('İstanbul');
   });
 });

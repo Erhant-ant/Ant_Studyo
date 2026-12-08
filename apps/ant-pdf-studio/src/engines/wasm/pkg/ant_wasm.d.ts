@@ -102,6 +102,13 @@ export function extractPagesWasm(source_bytes: Uint8Array | number[], one_based_
  */
 export function extractZipEntriesWasm(archive_bytes: Uint8Array | number[], filter_json: string, limits_json: string): WasmArchiveExtractOutput;
 
+/**
+ * Performs deep structural PDF security & object-graph inspection (decompressing `/ObjStm`
+ * streams, decoding `#XX` hex-escaped names, reading Turkish UTF-16BE metadata in a single pass,
+ * plus zero-copy raw-byte polyglot scanning).
+ */
+export function inspectPdfSecurityWasm(source_bytes: Uint8Array | number[]): string;
+
 export function memoryStatsJson(): string;
 
 /**
@@ -144,6 +151,13 @@ export function registerPageStream(handle: number, page_number: number, stream_b
 export function removeSearchDoc(handle: number, doc_id: string): boolean;
 
 /**
+ * Deeply sanitizes identifying metadata, XMP streams, Catalog/Page/Annotation `/AA`,
+ * `/OpenAction`, `/JavaScript`, `/Launch`, `/SubmitForm`, `/EmbeddedFiles`, and `/XFA`,
+ * pruning newly unreachable objects.
+ */
+export function sanitizePdfSecurityWasm(source_bytes: Uint8Array | number[]): WasmPdfOpOutput;
+
+/**
  * Incrementally upserts documents (JSON array of `IndexDocInput`) into a search index handle.
  */
 export function upsertSearchDocs(handle: number, docs_json: string): string;
@@ -168,6 +182,7 @@ export interface InitOutput {
     readonly exciseStreamBytes: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly extractPagesWasm: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly extractZipEntriesWasm: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly inspectPdfSecurityWasm: (a: number, b: number) => [number, number, number, number];
     readonly memoryStatsJson: () => [number, number];
     readonly mergePdfsWasm: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly openDocument: () => [number, number, number];
@@ -176,6 +191,7 @@ export interface InitOutput {
     readonly rebuildPagePlanWasm: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly registerPageStream: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly removeSearchDoc: (a: number, b: number, c: number) => [number, number, number];
+    readonly sanitizePdfSecurityWasm: (a: number, b: number) => [number, number, number];
     readonly upsertSearchDocs: (a: number, b: number, c: number) => [number, number, number, number];
     readonly wasmarchiveextractoutput_metadataJson: (a: number) => [number, number];
     readonly wasmarchiveextractoutput_takeBytes: (a: number) => [number, number];

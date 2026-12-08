@@ -10,6 +10,7 @@ import type {
   PdfOperationResult,
   PdfOperationsEngine,
   PdfOptimizeOptions,
+  PdfSecurityInspectionResult,
 } from './contracts/pdfOperationsEngine';
 import { TypeScriptPdfOperationsEngine } from './typescript/tsPdfOperationsEngine';
 import { WasmPdfOperationsEngine } from './wasm/wasmPdfOperationsEngine';
@@ -168,6 +169,47 @@ class PdfOperationsRegistry {
       options?.forceEngine,
       () => this.rustEngine.optimizePdf(sourceBytes, options),
       () => this.tsEngine.optimizePdf(sourceBytes, options),
+    );
+  }
+
+  async inspectSecurity(
+    sourceBytes: Uint8Array,
+    options?: EngineOperationOptions & { forceEngine?: EngineId },
+  ): Promise<PdfSecurityInspectionResult> {
+    const targetId = options?.forceEngine ?? this.preferred;
+    if (targetId === 'typescript') {
+      const res = await this.tsEngine.inspectSecurity(sourceBytes, options);
+      this.lastEngineUsed = 'typescript';
+      this.lastFallbackReason = null;
+      return res;
+    }
+
+    try {
+      const res = await this.rustEngine.inspectSecurity(sourceBytes, options);
+      this.lastEngineUsed = 'rust-wasm';
+      this.lastFallbackReason = null;
+      return res;
+    } catch (err) {
+      if (options?.forceEngine || !this.isSafeToFallback(err)) {
+        throw err;
+      }
+      const reason = err instanceof Error ? err.message : String(err);
+      this.fallbackCount++;
+      this.lastEngineUsed = 'typescript';
+      this.lastFallbackReason = reason;
+      const fallbackRes = await this.tsEngine.inspectSecurity(sourceBytes, options);
+      return { ...fallbackRes, engineUsed: 'typescript', fallbackReason: reason };
+    }
+  }
+
+  async sanitizeSecurity(
+    sourceBytes: Uint8Array,
+    options?: EngineOperationOptions & { forceEngine?: EngineId },
+  ): Promise<PdfOperationResult> {
+    return this.runWithControlledFallback(
+      options?.forceEngine,
+      () => this.rustEngine.sanitizeSecurity(sourceBytes, options),
+      () => this.tsEngine.sanitizeSecurity(sourceBytes, options),
     );
   }
 

@@ -13,8 +13,8 @@ use ant_pdf_content::{
     XObjectInvocation,
 };
 use ant_pdf_operations::{
-    extract_pages, merge_pdfs, optimize_pdf, rebuild_page_plan, MergeOptions, OptimizeOptions,
-    PagePlanItem, PdfOpOutput,
+    extract_pages, inspect_pdf_security, merge_pdfs, optimize_pdf, rebuild_page_plan,
+    sanitize_pdf_security, MergeOptions, OptimizeOptions, PagePlanItem, PdfOpOutput,
 };
 use ant_search::{IndexDocInput, SearchIndex, SearchQueryOptions};
 use serde::Serialize;
@@ -175,6 +175,8 @@ pub fn engine_info_json() -> String {
             "zip-security-audit",
             "bounded-deflate-extract",
             "xml-entity-guard",
+            "pdf-structural-security-inspect",
+            "pdf-deep-action-sanitize",
         ],
     };
     serde_json::to_string(&info).unwrap_or_else(|_| "{}".to_string())
@@ -495,6 +497,38 @@ pub fn optimize_pdf_wasm(
         st.limits
     });
     let res = optimize_pdf(source_bytes, options, &limits).map_err(to_js_err)?;
+    wrap_pdf_op_output(res)
+}
+
+/// Performs deep structural PDF security & object-graph inspection (decompressing `/ObjStm`
+/// streams, decoding `#XX` hex-escaped names, reading Turkish UTF-16BE metadata in a single pass,
+/// plus zero-copy raw-byte polyglot scanning).
+#[wasm_bindgen(js_name = inspectPdfSecurityWasm)]
+pub fn inspect_pdf_security_wasm(source_bytes: &[u8]) -> Result<String, JsValue> {
+    let limits = REGISTRY.with(|c| {
+        let mut st = c.borrow_mut();
+        st.total_operations += 1;
+        st.limits
+    });
+    let report = inspect_pdf_security(source_bytes, &limits).map_err(to_js_err)?;
+    serde_json::to_string(&report).map_err(|e| {
+        to_js_err(AntError::InvalidInput {
+            message: e.to_string(),
+        })
+    })
+}
+
+/// Deeply sanitizes identifying metadata, XMP streams, Catalog/Page/Annotation `/AA`,
+/// `/OpenAction`, `/JavaScript`, `/Launch`, `/SubmitForm`, `/EmbeddedFiles`, and `/XFA`,
+/// pruning newly unreachable objects.
+#[wasm_bindgen(js_name = sanitizePdfSecurityWasm)]
+pub fn sanitize_pdf_security_wasm(source_bytes: &[u8]) -> Result<WasmPdfOpOutput, JsValue> {
+    let limits = REGISTRY.with(|c| {
+        let mut st = c.borrow_mut();
+        st.total_operations += 1;
+        st.limits
+    });
+    let res = sanitize_pdf_security(source_bytes, &limits).map_err(to_js_err)?;
     wrap_pdf_op_output(res)
 }
 

@@ -1,7 +1,7 @@
 use ant_core::EngineLimits;
 use ant_pdf_operations::{
-    extract_pages, merge_pdfs, optimize_pdf, rebuild_page_plan, BlankPageSize, MergeOptions,
-    OptimizeOptions, PagePlanItem,
+    extract_pages, inspect_pdf_security, merge_pdfs, optimize_pdf, rebuild_page_plan,
+    sanitize_pdf_security, BlankPageSize, MergeOptions, OptimizeOptions, PagePlanItem,
 };
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use lopdf::{Dictionary, Document, Object, Stream};
@@ -163,6 +163,21 @@ fn bench_pdf_operations(c: &mut Criterion) {
                 optimize_pdf(&pdf_font_50, OptimizeOptions::default(), &limits).expect("opt")
             });
         });
+        group.finish();
+    }
+
+    {
+        let mut group = c.benchmark_group("security_inspector");
+        group.sample_size(20);
+        for (label, data) in [("100p", &pdf_100), ("500p", &pdf_500), ("1000p", &pdf_1000)] {
+            group.throughput(Throughput::Bytes(data.len() as u64));
+            group.bench_with_input(BenchmarkId::new("inspect", label), data, |b, bytes| {
+                b.iter(|| inspect_pdf_security(bytes, &limits).expect("inspect"));
+            });
+            group.bench_with_input(BenchmarkId::new("sanitize", label), data, |b, bytes| {
+                b.iter(|| sanitize_pdf_security(bytes, &limits).expect("sanitize"));
+            });
+        }
         group.finish();
     }
 }

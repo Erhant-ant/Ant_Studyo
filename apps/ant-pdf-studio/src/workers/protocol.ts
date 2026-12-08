@@ -94,6 +94,16 @@ export type RustWorkerRequest =
     }
   | {
       id: number;
+      type: 'INSPECT_PDF_SECURITY';
+      sourceBuffer: ArrayBuffer;
+    }
+  | {
+      id: number;
+      type: 'SANITIZE_PDF_SECURITY';
+      sourceBuffer: ArrayBuffer;
+    }
+  | {
+      id: number;
       type: 'CREATE_SEARCH_INDEX';
     }
   | {
@@ -200,9 +210,16 @@ export type RustWorkerResponse =
   | {
       id: number;
       ok: true;
-      type: 'MERGE_PDFS' | 'EXTRACT_PAGES' | 'REBUILD_PAGE_PLAN' | 'OPTIMIZE_PDF';
+      type: 'MERGE_PDFS' | 'EXTRACT_PAGES' | 'REBUILD_PAGE_PLAN' | 'OPTIMIZE_PDF' | 'SANITIZE_PDF_SECURITY';
       outputBuffer: ArrayBuffer;
       metadataJson: string;
+      workerDurationMs: number;
+    }
+  | {
+      id: number;
+      ok: true;
+      type: 'INSPECT_PDF_SECURITY';
+      reportJson: string;
       workerDurationMs: number;
     }
   | {

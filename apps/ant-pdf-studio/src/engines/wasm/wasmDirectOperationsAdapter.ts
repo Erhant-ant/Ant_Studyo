@@ -1,12 +1,14 @@
 import {
   engineInfoJson,
   extractPagesWasm,
+  inspectPdfSecurityWasm,
   mergePdfsWasm,
   optimizePdfWasm,
   rebuildPagePlanWasm,
+  sanitizePdfSecurityWasm,
 } from './pkg/ant_wasm';
 import { ensureDirectWasmReady } from './wasmDirectAdapter';
-import type { PagePlanItem } from '../../core/pdf/pdfTools';
+import type { PagePlanItem, PdfSecurityAuditReport } from '../../core/pdf/pdfTools';
 import {
   EngineError,
   type EngineInfo,
@@ -18,6 +20,7 @@ import {
   type PdfOperationResult,
   type PdfOperationsEngine,
   type PdfOptimizeOptions,
+  type PdfSecurityInspectionResult,
 } from '../contracts/pdfOperationsEngine';
 
 interface RawPdfOpMeta {
@@ -216,6 +219,59 @@ export class DirectWasmPdfOperationsEngine implements PdfOperationsEngine {
           useObjectStreams: options?.useObjectStreams ?? true,
         }),
       );
+      let bytes: Uint8Array;
+      let meta: RawPdfOpMeta;
+      try {
+        meta = JSON.parse(wasmOut.metadataJson) as RawPdfOpMeta;
+        bytes = wasmOut.takeBytes();
+      } finally {
+        wasmOut.free();
+      }
+      return {
+        bytes,
+        engineUsed: 'rust-wasm',
+        durationMs: Number((performance.now() - t0).toFixed(3)),
+        transferOverheadMs: 0,
+        ...meta,
+      };
+    } catch (err) {
+      throw parseRustEngineError(err, 'rust-wasm');
+    }
+  }
+
+  async inspectSecurity(
+    sourceBytes: Uint8Array,
+    options?: EngineOperationOptions,
+  ): Promise<PdfSecurityInspectionResult> {
+    if (options?.signal?.aborted) {
+      throw new EngineError('CANCELLED', 'rust-wasm', 'Operation cancelled.');
+    }
+    await this.initialize();
+    const t0 = performance.now();
+    try {
+      const report = JSON.parse(inspectPdfSecurityWasm(sourceBytes)) as PdfSecurityAuditReport;
+      return {
+        report,
+        engineUsed: 'rust-wasm',
+        durationMs: Number((performance.now() - t0).toFixed(3)),
+        transferOverheadMs: 0,
+      };
+    } catch (err) {
+      throw parseRustEngineError(err, 'rust-wasm');
+    }
+  }
+
+  async sanitizeSecurity(
+    sourceBytes: Uint8Array,
+    options?: EngineOperationOptions,
+  ): Promise<PdfOperationResult> {
+    if (options?.signal?.aborted) {
+      throw new EngineError('CANCELLED', 'rust-wasm', 'Operation cancelled.');
+    }
+    await this.initialize();
+    const t0 = performance.now();
+    try {
+      const wasmOut = sanitizePdfSecurityWasm(sourceBytes);
       let bytes: Uint8Array;
       let meta: RawPdfOpMeta;
       try {

@@ -9,6 +9,7 @@ authors.workspace = true
 ant-core = { path = "../ant-core" }
 lopdf = { workspace = true }
 flate2 = { workspace = true }
+memchr = { workspace = true }
 sha2 = { workspace = true }
 serde = { workspace = true }
 

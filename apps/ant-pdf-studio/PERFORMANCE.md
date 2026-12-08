@@ -42,7 +42,7 @@
 | **500-Document Turkish-Aware Local Index Search (`istanbul` → `İstanbul`)** | **`2.25 ms`** (`20 / 20` hits) | `< 200 ms` | **PASS (88× faster)** |
 | **App Startup Entry Chunk (`dist/assets/index-*.js`)** | **`298.7 kB`** (`89.2 kB` gzip) | `< 500 kB` | **PASS (-91% vs v0.7.0)** |
 | **Full Production Build (`npm run build`)** | **`1.05 s – 1.43 s`** | `< 10 s` | **PASS** |
-| **Multi-Browser Release Archives (`edge` / `chrome` / `firefox` MV3)** | **`12.30 MB`** *(incl. offline TR+EN OCR WASM, Noto fonts & `1,229.7 KB` / `530.7 KB` gzip Rust/WASM hybrid engine)* | Store-compliant | **PASS** |
+| **Multi-Browser Release Archives (`edge` / `chrome` / `firefox` MV3)** | **`12.32 MB`** *(incl. offline TR+EN OCR WASM, Noto fonts & `1,268.45 KiB` / `544.50 KiB` gzip Rust/WASM hybrid engine)* | Store-compliant | **PASS** |
 
 ---
 
@@ -95,3 +95,14 @@ Measured across Native Rust Criterion + Real Microsoft Edge (`158.0.4370.45`) Br
   - `100_entries_1.6MB` (`33.6 KB` → `1.67 MB`): `JSZip` `14.55 ms` → **`3.90 ms`** (**`-73.2%` / `3.7×`**)
   - `300_entries_9.6MB` (`118.3 KB` → `9.98 MB`): `JSZip` `49.15 ms` → **`15.30 ms`** (**`-68.9%` / `3.2×`**)
   - Cold combined WASM init (Candidates #01–#04): `17.0 ms` direct / `21.7 ms` Web Worker (`+33.4 KB` gzip WASM delta, `0` new external crates).
+
+---
+
+## 7. Hybrid Rust/WASM Structural PDF Security Inspector & Deep Sanitizer Benchmarks (Candidate #05)
+
+Measured across Native Rust Criterion + Real Microsoft Edge (`158.0.4370.45`) Browser WASM Web Worker vs single-parse `pdf-lib` + Latin-1 regex (full details in [`docs/audits/CANDIDATE_05_MIGRATION_REPORT.md`](docs/audits/CANDIDATE_05_MIGRATION_REPORT.md)):
+- **Native Rust Criterion (`cargo bench -p ant-pdf-operations --bench pdf_ops_bench -- security_inspector`):** `inspect` `100p` / `500p` / `1,000p` = **`524.5 µs` / `5.13 ms` / `11.31 ms`** (`40.6–86.4 MiB/s`); `sanitize` `100p` / `500p` / `1,000p` = **`1.61 ms` / `8.50 ms` / `18.58 ms`** (`24.7–28.2 MiB/s`).
+- **Real Microsoft Edge (`158.0.4370.45`) Browser WASM Worker vs `pdf-lib` + Regex (`0` Main-Thread Long Tasks across all 6 scenarios):**
+  - `inspect_100p / 500p / 1000p`: `11.50 / 64.85 / 122.05 ms` → **`2.15 / 5.10 / 6.60 ms`** (**`-81.3%` / `-92.1%` / `-94.6%`**, `5.3×–18.5×` faster) while additionally decompressing `/ObjStm` and decoding `#XX` hex-escaped PDF Names.
+  - `sanitize_100p / 500p / 1000p`: `41.45 / 215.35 / 424.90 ms` → **`2.90 / 5.00 / 12.70 ms`** (**`-93.0%` / `-97.7%` / `-97.0%`**, `14.3×–43.1×` faster) while deeply stripping Catalog, Page, Annotation, and AcroForm threats + pruning orphaned objects.
+  - Cold combined WASM init (Candidates #01–#05): `16.9 ms` direct / `22.7 ms` Web Worker (`+4.47 KiB` gzip WASM delta, `0` new external crates).

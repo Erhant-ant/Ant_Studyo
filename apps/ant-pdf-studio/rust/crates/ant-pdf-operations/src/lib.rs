@@ -15,8 +15,10 @@ pub mod cloner;
 pub mod loader;
 pub mod ops;
 pub mod optimizer;
+pub mod security;
 
 pub use ops::{
     extract_pages, merge_pdfs, optimize_pdf, rebuild_page_plan, BlankPageSize, MergeOptions,
     OptimizeOptions, PagePlanItem, PdfOpOutput,
 };
+pub use security::{inspect_pdf_security, sanitize_pdf_security, PdfSecurityReport};

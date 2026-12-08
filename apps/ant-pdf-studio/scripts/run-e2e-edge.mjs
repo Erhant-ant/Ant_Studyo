@@ -220,7 +220,7 @@ try {
 
   await page.getByRole('button', { name: 'Security' }).click();
   await page.getByRole('menuitem', { name: /Security & Metadata Inspector/i }).click();
-  await page.waitForSelector('dialog.studio-dialog[open]', { timeout: 5000 });
+  await page.waitForSelector('dialog.studio-dialog[open] .sidebar-card', { timeout: 5000 });
   const auditText = await page.locator('dialog.studio-dialog[open]').innerText();
   assert(auditText.includes('No embedded PDF JavaScript'), `Unexpected security audit text: ${auditText}`);
   await page.keyboard.press('Escape');

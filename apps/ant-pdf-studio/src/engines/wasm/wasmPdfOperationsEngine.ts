@@ -1,4 +1,4 @@
-import type { PagePlanItem } from '../../core/pdf/pdfTools';
+import type { PagePlanItem, PdfSecurityAuditReport } from '../../core/pdf/pdfTools';
 import {
   EngineError,
   TASK_PRIORITY,
@@ -11,6 +11,7 @@ import {
   type PdfOperationResult,
   type PdfOperationsEngine,
   type PdfOptimizeOptions,
+  type PdfSecurityInspectionResult,
 } from '../contracts/pdfOperationsEngine';
 import type { RustWorkerRequest, RustWorkerResponse } from '../../workers/protocol';
 import { PriorityTaskScheduler } from '../../workers/scheduler';
@@ -199,7 +200,7 @@ export class WasmPdfOperationsEngine implements PdfOperationsEngine {
 
   private decodeWorkerOpResponse(
     res: RustWorkerResponse,
-    expectedType: 'MERGE_PDFS' | 'EXTRACT_PAGES' | 'REBUILD_PAGE_PLAN' | 'OPTIMIZE_PDF',
+    expectedType: 'MERGE_PDFS' | 'EXTRACT_PAGES' | 'REBUILD_PAGE_PLAN' | 'OPTIMIZE_PDF' | 'SANITIZE_PDF_SECURITY',
     t0: number,
   ): PdfOperationResult {
     if (!res.ok || res.type !== expectedType) {
@@ -342,6 +343,73 @@ export class WasmPdfOperationsEngine implements PdfOperationsEngine {
     );
 
     return this.decodeWorkerOpResponse(res, 'OPTIMIZE_PDF', t0);
+  }
+
+  async inspectSecurity(
+    sourceBytes: Uint8Array,
+    options?: EngineOperationOptions,
+  ): Promise<PdfSecurityInspectionResult> {
+    if (this.directFallback || !canUseBrowserWebWorker()) {
+      await this.initialize();
+      return this.directFallback!.inspectSecurity(sourceBytes, options);
+    }
+    await this.initialize();
+    const t0 = performance.now();
+    const sourceBuffer = cloneToTransferableBuffer(sourceBytes);
+
+    const res = await this.scheduler.schedule(
+      () =>
+        this.sendWorkerRequest((id) => ({
+          req: { id, type: 'INSPECT_PDF_SECURITY', sourceBuffer },
+          transfer: [sourceBuffer],
+        })),
+      {
+        priority: options?.priority ?? TASK_PRIORITY.USER_INTERACTION,
+        signal: options?.signal,
+        timeoutMs: options?.timeoutMs ?? 30_000,
+      },
+    );
+
+    if (!res.ok || res.type !== 'INSPECT_PDF_SECURITY') {
+      throw new EngineError('EXECUTION_FAILED', 'rust-wasm', 'Unexpected INSPECT_PDF_SECURITY response');
+    }
+    const totalMs = Number((performance.now() - t0).toFixed(3));
+    const transferOverheadMs = Number(Math.max(0, totalMs - res.workerDurationMs).toFixed(3));
+    const report = JSON.parse(res.reportJson) as PdfSecurityAuditReport;
+    return {
+      report,
+      engineUsed: 'rust-wasm',
+      durationMs: totalMs,
+      transferOverheadMs,
+    };
+  }
+
+  async sanitizeSecurity(
+    sourceBytes: Uint8Array,
+    options?: EngineOperationOptions,
+  ): Promise<PdfOperationResult> {
+    if (this.directFallback || !canUseBrowserWebWorker()) {
+      await this.initialize();
+      return this.directFallback!.sanitizeSecurity(sourceBytes, options);
+    }
+    await this.initialize();
+    const t0 = performance.now();
+    const sourceBuffer = cloneToTransferableBuffer(sourceBytes);
+
+    const res = await this.scheduler.schedule(
+      () =>
+        this.sendWorkerRequest((id) => ({
+          req: { id, type: 'SANITIZE_PDF_SECURITY', sourceBuffer },
+          transfer: [sourceBuffer],
+        })),
+      {
+        priority: options?.priority ?? TASK_PRIORITY.USER_SAVE,
+        signal: options?.signal,
+        timeoutMs: options?.timeoutMs ?? 60_000,
+      },
+    );
+
+    return this.decodeWorkerOpResponse(res, 'SANITIZE_PDF_SECURITY', t0);
   }
 
   async dispose(): Promise<void> {

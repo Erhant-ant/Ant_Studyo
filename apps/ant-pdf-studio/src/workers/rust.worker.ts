@@ -13,6 +13,7 @@ import initWasm, {
   exciseStreamBytes,
   extractPagesWasm,
   extractZipEntriesWasm,
+  inspectPdfSecurityWasm,
   memoryStatsJson,
   mergePdfsWasm,
   openDocument,
@@ -21,6 +22,7 @@ import initWasm, {
   rebuildPagePlanWasm,
   registerPageStream,
   removeSearchDoc,
+  sanitizePdfSecurityWasm,
   upsertSearchDocs,
   type InitOutput,
 } from '../engines/wasm/pkg/ant_wasm';
@@ -310,6 +312,46 @@ workerScope.onmessage = async (event: MessageEvent<RustWorkerRequest>) => {
           id: req.id,
           ok: true,
           type: 'OPTIMIZE_PDF',
+          outputBuffer: outputBuf,
+          metadataJson,
+          workerDurationMs,
+        };
+        workerScope.postMessage(res, [outputBuf]);
+        return;
+      }
+
+      case 'INSPECT_PDF_SECURITY': {
+        const t0 = performance.now();
+        const source = new Uint8Array(req.sourceBuffer);
+        const reportJson = inspectPdfSecurityWasm(source);
+        const workerDurationMs = Number((performance.now() - t0).toFixed(3));
+        workerScope.postMessage({
+          id: req.id,
+          ok: true,
+          type: 'INSPECT_PDF_SECURITY',
+          reportJson,
+          workerDurationMs,
+        } satisfies RustWorkerResponse);
+        return;
+      }
+
+      case 'SANITIZE_PDF_SECURITY': {
+        const t0 = performance.now();
+        const source = new Uint8Array(req.sourceBuffer);
+        const wasmOut = sanitizePdfSecurityWasm(source);
+        let outputBuf: ArrayBuffer;
+        let metadataJson: string;
+        try {
+          metadataJson = wasmOut.metadataJson;
+          outputBuf = toCopyOwnedBuffer(wasmOut.takeBytes());
+        } finally {
+          wasmOut.free();
+        }
+        const workerDurationMs = Number((performance.now() - t0).toFixed(3));
+        const res: RustWorkerResponse = {
+          id: req.id,
+          ok: true,
+          type: 'SANITIZE_PDF_SECURITY',
           outputBuffer: outputBuf,
           metadataJson,
           workerDurationMs,

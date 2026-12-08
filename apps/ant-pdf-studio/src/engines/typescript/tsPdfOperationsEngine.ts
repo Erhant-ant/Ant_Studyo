@@ -1,5 +1,5 @@
-import { PDFDocument, PageSizes, degrees } from 'pdf-lib';
-import type { PagePlanItem } from '../../core/pdf/pdfTools';
+import { PDFDict, PDFDocument, PDFName, PageSizes, degrees } from 'pdf-lib';
+import type { PagePlanItem, PdfSecurityAuditReport } from '../../core/pdf/pdfTools';
 import {
   EngineError,
   type EngineInfo,
@@ -10,6 +10,7 @@ import type {
   PdfOperationResult,
   PdfOperationsEngine,
   PdfOptimizeOptions,
+  PdfSecurityInspectionResult,
 } from '../contracts/pdfOperationsEngine';
 
 /**
@@ -203,6 +204,113 @@ export class TypeScriptPdfOperationsEngine implements PdfOperationsEngine {
       durationMs,
       transferOverheadMs: 0,
       pageCount: src.getPageCount(),
+      originalBytes: sourceBytes.byteLength,
+      outputBytes: outBytes.byteLength,
+      deduplicatedObjects: 0,
+      compressedStreams: 0,
+      removedOrphans: 0,
+    };
+  }
+
+  async inspectSecurity(
+    sourceBytes: Uint8Array,
+    options?: EngineOperationOptions,
+  ): Promise<PdfSecurityInspectionResult> {
+    if (options?.signal?.aborted) {
+      throw new EngineError('CANCELLED', 'typescript', 'Operation cancelled.');
+    }
+    const t0 = performance.now();
+    const doc = await PDFDocument.load(sourceBytes, { ignoreEncryption: true, updateMetadata: false });
+    const rawLatin = new TextDecoder('latin1').decode(sourceBytes);
+
+    const javascriptEvidence: string[] = [];
+    if (/\/JavaScript\b/.test(rawLatin)) javascriptEvidence.push('/JavaScript');
+    if (/\/JS\s*[\(<]/.test(rawLatin)) javascriptEvidence.push('/JS action');
+    if (/\/OpenAction\b/.test(rawLatin) && javascriptEvidence.length > 0) {
+      javascriptEvidence.push('/OpenAction');
+    }
+
+    const attachmentMatches = rawLatin.match(/\/EmbeddedFile\b/g);
+    const attachmentCount = attachmentMatches ? attachmentMatches.length : 0;
+
+    const linkSet = new Set<string>();
+    const uriRe = /\/URI\s*\(([^)]{1,500})\)/g;
+    let um: RegExpExecArray | null;
+    while ((um = uriRe.exec(rawLatin)) !== null) {
+      linkSet.add(um[1].replace(/\\([()\\])/g, '$1'));
+    }
+
+    const metadataFields: Record<string, string> = {};
+    const title = doc.getTitle();
+    const author = doc.getAuthor();
+    const subject = doc.getSubject();
+    const rawKeywords = doc.getKeywords();
+    const creator = doc.getCreator();
+    const producer = doc.getProducer();
+    if (title) metadataFields.Title = title;
+    if (author) metadataFields.Author = author;
+    if (subject) metadataFields.Subject = subject;
+    if (rawKeywords) {
+      const kws = rawKeywords
+        .split(/[;,]/)
+        .map((k) => k.trim())
+        .filter(Boolean);
+      if (kws.length > 0) metadataFields.Keywords = kws.join(', ');
+    }
+    if (creator) metadataFields.Creator = creator;
+    if (producer) metadataFields.Producer = producer;
+
+    const report: PdfSecurityAuditReport = {
+      pageCount: doc.getPageCount(),
+      isEncrypted: doc.isEncrypted,
+      hasEmbeddedJavaScript: javascriptEvidence.length > 0,
+      javascriptEvidence,
+      attachmentCount,
+      externalLinks: Array.from(linkSet),
+      metadataFields,
+    };
+
+    return {
+      report,
+      engineUsed: 'typescript',
+      durationMs: Number((performance.now() - t0).toFixed(3)),
+      transferOverheadMs: 0,
+    };
+  }
+
+  async sanitizeSecurity(
+    sourceBytes: Uint8Array,
+    options?: EngineOperationOptions,
+  ): Promise<PdfOperationResult> {
+    if (options?.signal?.aborted) {
+      throw new EngineError('CANCELLED', 'typescript', 'Operation cancelled.');
+    }
+    const t0 = performance.now();
+    const doc = await PDFDocument.load(sourceBytes, { updateMetadata: false });
+    doc.setTitle('');
+    doc.setAuthor('');
+    doc.setSubject('');
+    doc.setKeywords([]);
+    doc.setCreator('');
+    doc.setProducer('');
+
+    doc.context.trailerInfo.Info = undefined;
+    const catalog = doc.catalog;
+    catalog.delete(PDFName.of('Metadata'));
+    catalog.delete(PDFName.of('OpenAction'));
+    catalog.delete(PDFName.of('AA'));
+    const names = catalog.get(PDFName.of('Names'));
+    if (names instanceof PDFDict) {
+      names.delete(PDFName.of('JavaScript'));
+    }
+
+    const outBytes = await doc.save();
+    return {
+      bytes: outBytes,
+      engineUsed: 'typescript',
+      durationMs: Number((performance.now() - t0).toFixed(3)),
+      transferOverheadMs: 0,
+      pageCount: doc.getPageCount(),
       originalBytes: sourceBytes.byteLength,
       outputBytes: outBytes.byteLength,
       deduplicatedObjects: 0,

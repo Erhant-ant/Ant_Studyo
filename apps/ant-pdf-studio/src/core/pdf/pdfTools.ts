@@ -1,7 +1,5 @@
 import {
-  PDFDict,
   PDFDocument,
-  PDFName,
   degrees,
   rgb,
   PageSizes,
@@ -28,6 +26,13 @@ export interface PdfSecurityAuditReport {
   attachmentCount: number;
   externalLinks: string[];
   metadataFields: Record<string, string>;
+  // Enriched structural telemetry populated by the Rust/WASM object inspector
+  objectCount?: number;
+  objStmCount?: number;
+  suspiciousActions?: string[];
+  hasXmpMetadata?: boolean;
+  hasAcroForm?: boolean;
+  hasDigitalSignature?: boolean;
 }
 
 /**
@@ -296,79 +301,30 @@ export async function updatePdfMetadata(
 }
 
 /**
- * Strips all identifying metadata fields (and removes catalog /JavaScript or /OpenAction entries if present)
- * to produce a privacy-sanitized PDF copy.
+ * Strips all identifying metadata fields (trailer /Info, XMP /Metadata) and deeply removes
+ * dangerous active actions (/JavaScript, /JS, /OpenAction, /AA, /Launch, /SubmitForm,
+ * /ImportData, /GoToR, /GoToE, /XFA, /RichMedia, /EmbeddedFiles) across Catalog, Pages,
+ * Annotations, and AcroForm dictionaries, then prunes unreachable objects.
+ * Powered by the hybrid Rust/WASM engine (off-main-thread Worker) with controlled TS fallback.
  */
 export async function sanitizePdfMetadataAndActions(sourceBytes: Uint8Array): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(sourceBytes, { updateMetadata: false });
-  doc.setTitle('');
-  doc.setAuthor('');
-  doc.setSubject('');
-  doc.setKeywords([]);
-  doc.setCreator('');
-  doc.setProducer('');
-
-  // Remove trailer Info dictionary & catalog XMP Metadata stream so no producer/creator leaks remain
-  doc.context.trailerInfo.Info = undefined;
-  const catalog = doc.catalog;
-  catalog.delete(PDFName.of('Metadata'));
-  catalog.delete(PDFName.of('OpenAction'));
-  catalog.delete(PDFName.of('AA'));
-  const names = catalog.get(PDFName.of('Names'));
-  if (names instanceof PDFDict) {
-    names.delete(PDFName.of('JavaScript'));
-  }
-
-  return doc.save();
+  const result = await pdfOperationsRegistry.sanitizeSecurity(sourceBytes);
+  return result.bytes;
 }
 
 /**
- * Audits raw PDF bytes & structure for security/privacy indicators:
- * - Embedded JavaScript actions (/JS, /JavaScript)
- * - Embedded file attachments (/EmbeddedFiles)
+ * Audits PDF object graph and raw bytes for security/privacy indicators:
+ * - Embedded JavaScript & active actions (/JS, /JavaScript, /OpenAction, /AA, /Launch, /SubmitForm, /XFA, /RichMedia)
+ *   including Flate-compressed PDF 1.5+ /ObjStm streams and ISO 32000-1 #XX hex-escaped PDF names
+ * - Embedded file attachments (/EmbeddedFile)
  * - External URI annotations (/URI)
- * - Identifying metadata fields
+ * - Identifying metadata fields (UTF-16BE Turkish-safe /Info decoding)
  * - Encryption dictionary
+ * Powered by the hybrid Rust/WASM engine (off-main-thread Worker) with controlled TS fallback.
  */
 export async function inspectPdfSecurity(sourceBytes: Uint8Array): Promise<PdfSecurityAuditReport> {
-  const doc = await PDFDocument.load(sourceBytes, { ignoreEncryption: true });
-  const rawLatin = new TextDecoder('latin1').decode(sourceBytes);
-
-  const javascriptEvidence: string[] = [];
-  if (/\/JavaScript\b/.test(rawLatin)) javascriptEvidence.push('/JavaScript');
-  if (/\/JS\s*[\(<]/.test(rawLatin)) javascriptEvidence.push('/JS action');
-  if (/\/OpenAction\b/.test(rawLatin) && javascriptEvidence.length > 0) {
-    javascriptEvidence.push('/OpenAction');
-  }
-
-  const attachmentMatches = rawLatin.match(/\/EmbeddedFile\b/g);
-  const attachmentCount = attachmentMatches ? attachmentMatches.length : 0;
-
-  const linkSet = new Set<string>();
-  const uriRe = /\/URI\s*\(([^)]{1,500})\)/g;
-  let um: RegExpExecArray | null;
-  while ((um = uriRe.exec(rawLatin)) !== null) {
-    linkSet.add(um[1].replace(/\\([()\\])/g, '$1'));
-  }
-
-  const meta = await readPdfMetadata(sourceBytes);
-  const metadataFields: Record<string, string> = {};
-  if (meta.title) metadataFields.Title = meta.title;
-  if (meta.author) metadataFields.Author = meta.author;
-  if (meta.subject) metadataFields.Subject = meta.subject;
-  if (meta.keywords?.length) metadataFields.Keywords = meta.keywords.join(', ');
-  if (meta.creator) metadataFields.Creator = meta.creator;
-  if (meta.producer) metadataFields.Producer = meta.producer;
-
-  return {
-    pageCount: doc.getPageCount(),
-    isEncrypted: doc.isEncrypted,
-    hasEmbeddedJavaScript: javascriptEvidence.length > 0,
-    javascriptEvidence,
-    attachmentCount,
-    externalLinks: Array.from(linkSet),
-    metadataFields,
-  };
+  const result = await pdfOperationsRegistry.inspectSecurity(sourceBytes);
+  return result.report;
 }
 
 /**

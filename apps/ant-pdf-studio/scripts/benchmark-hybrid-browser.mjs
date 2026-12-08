@@ -445,6 +445,117 @@ try {
     }
 
     // =========================================================================
+    // Candidate #05 — Structural PDF Security Inspector & Deep Sanitizer
+    // Real Microsoft Edge Browser WASM (Direct & Dedicated Worker) vs pdf-lib + Regex
+    // =========================================================================
+    const securityScenarios = [
+      {
+        name: 'inspect_100p',
+        kind: 'inspect',
+        runs: 10,
+        inputBytes: pdf100.byteLength,
+        run: (eng) => eng.inspectSecurity(pdf100),
+      },
+      {
+        name: 'inspect_500p',
+        kind: 'inspect',
+        runs: 8,
+        inputBytes: pdf500.byteLength,
+        run: (eng) => eng.inspectSecurity(pdf500),
+      },
+      {
+        name: 'inspect_1000p',
+        kind: 'inspect',
+        runs: 6,
+        inputBytes: pdf1000.byteLength,
+        run: (eng) => eng.inspectSecurity(pdf1000),
+      },
+      {
+        name: 'sanitize_100p',
+        kind: 'sanitize',
+        runs: 8,
+        inputBytes: pdf100.byteLength,
+        run: (eng) => eng.sanitizeSecurity(pdf100),
+      },
+      {
+        name: 'sanitize_500p',
+        kind: 'sanitize',
+        runs: 6,
+        inputBytes: pdf500.byteLength,
+        run: (eng) => eng.sanitizeSecurity(pdf500),
+      },
+      {
+        name: 'sanitize_1000p',
+        kind: 'sanitize',
+        runs: 5,
+        inputBytes: pdf1000.byteLength,
+        run: (eng) => eng.sanitizeSecurity(pdf1000),
+      },
+    ];
+
+    const securityResults = [];
+    for (const sc of securityScenarios) {
+      await sc.run(tsOps);
+      await sc.run(directOps);
+      await sc.run(workerOps);
+
+      await new Promise((r) => setTimeout(r, 50));
+      longTasks = [];
+      const tsSamples = [];
+      for (let r = 0; r < sc.runs; r++) {
+        const t0 = performance.now();
+        await sc.run(tsOps);
+        tsSamples.push(performance.now() - t0);
+      }
+      await new Promise((r) => setTimeout(r, 50));
+      const tsLongTasks = [...longTasks];
+
+      const directSamples = [];
+      for (let r = 0; r < sc.runs; r++) {
+        const t0 = performance.now();
+        await sc.run(directOps);
+        directSamples.push(performance.now() - t0);
+      }
+
+      await new Promise((r) => setTimeout(r, 50));
+      longTasks = [];
+      const workerSamples = [];
+      const xferSamples = [];
+      let objectCount = 0;
+      for (let r = 0; r < sc.runs; r++) {
+        const t0 = performance.now();
+        const res = await sc.run(workerOps);
+        workerSamples.push(performance.now() - t0);
+        xferSamples.push(res.transferOverheadMs);
+        if (sc.kind === 'inspect' && res.report) {
+          objectCount = res.report.objectCount ?? 0;
+        }
+      }
+      await new Promise((r) => setTimeout(r, 40));
+      const workerLongTasks = [...longTasks];
+
+      const tsMed = stats(tsSamples).median;
+      const directMed = stats(directSamples).median;
+      const workerMed = stats(workerSamples).median;
+
+      securityResults.push({
+        name: sc.name,
+        kind: sc.kind,
+        runs: sc.runs,
+        inputKb: Number((sc.inputBytes / 1024).toFixed(1)),
+        objectCount,
+        ts: stats(tsSamples),
+        directWasm: stats(directSamples),
+        workerWasm: stats(workerSamples),
+        workerTransferOverhead: stats(xferSamples),
+        speedupDirectPct: Number((((tsMed - directMed) / Math.max(0.001, tsMed)) * 100).toFixed(1)),
+        speedupWorkerPct: Number((((tsMed - workerMed) / Math.max(0.001, tsMed)) * 100).toFixed(1)),
+        tsMainThreadLongTasks: tsLongTasks.length,
+        workerMainThreadLongTasks: workerLongTasks.length,
+      });
+    }
+
+    // =========================================================================
     // Candidate #03 — Full-Text & Turkish Search Index (Session-Resident Trigram)
     // Real Microsoft Edge Browser WASM (Direct & Dedicated Worker) vs Optimized TS
     // =========================================================================
@@ -697,6 +808,7 @@ try {
       directVersion: directInfo.version,
       streamResults,
       pdfOpsResults,
+      securityResults,
       searchResults,
       archiveResults,
       e2eEditSave: {
@@ -751,6 +863,15 @@ try {
     console.log(
       `${r.name.padEnd(24)} (zip=${String(r.compKb).padStart(6)} KB -> ${String(r.uncompKb).padStart(7)} KB) | ` +
         `JSZip med=${r.ts.median}ms (LT=${r.tsMainThreadLongTasks}) | ` +
+        `WASM-Direct med=${r.directWasm.median}ms (${r.speedupDirectPct}%) | ` +
+        `WASM-Worker med=${r.workerWasm.median}ms (${r.speedupWorkerPct}%, xfer=${r.workerTransferOverhead.median}ms, LT=${r.workerMainThreadLongTasks})`,
+    );
+  }
+  console.log('\n--- Candidate #05: Structural PDF Security Inspector & Deep Sanitizer (pdf-lib+Regex vs Rust/WASM) ---');
+  for (const r of report.securityResults) {
+    console.log(
+      `${r.name.padEnd(20)} (in=${String(r.inputKb).padStart(7)} KB${r.objectCount ? `, objs=${r.objectCount}` : ''}) | ` +
+        `TS med=${r.ts.median}ms (LT=${r.tsMainThreadLongTasks}) | ` +
         `WASM-Direct med=${r.directWasm.median}ms (${r.speedupDirectPct}%) | ` +
         `WASM-Worker med=${r.workerWasm.median}ms (${r.speedupWorkerPct}%, xfer=${r.workerTransferOverhead.median}ms, LT=${r.workerMainThreadLongTasks})`,
     );

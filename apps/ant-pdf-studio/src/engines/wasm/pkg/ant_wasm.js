@@ -386,6 +386,34 @@ export function extractZipEntriesWasm(archive_bytes, filter_json, limits_json) {
 }
 
 /**
+ * Performs deep structural PDF security & object-graph inspection (decompressing `/ObjStm`
+ * streams, decoding `#XX` hex-escaped names, reading Turkish UTF-16BE metadata in a single pass,
+ * plus zero-copy raw-byte polyglot scanning).
+ * @param {Uint8Array | number[]} source_bytes
+ * @returns {string}
+ */
+export function inspectPdfSecurityWasm(source_bytes) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passArray8ToWasm0(source_bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.inspectPdfSecurityWasm(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * @returns {string}
  */
 export function memoryStatsJson() {
@@ -558,6 +586,23 @@ export function removeSearchDoc(handle, doc_id) {
         throw takeFromExternrefTable0(ret[1]);
     }
     return ret[0] !== 0;
+}
+
+/**
+ * Deeply sanitizes identifying metadata, XMP streams, Catalog/Page/Annotation `/AA`,
+ * `/OpenAction`, `/JavaScript`, `/Launch`, `/SubmitForm`, `/EmbeddedFiles`, and `/XFA`,
+ * pruning newly unreachable objects.
+ * @param {Uint8Array | number[]} source_bytes
+ * @returns {WasmPdfOpOutput}
+ */
+export function sanitizePdfSecurityWasm(source_bytes) {
+    const ptr0 = passArray8ToWasm0(source_bytes, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.sanitizePdfSecurityWasm(ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WasmPdfOpOutput.__wrap(ret[0]);
 }
 
 /**

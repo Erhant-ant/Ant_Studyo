@@ -1,4 +1,4 @@
-import type { PagePlanItem } from '../../core/pdf/pdfTools';
+import type { PagePlanItem, PdfSecurityAuditReport } from '../../core/pdf/pdfTools';
 import {
   EngineError,
   type EngineErrorCode,
@@ -33,6 +33,14 @@ export interface PdfOperationResult {
   removedOrphans: number;
 }
 
+export interface PdfSecurityInspectionResult {
+  report: PdfSecurityAuditReport;
+  engineUsed: EngineId;
+  fallbackReason?: string;
+  durationMs: number;
+  transferOverheadMs: number;
+}
+
 export interface PdfOperationsEngine {
   readonly id: EngineId;
   initialize(): Promise<EngineInfo>;
@@ -54,6 +62,14 @@ export interface PdfOperationsEngine {
   optimizePdf(
     sourceBytes: Uint8Array,
     options?: PdfOptimizeOptions & EngineOperationOptions,
+  ): Promise<PdfOperationResult>;
+  inspectSecurity(
+    sourceBytes: Uint8Array,
+    options?: EngineOperationOptions,
+  ): Promise<PdfSecurityInspectionResult>;
+  sanitizeSecurity(
+    sourceBytes: Uint8Array,
+    options?: EngineOperationOptions,
   ): Promise<PdfOperationResult>;
   dispose(): Promise<void>;
 }

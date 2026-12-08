@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 
 ## [1.1.0] - 2026-12-08
+### Added — Hybrid Rust + TypeScript + WebAssembly Structural PDF Security Inspector & Deep Sanitizer (Migration Candidate #05)
+- **Structural PDF Object-Graph Security Module (`rust/crates/ant-pdf-operations/src/security.rs`, `#![forbid(unsafe_code)]`, 0 New External Crates):**
+  - Reuses `lopdf 0.48.0` and `memchr` already locked in `rust/Cargo.lock` (`+11.60 KiB` raw / `+4.47 KiB` gzip WASM delta only).
+  - Closes 4 security blind spots in legacy `pdf-lib` + Latin-1 regex auditing: decompresses PDF 1.5+ `/ObjStm` streams with bounded DoS limits, decodes ISO 32000-1 `#XX` hex-escaped PDF Names (`/J#61vaScript`), detects `/Launch`, `/SubmitForm`, `/ImportData`, `/GoToR`, `/GoToE`, `/AA`, `/XFA`, `/RichMedia`, XMP `/Metadata`, `/AcroForm`, and `/Sig`/`/ByteRange` alongside a zero-copy `memchr` Layer-2 polyglot/comment fallback scan, and reads Turkish UTF-16BE `/Info` metadata in a single pass.
+  - Deep object-graph sanitizer (`sanitize_pdf_security`) strips trailer `/Info`, all XMP `/Metadata`, Catalog/Page/Annotation `/OpenAction`/`/AA`/`/JavaScript`/`/JS`/`/XFA`/`/RichMedia`, Catalog `/Names -> /JavaScript` & `/EmbeddedFiles`, `/AcroForm -> /XFA`, and dangerous `/A` actions, followed by `prune_objects()` + `renumber_objects()`.
+- **Worker-Isolated Integration (`pdfTools.ts`, `operationsRegistry.ts`, `rust.worker.ts`):**
+  - Wired `inspectPdfSecurity` and `sanitizePdfMetadataAndActions` through `pdfOperationsRegistry` over `rust.worker.ts` with Section 9 Controlled Fallback to single-parse TypeScript `pdf-lib`.
+  - Real Microsoft Edge (`158.0.4370.45`) benchmarks vs single-parse TS (`0` main-thread Long Tasks): `inspect` **`-81.3%` to `-94.6%`** (`5.3×–18.5×`; `2.15 / 5.10 / 6.60 ms` on 100p/500p/1,000p) and `sanitize` **`-93.0%` to `-97.7%`** (`14.3×–43.1×`; `2.90 / 5.00 / 12.70 ms`).
+  - Verified with `26/26` Rust tests (640-case `proptest` fuzz), `90/90` Vitest tests (14 suites incl. `/ObjStm` evasion parity), `23/23` live Edge E2E checks, `12.32 MB` MV3 packages, and `0` npm CVEs.
+
 ### Added — Hybrid Rust + TypeScript + WebAssembly Binary Archive Security Guard & Extractor (Migration Candidate #04)
 - **Platform-Independent Rust Archive Crate (`rust/crates/ant-archive`, `#![forbid(unsafe_code)]`, 0 New External Crates):**
   - Reuses `flate2`/`miniz_oxide`, `crc32fast`, and `memchr` already locked in `rust/Cargo.lock` (`+33.4 KB` gzip WASM delta only).

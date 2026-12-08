@@ -17,6 +17,7 @@ export const exciseRegisteredStream: (a: number, b: number, c: number, d: number
 export const exciseStreamBytes: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const extractPagesWasm: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const extractZipEntriesWasm: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+export const inspectPdfSecurityWasm: (a: number, b: number) => [number, number, number, number];
 export const memoryStatsJson: () => [number, number];
 export const mergePdfsWasm: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
 export const openDocument: () => [number, number, number];
@@ -25,6 +26,7 @@ export const querySearchIndex: (a: number, b: number, c: number) => [number, num
 export const rebuildPagePlanWasm: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const registerPageStream: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const removeSearchDoc: (a: number, b: number, c: number) => [number, number, number];
+export const sanitizePdfSecurityWasm: (a: number, b: number) => [number, number, number];
 export const upsertSearchDocs: (a: number, b: number, c: number) => [number, number, number, number];
 export const wasmarchiveextractoutput_metadataJson: (a: number) => [number, number];
 export const wasmarchiveextractoutput_takeBytes: (a: number) => [number, number];

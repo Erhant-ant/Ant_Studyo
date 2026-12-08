@@ -1,9 +1,9 @@
 use ant_core::{AntError, EngineLimits};
 use ant_pdf_operations::{
-    extract_pages, merge_pdfs, optimize_pdf, rebuild_page_plan, BlankPageSize, MergeOptions,
-    OptimizeOptions, PagePlanItem,
+    extract_pages, inspect_pdf_security, merge_pdfs, optimize_pdf, rebuild_page_plan,
+    sanitize_pdf_security, BlankPageSize, MergeOptions, OptimizeOptions, PagePlanItem,
 };
-use lopdf::{Dictionary, Document, Object, Stream};
+use lopdf::{Dictionary, Document, Object, SaveOptions, Stream, StringFormat};
 use proptest::prelude::*;
 
 /// Builds a valid multi-page synthetic PDF with optional shared embedded font payload
@@ -369,6 +369,182 @@ fn rejects_cyclic_page_tree_without_stack_overflow() {
     );
 }
 
+#[test]
+fn detects_compressed_objstm_javascript_launch_and_deeply_sanitizes_page_actions() {
+    // Build a PDF 1.5 with JavaScript + /Launch + /URI + page-level /AA + /Info metadata
+    // saved inside Flate-compressed Object Streams (/ObjStm) where raw-byte regexes are BLIND!
+    let mut doc = Document::with_version("1.5");
+    let pages_id = doc.new_object_id();
+    let catalog_id = doc.new_object_id();
+
+    let js_action_id = doc.add_object(Object::Dictionary(Dictionary::from_iter(vec![
+        ("Type", Object::Name(b"Action".to_vec())),
+        ("S", Object::Name(b"JavaScript".to_vec())),
+        (
+            "JS",
+            Object::String(
+                b"app.alert('hidden in ObjStm')".to_vec(),
+                StringFormat::Literal,
+            ),
+        ),
+    ])));
+    let launch_action_id = doc.add_object(Object::Dictionary(Dictionary::from_iter(vec![
+        ("Type", Object::Name(b"Action".to_vec())),
+        ("S", Object::Name(b"Launch".to_vec())),
+        (
+            "F",
+            Object::String(b"cmd.exe".to_vec(), StringFormat::Literal),
+        ),
+    ])));
+    let uri_action_id = doc.add_object(Object::Dictionary(Dictionary::from_iter(vec![
+        ("Type", Object::Name(b"Action".to_vec())),
+        ("S", Object::Name(b"URI".to_vec())),
+        (
+            "URI",
+            Object::String(
+                b"https://phishing.example.org/hidden".to_vec(),
+                StringFormat::Literal,
+            ),
+        ),
+    ])));
+    let annot_id = doc.add_object(Object::Dictionary(Dictionary::from_iter(vec![
+        ("Type", Object::Name(b"Annot".to_vec())),
+        ("Subtype", Object::Name(b"Link".to_vec())),
+        ("A", Object::Reference(launch_action_id)),
+    ])));
+    let uri_annot_id = doc.add_object(Object::Dictionary(Dictionary::from_iter(vec![
+        ("Type", Object::Name(b"Annot".to_vec())),
+        ("Subtype", Object::Name(b"Link".to_vec())),
+        ("A", Object::Reference(uri_action_id)),
+    ])));
+
+    let page_id = doc.add_object(Object::Dictionary(Dictionary::from_iter(vec![
+        ("Type", Object::Name(b"Page".to_vec())),
+        ("Parent", Object::Reference(pages_id)),
+        (
+            "MediaBox",
+            Object::Array(vec![
+                Object::Real(0.0),
+                Object::Real(0.0),
+                Object::Real(595.28),
+                Object::Real(841.89),
+            ]),
+        ),
+        (
+            "AA",
+            Object::Dictionary(Dictionary::from_iter(vec![(
+                "O",
+                Object::Reference(js_action_id),
+            )])),
+        ),
+        (
+            "Annots",
+            Object::Array(vec![
+                Object::Reference(annot_id),
+                Object::Reference(uri_annot_id),
+            ]),
+        ),
+    ])));
+
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(Dictionary::from_iter(vec![
+            ("Type", Object::Name(b"Pages".to_vec())),
+            ("Kids", Object::Array(vec![Object::Reference(page_id)])),
+            ("Count", Object::Integer(1)),
+        ])),
+    );
+
+    let xmp = b"<x:xmpmeta>Secret Producer</x:xmpmeta>".to_vec();
+    let xmp_id = doc.add_object(Object::Stream(Stream::new(
+        Dictionary::from_iter(vec![
+            ("Type", Object::Name(b"Metadata".to_vec())),
+            ("Length", Object::Integer(xmp.len() as i64)),
+        ]),
+        xmp,
+    )));
+
+    doc.objects.insert(
+        catalog_id,
+        Object::Dictionary(Dictionary::from_iter(vec![
+            ("Type", Object::Name(b"Catalog".to_vec())),
+            ("Pages", Object::Reference(pages_id)),
+            ("OpenAction", Object::Reference(js_action_id)),
+            ("Metadata", Object::Reference(xmp_id)),
+        ])),
+    );
+
+    let info_id = doc.add_object(Object::Dictionary(Dictionary::from_iter(vec![
+        (
+            "Author",
+            Object::String(b"Secret Author".to_vec(), StringFormat::Literal),
+        ),
+        (
+            "Title",
+            Object::String(b"Confidential".to_vec(), StringFormat::Literal),
+        ),
+    ])));
+    doc.trailer.set("Root", Object::Reference(catalog_id));
+    doc.trailer.set("Info", Object::Reference(info_id));
+
+    let mut objstm_bytes = Vec::new();
+    let opts = SaveOptions::builder()
+        .use_object_streams(true)
+        .use_xref_streams(true)
+        .compression_level(6)
+        .build();
+    doc.save_with_options(&mut objstm_bytes, opts)
+        .expect("save objstm pdf");
+
+    // Verify raw bytes do NOT contain cleartext `/JavaScript` (it is compressed inside /ObjStm!)
+    assert!(
+        !objstm_bytes.windows(11).any(|w| w == b"/JavaScript"),
+        "expected /JavaScript to be compressed inside /ObjStm"
+    );
+
+    // Structural inspector MUST still catch JS, /OpenAction, /Launch, /AA, hidden URI & Info!
+    let report = inspect_pdf_security(&objstm_bytes, &EngineLimits::default()).expect("inspect");
+    assert_eq!(report.page_count, 1);
+    assert!(report.has_embedded_javascript);
+    assert!(report
+        .javascript_evidence
+        .iter()
+        .any(|e| e == "/JavaScript"));
+    assert!(report
+        .javascript_evidence
+        .iter()
+        .any(|e| e == "/OpenAction"));
+    assert!(report.suspicious_actions.iter().any(|a| a == "/Launch"));
+    assert!(report.suspicious_actions.iter().any(|a| a == "/AA"));
+    assert!(report.has_xmp_metadata);
+    assert!(report
+        .external_links
+        .iter()
+        .any(|u| u == "https://phishing.example.org/hidden"));
+    assert_eq!(
+        report.metadata_fields.get("Author").map(String::as_str),
+        Some("Secret Author")
+    );
+
+    // Deep structural sanitizer MUST eliminate JS, /Launch, /AA, Info, XMP Metadata & prune orphans!
+    let sanitized =
+        sanitize_pdf_security(&objstm_bytes, &EngineLimits::default()).expect("sanitize");
+    assert_eq!(sanitized.page_count, 1);
+    assert!(sanitized.removed_orphans >= 2);
+
+    let after =
+        inspect_pdf_security(&sanitized.bytes, &EngineLimits::default()).expect("re-inspect");
+    assert!(!after.has_embedded_javascript);
+    assert!(after.suspicious_actions.is_empty());
+    assert!(!after.has_xmp_metadata);
+    assert!(after.metadata_fields.is_empty());
+    // Benign URI link annotation stays intact while /Launch was stripped
+    assert!(after
+        .external_links
+        .iter()
+        .any(|u| u == "https://phishing.example.org/hidden"));
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(128))]
 
@@ -378,5 +554,7 @@ proptest! {
         let _ = extract_pages(&data, &[1], &limits);
         let _ = optimize_pdf(&data, OptimizeOptions::default(), &limits);
         let _ = merge_pdfs(&[data.as_slice()], MergeOptions::default(), &limits);
+        let _ = inspect_pdf_security(&data, &limits);
+        let _ = sanitize_pdf_security(&data, &limits);
     }
 }
