@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import type { JSONContent } from '@tiptap/core';
 import { BRAND } from '../../config/brand';
-import { loadAndAuditZip } from '../security/zipGuard';
+import { auditAndExtractZipEntries } from '../security/zipGuard';
 import { sanitizeHtmlToString } from '../security/htmlSanitizer';
 import { formatRegistry } from './registry';
 
@@ -143,12 +143,12 @@ export async function exportEditorToOdt(docJson: JSONContent, title: string): Pr
 export async function importOdtEditable(
   data: ArrayBuffer | Uint8Array,
 ): Promise<{ html: string; plainText: string; warnings: string[] }> {
-  const { zip } = await loadAndAuditZip(data);
-  const contentFile = zip.file('content.xml');
-  if (!contentFile) {
+  const { entries } = await auditAndExtractZipEntries(data, { exactNames: ['content.xml'] });
+  const contentBytes = entries.get('content.xml');
+  if (!contentBytes) {
     throw new Error('Invalid ODT package: missing content.xml');
   }
-  const xml = await contentFile.async('string');
+  const xml = new TextDecoder('utf-8').decode(contentBytes);
   const warnings: string[] = [];
 
   if (/<draw:frame\b|<draw:custom-shape\b/.test(xml)) {
@@ -289,23 +289,27 @@ export interface ParsedEpubDocument {
  * Sanitizes all XHTML chapters before rendering so untrusted scripts cannot run.
  */
 export async function importEpubReadable(data: ArrayBuffer | Uint8Array): Promise<ParsedEpubDocument> {
-  const { zip } = await loadAndAuditZip(data);
-  const containerFile = zip.file('META-INF/container.xml');
-  if (!containerFile) {
+  const { entries } = await auditAndExtractZipEntries(data, {
+    exactNames: ['META-INF/container.xml'],
+    suffixes: ['.opf', '.xhtml', '.html', '.htm', '.xml'],
+  });
+  const utf8 = new TextDecoder('utf-8');
+  const containerBytes = entries.get('META-INF/container.xml');
+  if (!containerBytes) {
     throw new Error('Invalid EPUB package: missing META-INF/container.xml');
   }
-  const containerXml = await containerFile.async('string');
+  const containerXml = utf8.decode(containerBytes);
   const opfMatch = containerXml.match(/full-path="([^"]+)"/);
   if (!opfMatch) {
     throw new Error('Invalid EPUB container: missing rootfile path');
   }
   const opfPath = opfMatch[1];
-  const opfFile = zip.file(opfPath);
-  if (!opfFile) {
+  const opfBytes = entries.get(opfPath);
+  if (!opfBytes) {
     throw new Error(`Invalid EPUB: missing OPF manifest at ${opfPath}`);
   }
   const opfDir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
-  const opfXml = await opfFile.async('string');
+  const opfXml = utf8.decode(opfBytes);
 
   const title = (opfXml.match(/<dc:title[^>]*>([\s\S]*?)<\/dc:title>/i)?.[1] ?? 'EPUB Document').trim();
   const author = (opfXml.match(/<dc:creator[^>]*>([\s\S]*?)<\/dc:creator>/i)?.[1] ?? '').trim();
@@ -334,9 +338,9 @@ export async function importEpubReadable(data: ArrayBuffer | Uint8Array): Promis
     const href = idToHref.get(id);
     if (!href) continue;
     const chapterPath = `${opfDir}${decodeURIComponent(href)}`.replace(/^\//, '');
-    const entry = zip.file(chapterPath);
-    if (!entry) continue;
-    const rawXhtml = await entry.async('string');
+    const entryBytes = entries.get(chapterPath);
+    if (!entryBytes) continue;
+    const rawXhtml = utf8.decode(entryBytes);
     const bodyMatch = rawXhtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
     const bodyHtml = sanitizeHtmlToString(bodyMatch ? bodyMatch[1] : rawXhtml);
     const plainText = bodyHtml.replace(/<\/(p|h[1-6]|li|div|blockquote)>/gi, '\n').replace(/<[^>]+>/g, '').trim();
@@ -501,13 +505,17 @@ export interface ParsedXlsxWorkbook {
  * Supports sharedStrings, inlineStr, and numeric/cached formula values across all sheets.
  */
 export async function importXlsxEditable(data: ArrayBuffer | Uint8Array): Promise<ParsedXlsxWorkbook> {
-  const { zip } = await loadAndAuditZip(data);
+  const { entries } = await auditAndExtractZipEntries(data, {
+    exactNames: ['xl/sharedStrings.xml', 'xl/workbook.xml'],
+    prefixes: ['xl/worksheets/'],
+  });
+  const utf8 = new TextDecoder('utf-8');
 
   // 1. Parse optional sharedStrings table
   const sharedStrings: string[] = [];
-  const ssFile = zip.file('xl/sharedStrings.xml');
-  if (ssFile) {
-    const ssXml = await ssFile.async('string');
+  const ssBytes = entries.get('xl/sharedStrings.xml');
+  if (ssBytes) {
+    const ssXml = utf8.decode(ssBytes);
     const siRe = /<si\b[^>]*>([\s\S]*?)<\/si>/gi;
     let m: RegExpExecArray | null;
     while ((m = siRe.exec(ssXml)) !== null) {
@@ -523,9 +531,9 @@ export async function importXlsxEditable(data: ArrayBuffer | Uint8Array): Promis
 
   // 2. Discover sheet names from xl/workbook.xml if present
   const sheetNames: string[] = [];
-  const wbFile = zip.file('xl/workbook.xml');
-  if (wbFile) {
-    const wbXml = await wbFile.async('string');
+  const wbBytes = entries.get('xl/workbook.xml');
+  if (wbBytes) {
+    const wbXml = utf8.decode(wbBytes);
     const sheetRe = /<sheet\b[^>]*name="([^"]+)"/gi;
     let sm: RegExpExecArray | null;
     while ((sm = sheetRe.exec(wbXml)) !== null) {
@@ -534,7 +542,7 @@ export async function importXlsxEditable(data: ArrayBuffer | Uint8Array): Promis
   }
 
   // 3. Collect and numerically sort worksheet XML files
-  const sheetPaths = Object.keys(zip.files)
+  const sheetPaths = Array.from(entries.keys())
     .filter((p) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(p))
     .sort((a, b) => {
       const na = Number(a.match(/sheet(\d+)\.xml$/i)?.[1] ?? 0);
@@ -549,7 +557,7 @@ export async function importXlsxEditable(data: ArrayBuffer | Uint8Array): Promis
   const sheets: ParsedXlsxWorkbook['sheets'] = [];
 
   for (let sIdx = 0; sIdx < sheetPaths.length; sIdx++) {
-    const xml = await zip.file(sheetPaths[sIdx])!.async('string');
+    const xml = utf8.decode(entries.get(sheetPaths[sIdx])!);
     const rows: string[][] = [];
     const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/gi;
     let rm: RegExpExecArray | null;
@@ -645,9 +653,12 @@ export interface ParsedPptxPresentation {
  * Extracts slide text in exact slide order alongside optional speaker notes, with full HTML sanitization.
  */
 export async function importPptxReadable(data: ArrayBuffer | Uint8Array): Promise<ParsedPptxPresentation> {
-  const { zip } = await loadAndAuditZip(data);
+  const { entries } = await auditAndExtractZipEntries(data, {
+    prefixes: ['ppt/slides/', 'ppt/notesSlides/'],
+  });
+  const utf8 = new TextDecoder('utf-8');
 
-  const slidePaths = Object.keys(zip.files)
+  const slidePaths = Array.from(entries.keys())
     .filter((p) => /^ppt\/slides\/slide\d+\.xml$/i.test(p))
     .sort((a, b) => {
       const na = Number(a.match(/slide(\d+)\.xml$/i)?.[1] ?? 0);
@@ -680,12 +691,12 @@ export async function importPptxReadable(data: ArrayBuffer | Uint8Array): Promis
 
   for (let i = 0; i < slidePaths.length; i++) {
     const slideNum = i + 1;
-    const slideXml = await zip.file(slidePaths[i])!.async('string');
+    const slideXml = utf8.decode(entries.get(slidePaths[i])!);
     const paragraphs = extractParagraphs(slideXml);
     const title = paragraphs[0] || `Slide ${slideNum}`;
 
-    const notesFile = zip.file(`ppt/notesSlides/notesSlide${slideNum}.xml`);
-    const notes = notesFile ? extractParagraphs(await notesFile.async('string')).join('\n') : '';
+    const notesBytes = entries.get(`ppt/notesSlides/notesSlide${slideNum}.xml`);
+    const notes = notesBytes ? extractParagraphs(utf8.decode(notesBytes)).join('\n') : '';
 
     slides.push({ slideNumber: slideNum, title, paragraphs, notes });
   }

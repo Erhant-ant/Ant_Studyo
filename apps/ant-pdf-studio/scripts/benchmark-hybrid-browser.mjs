@@ -583,7 +583,103 @@ try {
       }
     }
 
+    // =========================================================================
+    // Candidate #04 — Binary Archive Security Guard & Bounded Extractor
+    // Real Microsoft Edge Browser WASM (Direct & Dedicated Worker) vs JSZip
+    // =========================================================================
+    const tsArchive = new B.TypeScriptArchiveEngine();
+    const directArchive = new B.DirectWasmArchiveEngine();
+    const workerArchive = new B.WasmArchiveEngine();
+    await tsArchive.initialize();
+    await directArchive.initialize();
+    await workerArchive.initialize();
+
+    const buildSyntheticZip = async (entryCount, entryTargetBytes) => {
+      const z = new B.JSZip();
+      const base =
+        '<a:p><a:r><a:t>İstanbul Üniversitesi akademik analiz raporu ve yapısal tablo hücresi 2026.</a:t></a:r></a:p>\n';
+      const chunks = [];
+      let sz = 0;
+      while (sz < entryTargetBytes) {
+        chunks.push(base);
+        sz += base.length;
+      }
+      const xmlBody = `<?xml version="1.0" encoding="UTF-8"?><p:sld>${chunks.join('')}</p:sld>`;
+      for (let i = 1; i <= entryCount; i++) {
+        z.file(`ppt/slides/slide${i}.xml`, xmlBody);
+      }
+      return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    };
+
+    const archScenarios = [
+      { name: '20_entries_80KB', count: 20, targetBytes: 4096, runs: 10 },
+      { name: '100_entries_1.6MB', count: 100, targetBytes: 16384, runs: 8 },
+      { name: '300_entries_9.6MB', count: 300, targetBytes: 32768, runs: 6 },
+    ];
+
+    const archiveResults = [];
+    for (const sc of archScenarios) {
+      const zipBytes = await buildSyntheticZip(sc.count, sc.targetBytes);
+      const compKb = Number((zipBytes.byteLength / 1024).toFixed(1));
+
+      // Warmup
+      await tsArchive.auditAndExtract(zipBytes);
+      await directArchive.auditAndExtract(zipBytes);
+      await workerArchive.auditAndExtract(zipBytes);
+
+      longTasks = [];
+      const tsSamples = [];
+      let uncompKb = 0;
+      for (let r = 0; r < sc.runs; r++) {
+        const t0 = performance.now();
+        const res = await tsArchive.auditAndExtract(zipBytes);
+        tsSamples.push(performance.now() - t0);
+        uncompKb = Number((res.audit.totalUncompressedBytes / 1024).toFixed(1));
+      }
+      await new Promise((r) => setTimeout(r, 40));
+      const tsLongTasks = [...longTasks];
+
+      const directSamples = [];
+      for (let r = 0; r < sc.runs; r++) {
+        const t0 = performance.now();
+        await directArchive.auditAndExtract(zipBytes);
+        directSamples.push(performance.now() - t0);
+      }
+
+      longTasks = [];
+      const workerSamples = [];
+      const xferSamples = [];
+      for (let r = 0; r < sc.runs; r++) {
+        const t0 = performance.now();
+        const res = await workerArchive.auditAndExtract(zipBytes);
+        workerSamples.push(performance.now() - t0);
+        xferSamples.push(res.transferOverheadMs);
+      }
+      await new Promise((r) => setTimeout(r, 40));
+      const workerLongTasks = [...longTasks];
+
+      const tsMed = stats(tsSamples).median;
+      const directMed = stats(directSamples).median;
+      const workerMed = stats(workerSamples).median;
+
+      archiveResults.push({
+        name: sc.name,
+        runs: sc.runs,
+        compKb,
+        uncompKb,
+        ts: stats(tsSamples),
+        directWasm: stats(directSamples),
+        workerWasm: stats(workerSamples),
+        workerTransferOverhead: stats(xferSamples),
+        speedupDirectPct: Number((((tsMed - directMed) / Math.max(0.001, tsMed)) * 100).toFixed(1)),
+        speedupWorkerPct: Number((((tsMed - workerMed) / Math.max(0.001, tsMed)) * 100).toFixed(1)),
+        tsMainThreadLongTasks: tsLongTasks.length,
+        workerMainThreadLongTasks: workerLongTasks.length,
+      });
+    }
+
     if (observer) observer.disconnect();
+    await workerArchive.dispose();
     await directSearch.dispose();
     await workerSearch.dispose();
     await workerOps.dispose();
@@ -602,6 +698,7 @@ try {
       streamResults,
       pdfOpsResults,
       searchResults,
+      archiveResults,
       e2eEditSave: {
         ts: stats(e2eTs),
         rustWorker: stats(e2eRust),
@@ -647,6 +744,15 @@ try {
         `TS med=${r.ts.median}ms (LT=${r.tsMainThreadLongTasks}, hits=${r.tsHitCount}) | ` +
         `WASM-Direct med=${r.directWasm.median}ms (${r.speedupDirectPct}%) | ` +
         `WASM-Worker med=${r.workerWasm.median}ms (${r.speedupWorkerPct}%, xfer=${r.workerTransferOverhead.median}ms, LT=${r.workerMainThreadLongTasks}, hits=${r.rustHitCount})`,
+    );
+  }
+  console.log('\n--- Candidate #04: Binary Archive Guard & Bounded Extract (JSZip vs Rust/WASM) ---');
+  for (const r of report.archiveResults) {
+    console.log(
+      `${r.name.padEnd(24)} (zip=${String(r.compKb).padStart(6)} KB -> ${String(r.uncompKb).padStart(7)} KB) | ` +
+        `JSZip med=${r.ts.median}ms (LT=${r.tsMainThreadLongTasks}) | ` +
+        `WASM-Direct med=${r.directWasm.median}ms (${r.speedupDirectPct}%) | ` +
+        `WASM-Worker med=${r.workerWasm.median}ms (${r.speedupWorkerPct}%, xfer=${r.workerTransferOverhead.median}ms, LT=${r.workerMainThreadLongTasks})`,
     );
   }
   console.log('');

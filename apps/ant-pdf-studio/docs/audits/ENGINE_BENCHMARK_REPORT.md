@@ -38,13 +38,22 @@ Measured via `cargo bench -p ant-search --bench search_bench` (`30` statistical 
 | `500 docs × 5p (2.5 MB)` | **`37.57 µs`** (`65.5 GiB/s`) | **`912.4 ns`** (`2,697 GiB/s`) | `3.23 ms` (`780.8 MiB/s`) |
 | `2,000 docs × 5p (10 MB)` | **`153.29 µs`** (`64.2 GiB/s`) | **`887.9 ns`** (`11,086 GiB/s`) | `12.97 ms` (`776.9 MiB/s`) |
 
+### A.4 Candidate #04 — Binary Archive Security Guard & Bounded Extractor (`ant-archive`)
+Measured via `cargo bench -p ant-archive --bench archive_bench` (`20` statistical samples, `1s` warmup, `2s` measurement):
+
+| Archive Workload | Full Streaming Verified Audit (Median / Thrpt) | Single-Pass Audit + Extract (Median / Thrpt) |
+|---|---:|---:|
+| `20_entries_80KB` | **`228.60 µs`** (`341.8 MiB/s`) | **`213.97 µs`** (`365.1 MiB/s`) |
+| `100_entries_1.6MB` | **`1.74 ms`** (`900.0 MiB/s`) | **`2.64 ms`** (`592.9 MiB/s`) |
+| `300_entries_9.6MB` | **`7.27 ms`** (`1.26 GiB/s`) | **`14.42 ms`** (`650.3 MiB/s`) |
+
 ---
 
 ## Layer B — Real Browser WASM Benchmark in Microsoft Edge (`scripts/benchmark-hybrid-browser.mjs`)
 
 Executed inside real Microsoft Edge `158.0.4370.45` serving the production MV3 `dist/` bundle under strict CSP (`script-src 'self' 'wasm-unsafe-eval'`).
 
-- **Cold Initialization (Combined Candidates #01 + #02 + #03 WASM `1,173.07 KB` raw / `497.28 KB` gzip):** Direct WASM = **`15.4 ms`** | Dedicated Web Worker + WASM = **`25.6 ms`** *(lazy loaded — **`0 ms`** impact on initial PDF open!)*.
+- **Cold Initialization (Combined Candidates #01–#04 WASM `1,229.66 KB` raw / `530.68 KB` gzip):** Direct WASM = **`17.0 ms`** | Dedicated Web Worker + WASM = **`21.7 ms`** *(lazy loaded — **`0 ms`** impact on initial PDF open!)*.
 
 ### Content-Stream Operator Excision (`exciseStream` & Cached Handle `exciseRegisteredStream`)
 
@@ -92,6 +101,14 @@ Executed inside real Microsoft Edge `158.0.4370.45` serving the production MV3 `
 | `2,000d × 5p` (`10 MB`) | `zero_hit_miss` (`0`) | `45.95 / 54.00 ms` (`1` LT) | `1.20 ms` | **`1.15 / 1.60 ms`** (`0.20 ms`, `0` LT) | **`-97.5%` (40.0×)** |
 | `2,000d × 5p` (`10 MB`) | `common_word_whole` (`2,000`) | `89.70 / 116.0 ms` (`1` LT) | `19.85 ms` | **`20.35 / 24.60 ms`** (`1.10 ms`, `1` LT) | **`-77.3%` (4.4×)** |
 
+### Candidate #04 — Binary Archive Security Guard & Bounded Extract (`JSZip` vs Rust/WASM `ant-archive`)
+
+| Archive Workload (ZIP → Inflated) | `JSZip` Med / p95 | Rust WASM Direct Med | Rust WASM Worker Med / p95 (Xfer) | Speedup (Worker vs `JSZip`) |
+|---|---:|---:|---:|---:|
+| `20_entries_80KB` (`5.9 KB` → `84.9 KB`) | `2.20 / 3.30 ms` | `0.30 ms` | **`0.40 / 0.70 ms`** (`0.10 ms`) | **`-81.8%` (5.5×)** |
+| `100_entries_1.6MB` (`33.6 KB` → `1,671.5 KB`) | `14.55 / 21.90 ms` | `2.85 ms` | **`3.90 / 11.50 ms`** (`0.65 ms`) | **`-73.2%` (3.7×)** |
+| `300_entries_9.6MB` (`118.3 KB` → `9,980.3 KB`) | `49.15 / 51.60 ms` | `16.40 ms` | **`15.30 / 27.00 ms`** (`0.60 ms`) | **`-68.9%` (3.2×)** |
+
 ---
 
 ## Layer C — Final Comparison Table (Section 29)
@@ -109,11 +126,12 @@ Executed inside real Microsoft Edge `158.0.4370.45` serving the production MV3 `
 | **PDF 500p reverse + rotate + blank page** | `401.25 ms` (`307.0 KB`) | Same (`pdf-lib`) | **`6.45 ms`** (`216.5 KB`, `0` Long Tasks) | **`-98.4%` (62.2×) & `-29.5%` smaller** |
 | **Multi-doc Turkish search (`500d` / `2,000d` × 5p, `2.5` / `10 MB`)** | Linear JSX scan + per-char fold | `12.20 / 48.10 ms` (1:1 BMP fast path) | **`0.60 / 1.05 ms`** (`0` Long Tasks) | **`-95.1%` (20.3×) / `-97.8%` (45.8×)** vs Optimized TS |
 | **Multi-doc common-word whole-word search (`10 MB`, 10k pages hit)** | Linear JSX scan | `89.70 ms` | **`20.35 ms`** | **`-77.3%` (4.4×)** vs Optimized TS |
-| **Peak memory (20-cycle leak audit after 10.7 MB + 10 MB stress)** | Not separately isolated | `jsHeapMB` bounded | `jsHeapMB = 108.3 MB` post-10MB-corpus, `openHandles = 0`, `storedStreamBytes = 0` | **0 handle leaks**; `clear`/`dispose` frees index RAM |
+| **ZIP security audit + extract (`85 KB` / `1.67 MB` / `9.98 MB`)** | `2.20 / 14.55 / 49.15 ms` (`JSZip`, header-only) | Same (`JSZip`) | **`0.40 / 3.90 / 15.30 ms`** (+ real Deflate/CRC/XXE) | **`-81.8%` / `-73.2%` / `-68.9%`** (`3.2×`–`5.5×`) |
+| **Peak memory (20-cycle leak audit after full stress suite)** | Not separately isolated | `jsHeapMB` bounded | `jsHeapMB = 88.5 MB`, `openHandles = 0`, `storedStreamBytes = 0` | **0 handle leaks** |
 | **CPU usage (process profiler)** | Not directly measured | Not directly measured | Not directly measured | Explicitly marked unmeasured |
 | **Main-thread long tasks (search 500d/2000d & `rebuild_500p`)** | `1` per keystroke + `1` | `1` per keystroke + `1` | **`0` Long Tasks** | Offloaded to Web Worker |
-| **WASM initialization (cold)** | N/A | N/A | **`15.4 ms` direct / `25.6 ms` Worker** | Lazy on demand only (`0 ms` startup penalty) |
-| **Binary transfer overhead (Transferable / Query IPC)** | `0 ms` | `0 ms` | **`0.10–0.20 ms` (search) / `0.2–1.1 ms` (PDF ops)** | `< 5%` of speedup |
-| **MV3 release package size (`edge-mv3.zip`)** | `11.76 MB` | `11.76 MB` | **`12.26 MB`** (`1,173.1 KB` raw / `497.3 KB` gzip WASM) | **`+4.25%` vs v1.1.0 baseline** (`+0.03 MB` over Candidate #02) |
-| **Regression tests** | `68 / 68` Vitest + `23 / 23` Edge E2E | `68 / 68` Vitest | **`85 / 85` Vitest + `20 / 20` Rust + `23 / 23` Edge E2E** | **0 regressions** |
-| **PDF & search correctness tests** | `7` PDF edit/UDF tests | `7` PDF edit/UDF tests | **`24` parity + correctness + 512-case `proptest` fuzz** | Added 11-mode Turkish search parity, incremental sync & DoS bounds |
+| **WASM initialization (cold)** | N/A | N/A | **`17.0 ms` direct / `21.7 ms` Worker** | Lazy on demand only (`0 ms` startup penalty) |
+| **Binary transfer overhead (Transferable / Query IPC)** | `0 ms` | `0 ms` | **`0.10–0.65 ms` (archive & search) / `0.2–1.1 ms` (PDF ops)** | `< 5%` of speedup |
+| **MV3 release package size (`edge-mv3.zip`)** | `11.76 MB` | `11.76 MB` | **`12.30 MB`** (`1,229.7 KB` raw / `530.7 KB` gzip WASM) | **`+4.6%` vs v1.1.0 baseline** (`+0.04 MB` over Candidate #03) |
+| **Regression tests** | `68 / 68` Vitest + `23 / 23` Edge E2E | `68 / 68` Vitest | **`89 / 89` Vitest + `25 / 25` Rust + `23 / 23` Edge E2E** | **0 regressions** |
+| **Correctness & security tests** | `7` PDF edit/UDF tests | `7` PDF edit/UDF tests | **`28` parity + correctness + 640-case `proptest` fuzz** | Added spoofed-header zip bomb, overlap `zbsm`, XXE & ODT/UDF parity |

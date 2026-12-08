@@ -22,6 +22,11 @@ if (typeof window !== 'undefined' && new URLSearchParams(window.location.search)
       directSearchMod,
       workerSearchMod,
       searchRegMod,
+      tsArchMod,
+      directArchMod,
+      workerArchMod,
+      archRegMod,
+      jszipMod,
     ] = await Promise.all([
       import('./engines/typescript/tsPdfContentEngine'),
       import('./engines/wasm/wasmDirectAdapter'),
@@ -38,6 +43,11 @@ if (typeof window !== 'undefined' && new URLSearchParams(window.location.search)
       import('./engines/wasm/wasmDirectSearchAdapter'),
       import('./engines/wasm/wasmSearchEngine'),
       import('./engines/searchRegistry'),
+      import('./engines/typescript/tsArchiveEngine'),
+      import('./engines/wasm/wasmDirectArchiveAdapter'),
+      import('./engines/wasm/wasmArchiveEngine'),
+      import('./engines/archiveRegistry'),
+      import('jszip'),
     ]);
     (window as unknown as Record<string, unknown>).__ANT_ENGINE_BENCH__ = {
       TypeScriptPdfContentEngine: tsMod.TypeScriptPdfContentEngine,
@@ -49,16 +59,21 @@ if (typeof window !== 'undefined' && new URLSearchParams(window.location.search)
       TypeScriptSearchEngine: tsSearchMod.TypeScriptSearchEngine,
       DirectWasmSearchEngine: directSearchMod.DirectWasmSearchEngine,
       WasmSearchEngine: workerSearchMod.WasmSearchEngine,
+      TypeScriptArchiveEngine: tsArchMod.TypeScriptArchiveEngine,
+      DirectWasmArchiveEngine: directArchMod.DirectWasmArchiveEngine,
+      WasmArchiveEngine: workerArchMod.WasmArchiveEngine,
       latin1ToBytes: tsMod.latin1ToBytes,
       bytesToLatin1: tsMod.bytesToLatin1,
       pdfEngineRegistry: regMod.pdfEngineRegistry,
       pdfOperationsRegistry: opsRegMod.pdfOperationsRegistry,
       searchEngineRegistry: searchRegMod.searchEngineRegistry,
+      archiveEngineRegistry: archRegMod.archiveEngineRegistry,
       applyPdfContentEdits: editMod.applyPdfContentEdits,
       generateSampleAcademicPdf: toolsMod.generateSampleAcademicPdf,
       PDFDocument: pdfLibMod.PDFDocument,
       PageSizes: pdfLibMod.PageSizes,
       StandardFonts: pdfLibMod.StandardFonts,
+      JSZip: jszipMod.default,
     };
   })();
 }

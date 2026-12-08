@@ -2,6 +2,7 @@ import type { ContentExciseTarget } from '../engines/contracts/pdfContentEngine'
 import type { PdfMergeOptions, PdfOptimizeOptions } from '../engines/contracts/pdfOperationsEngine';
 import type { PagePlanItem } from '../core/pdf/pdfTools';
 import type { LocalSearchQueryOptions } from '../core/search/localFolderIndexer';
+import type { ArchiveAuditLimits, ArchiveExtractFilter } from '../engines/contracts/archiveEngine';
 
 export interface WorkerSearchDocPayload {
   id: string;
@@ -122,6 +123,19 @@ export type RustWorkerRequest =
       id: number;
       type: 'CLOSE_SEARCH_INDEX';
       handle: number;
+    }
+  | {
+      id: number;
+      type: 'AUDIT_ZIP';
+      archiveBuffer: ArrayBuffer;
+      limits?: ArchiveAuditLimits;
+    }
+  | {
+      id: number;
+      type: 'EXTRACT_ZIP_ENTRIES';
+      archiveBuffer: ArrayBuffer;
+      filter?: ArchiveExtractFilter;
+      limits?: ArchiveAuditLimits;
     };
 
 export type RustWorkerResponse =
@@ -227,6 +241,21 @@ export type RustWorkerResponse =
       ok: true;
       type: 'CLOSE_SEARCH_INDEX';
       closed: boolean;
+    }
+  | {
+      id: number;
+      ok: true;
+      type: 'AUDIT_ZIP';
+      auditJson: string;
+      workerDurationMs: number;
+    }
+  | {
+      id: number;
+      ok: true;
+      type: 'EXTRACT_ZIP_ENTRIES';
+      packedBuffer: ArrayBuffer;
+      metadataJson: string;
+      workerDurationMs: number;
     }
   | {
       id: number;

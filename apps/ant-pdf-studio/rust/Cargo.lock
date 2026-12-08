@@ -56,6 +56,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c7a9e344b352bef7873e51ff425c2f90d5aa2a252db2b84289c93ff30beb3d7"
 
 [[package]]
+name = "ant-archive"
+version = "0.1.0"
+dependencies = [
+ "ant-core",
+ "crc32fast",
+ "criterion",
+ "flate2",
+ "memchr",
+ "proptest",
+ "serde",
+]
+
+[[package]]
 name = "ant-core"
 version = "0.1.0"
 dependencies = [
@@ -105,6 +118,7 @@ dependencies = [
 name = "ant-wasm"
 version = "0.1.0"
 dependencies = [
+ "ant-archive",
  "ant-core",
  "ant-pdf-content",
  "ant-pdf-operations",

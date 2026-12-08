@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 
 ## [1.1.0] - 2026-12-08
+### Added — Hybrid Rust + TypeScript + WebAssembly Binary Archive Security Guard & Extractor (Migration Candidate #04)
+- **Platform-Independent Rust Archive Crate (`rust/crates/ant-archive`, `#![forbid(unsafe_code)]`, 0 New External Crates):**
+  - Reuses `flate2`/`miniz_oxide`, `crc32fast`, and `memchr` already locked in `rust/Cargo.lock` (`+33.4 KB` gzip WASM delta only).
+  - Closes 4 structural security gaps in header-only `JSZip` checks: pre-allocation `maxEntries` enforcement, constant-RAM (`16 KiB`) streaming real Deflate verification + CRC-32 (defeating spoofed-header Zip Bombs), non-overlapping compressed payload range validation (`zbsm.zip` defense), and chunk-boundary-safe XML `<!ENTITY` (XXE/Billion Laughs) rejection alongside exact `pathGuard.ts` rules.
+- **Single-Pass Worker Extraction & Security Pre-Gate (`zipGuard.ts`, `extendedCodecs.ts`, `archiveRegistry.ts`):**
+  - `loadAndAuditZip` now executes the Rust/WASM security pre-audit before `JSZip.loadAsync` (hardening DOCX, UYAP `.udf`, and `.antstudio.zip` backups).
+  - Migrated `importOdtEditable`, `importEpubReadable`, `importXlsxEditable`, and `importPptxReadable` to single-pass `auditAndExtractZipEntries`, eliminating redundant `JSZip` parsing.
+  - Real Microsoft Edge (`158.0.4370.45`) benchmarks vs `JSZip`: **`-81.8%`** (`5.5×`) on `85 KB` / 20 entries (`0.40 ms`), **`-73.2%`** (`3.7×`) on `1.67 MB` / 100 entries (`3.90 ms`), and **`-68.9%`** (`3.2×`) on `9.98 MB` / 300 entries (`15.30 ms`).
+  - Verified with `25/25` Rust tests (640-case `proptest` fuzz), `89/89` Vitest tests (14 suites incl. spoofed Zip Bomb & XXE tests), `23/23` live Edge E2E checks, `12.30 MB` MV3 packages, and `0` npm CVEs.
+
 ### Added — Hybrid Rust + TypeScript + WebAssembly Full-Text & Turkish Search Index (Migration Candidate #03)
 - **Platform-Independent Rust Trigram Search Crate (`rust/crates/ant-search`, `#![forbid(unsafe_code)]`, 0 New External Crates):**
   - Reuses `unicode-normalization` and `memchr` already locked in `rust/Cargo.lock` (`+34.7 KB` gzip WASM delta only).

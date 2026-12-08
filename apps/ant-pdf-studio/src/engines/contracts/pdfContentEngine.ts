@@ -116,6 +116,10 @@ export type EngineErrorCode =
   | 'ENCRYPTED_PDF'
   | 'INVALID_PDF'
   | 'INVALID_PAGE_SELECTION'
+  | 'UNSAFE_ARCHIVE_PATH'
+  | 'ZIP_BOMB'
+  | 'INVALID_ARCHIVE'
+  | 'XML_ENTITY_BOMB'
   | 'EXECUTION_FAILED';
 
 export class EngineError extends Error {

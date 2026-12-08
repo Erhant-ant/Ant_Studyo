@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import initWasm, {
   analyzeStreamBytes,
+  auditZipWasm,
   clearPageStreams,
   clearSearchIndex,
   closeDocument,
@@ -11,6 +12,7 @@ import initWasm, {
   exciseRegisteredStream,
   exciseStreamBytes,
   extractPagesWasm,
+  extractZipEntriesWasm,
   memoryStatsJson,
   mergePdfsWasm,
   openDocument,
@@ -384,6 +386,50 @@ workerScope.onmessage = async (event: MessageEvent<RustWorkerRequest>) => {
           type: 'CLOSE_SEARCH_INDEX',
           closed,
         } satisfies RustWorkerResponse);
+        return;
+      }
+
+      case 'AUDIT_ZIP': {
+        const t0 = performance.now();
+        const bytes = new Uint8Array(req.archiveBuffer);
+        const auditJson = auditZipWasm(bytes, JSON.stringify(req.limits ?? {}));
+        const workerDurationMs = Number((performance.now() - t0).toFixed(3));
+        workerScope.postMessage({
+          id: req.id,
+          ok: true,
+          type: 'AUDIT_ZIP',
+          auditJson,
+          workerDurationMs,
+        } satisfies RustWorkerResponse);
+        return;
+      }
+
+      case 'EXTRACT_ZIP_ENTRIES': {
+        const t0 = performance.now();
+        const bytes = new Uint8Array(req.archiveBuffer);
+        const wasmOut = extractZipEntriesWasm(
+          bytes,
+          JSON.stringify(req.filter ?? {}),
+          JSON.stringify(req.limits ?? {}),
+        );
+        let packedBuf: ArrayBuffer;
+        let metadataJson: string;
+        try {
+          metadataJson = wasmOut.metadataJson;
+          packedBuf = toCopyOwnedBuffer(wasmOut.takeBytes());
+        } finally {
+          wasmOut.free();
+        }
+        const workerDurationMs = Number((performance.now() - t0).toFixed(3));
+        const res: RustWorkerResponse = {
+          id: req.id,
+          ok: true,
+          type: 'EXTRACT_ZIP_ENTRIES',
+          packedBuffer: packedBuf,
+          metadataJson,
+          workerDurationMs,
+        };
+        workerScope.postMessage(res, [packedBuf]);
         return;
       }
     }

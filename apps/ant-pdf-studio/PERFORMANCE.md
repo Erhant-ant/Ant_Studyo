@@ -42,7 +42,7 @@
 | **500-Document Turkish-Aware Local Index Search (`istanbul` → `İstanbul`)** | **`2.25 ms`** (`20 / 20` hits) | `< 200 ms` | **PASS (88× faster)** |
 | **App Startup Entry Chunk (`dist/assets/index-*.js`)** | **`298.7 kB`** (`89.2 kB` gzip) | `< 500 kB` | **PASS (-91% vs v0.7.0)** |
 | **Full Production Build (`npm run build`)** | **`1.05 s – 1.43 s`** | `< 10 s` | **PASS** |
-| **Multi-Browser Release Archives (`edge` / `chrome` / `firefox` MV3)** | **`12.26 MB`** *(incl. offline TR+EN OCR WASM, Noto fonts & `1,173.1 KB` / `497.3 KB` gzip Rust/WASM hybrid engine)* | Store-compliant | **PASS** |
+| **Multi-Browser Release Archives (`edge` / `chrome` / `firefox` MV3)** | **`12.30 MB`** *(incl. offline TR+EN OCR WASM, Noto fonts & `1,229.7 KB` / `530.7 KB` gzip Rust/WASM hybrid engine)* | Store-compliant | **PASS** |
 
 ---
 
@@ -83,3 +83,15 @@ Measured across Native Rust Criterion + Real Microsoft Edge (`158.0.4370.45`) Br
   - `500d × 5p (2.5 MB)` (1-time sync `133.9 ms`): Turkish hit `12.20 ms` → **`0.60 ms`** (**`-95.1%` / `20.3×`**, `0` Long Tasks); zero-hit miss `10.90 ms` → **`0.35 ms`** (**`-96.8%` / `31.1×`**); all-docs common word `19.50 ms` → **`5.30 ms`** (**`-72.8%` / `3.7×`**).
   - `2,000d × 5p (10 MB)` (1-time sync `541.7 ms`): Turkish hit `48.10 ms` → **`1.05 ms`** (**`-97.8%` / `45.8×`**, `0` Long Tasks); zero-hit miss `45.95 ms` → **`1.15 ms`** (**`-97.5%` / `40.0×`**); all-10k-pages common word `89.70 ms` → **`20.35 ms`** (**`-77.3%` / `4.4×`**).
   - Cold combined WASM init (Candidates #01 + #02 + #03): `15.4 ms` direct / `25.6 ms` Web Worker (lazy-loaded — `0 ms` startup impact; `+34.7 KB` gzip WASM delta, `0` new external crates).
+
+---
+
+## 6. Hybrid Rust/WASM Binary Archive Security Guard & Extractor Benchmarks (Candidate #04)
+
+Measured across Native Rust Criterion + Real Microsoft Edge (`158.0.4370.45`) Browser WASM Web Worker vs `JSZip` (full details in [`docs/audits/CANDIDATE_04_MIGRATION_REPORT.md`](docs/audits/CANDIDATE_04_MIGRATION_REPORT.md)):
+- **Native Rust Criterion (`cargo bench -p ant-archive`):** Full verified streaming audit (`300` entries / `9.6 MB`) = **`7.27 ms`** (`1.26 GiB/s`); single-pass audit + extract = **`14.42 ms`** (`650.3 MiB/s`).
+- **Real Microsoft Edge (`158.0.4370.45`) Browser WASM Worker vs `JSZip`:**
+  - `20_entries_80KB` (`5.9 KB` → `84.9 KB`): `JSZip` `2.20 ms` → **`0.40 ms`** (**`-81.8%` / `5.5×`**)
+  - `100_entries_1.6MB` (`33.6 KB` → `1.67 MB`): `JSZip` `14.55 ms` → **`3.90 ms`** (**`-73.2%` / `3.7×`**)
+  - `300_entries_9.6MB` (`118.3 KB` → `9.98 MB`): `JSZip` `49.15 ms` → **`15.30 ms`** (**`-68.9%` / `3.2×`**)
+  - Cold combined WASM init (Candidates #01–#04): `17.0 ms` direct / `21.7 ms` Web Worker (`+33.4 KB` gzip WASM delta, `0` new external crates).

@@ -3,6 +3,10 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use ant_archive::{
+    audit_and_extract_zip, audit_zip_archive, ArchiveExtractFilter, ExtractedEntryMeta,
+    ZipAuditSummary, ZipGuardLimits,
+};
 use ant_core::{AntError, EngineLimits, ENGINE_VERSION};
 use ant_pdf_content::{
     analyze_content_stream, excise_text_operators, ExciseTarget, TargetExciseOutcome,
@@ -168,6 +172,9 @@ pub fn engine_info_json() -> String {
             "pdf-rebuild-page-plan",
             "pdf-optimize-dedup-compress",
             "turkish-trigram-search-index",
+            "zip-security-audit",
+            "bounded-deflate-extract",
+            "xml-entity-guard",
         ],
     };
     serde_json::to_string(&info).unwrap_or_else(|_| "{}".to_string())
@@ -592,4 +599,99 @@ pub fn query_search_index(handle: u32, query_json: &str) -> Result<String, JsVal
 #[wasm_bindgen(js_name = closeSearchIndex)]
 pub fn close_search_index(handle: u32) -> bool {
     REGISTRY.with(|cell| cell.borrow_mut().search_indexes.remove(&handle).is_some())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ArchiveExtractMetadataPayload {
+    audit: ZipAuditSummary,
+    extracted_meta: Vec<ExtractedEntryMeta>,
+}
+
+/// Binary-safe WASM return envelope for single-pass ZIP audit + bounded extraction.
+#[wasm_bindgen]
+pub struct WasmArchiveExtractOutput {
+    packed_bytes: Vec<u8>,
+    metadata_json: String,
+}
+
+#[wasm_bindgen]
+impl WasmArchiveExtractOutput {
+    #[wasm_bindgen(js_name = takeBytes)]
+    pub fn take_bytes(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.packed_bytes)
+    }
+
+    #[wasm_bindgen(getter, js_name = metadataJson)]
+    pub fn metadata_json(&self) -> String {
+        self.metadata_json.clone()
+    }
+}
+
+/// Audits a ZIP archive strictly in Rust/WASM (EOCD/CD bounds, path traversal, overlapping
+/// ranges, streaming real Deflate zip-bomb verification, CRC-32, and XML `<!ENTITY` guard).
+#[wasm_bindgen(js_name = auditZipWasm)]
+pub fn audit_zip_wasm(archive_bytes: &[u8], limits_json: &str) -> Result<String, JsValue> {
+    let limits: ZipGuardLimits = if limits_json.trim().is_empty() {
+        ZipGuardLimits::default()
+    } else {
+        serde_json::from_str(limits_json).map_err(|e| {
+            to_js_err(AntError::InvalidInput {
+                message: format!("Invalid ZipGuardLimits JSON: {e}"),
+            })
+        })?
+    };
+    REGISTRY.with(|c| {
+        c.borrow_mut().total_operations += 1;
+    });
+    let summary = audit_zip_archive(archive_bytes, &limits).map_err(to_js_err)?;
+    serde_json::to_string(&summary).map_err(|e| {
+        to_js_err(AntError::InvalidInput {
+            message: e.to_string(),
+        })
+    })
+}
+
+/// Single-pass security audit + bounded extraction of matching ZIP entries into raw binary bytes.
+#[wasm_bindgen(js_name = extractZipEntriesWasm)]
+pub fn extract_zip_entries_wasm(
+    archive_bytes: &[u8],
+    filter_json: &str,
+    limits_json: &str,
+) -> Result<WasmArchiveExtractOutput, JsValue> {
+    let filter: ArchiveExtractFilter = if filter_json.trim().is_empty() {
+        ArchiveExtractFilter::default()
+    } else {
+        serde_json::from_str(filter_json).map_err(|e| {
+            to_js_err(AntError::InvalidInput {
+                message: format!("Invalid ArchiveExtractFilter JSON: {e}"),
+            })
+        })?
+    };
+    let limits: ZipGuardLimits = if limits_json.trim().is_empty() {
+        ZipGuardLimits::default()
+    } else {
+        serde_json::from_str(limits_json).map_err(|e| {
+            to_js_err(AntError::InvalidInput {
+                message: format!("Invalid ZipGuardLimits JSON: {e}"),
+            })
+        })?
+    };
+    REGISTRY.with(|c| {
+        c.borrow_mut().total_operations += 1;
+    });
+    let res = audit_and_extract_zip(archive_bytes, &filter, &limits).map_err(to_js_err)?;
+    let meta = ArchiveExtractMetadataPayload {
+        audit: res.audit,
+        extracted_meta: res.extracted_meta,
+    };
+    let metadata_json = serde_json::to_string(&meta).map_err(|e| {
+        to_js_err(AntError::InvalidInput {
+            message: e.to_string(),
+        })
+    })?;
+    Ok(WasmArchiveExtractOutput {
+        packed_bytes: res.packed_bytes,
+        metadata_json,
+    })
 }

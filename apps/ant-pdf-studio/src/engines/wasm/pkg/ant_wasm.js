@@ -1,6 +1,53 @@
 /* @ts-self-types="./ant_wasm.d.ts" */
 
 /**
+ * Binary-safe WASM return envelope for single-pass ZIP audit + bounded extraction.
+ */
+export class WasmArchiveExtractOutput {
+    static __wrap(ptr) {
+        const obj = Object.create(WasmArchiveExtractOutput.prototype);
+        obj.__wbg_ptr = ptr;
+        WasmArchiveExtractOutputFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WasmArchiveExtractOutputFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wasmarchiveextractoutput_free(ptr, 0);
+    }
+    /**
+     * @returns {string}
+     */
+    get metadataJson() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wasmarchiveextractoutput_metadataJson(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @returns {Uint8Array}
+     */
+    takeBytes() {
+        const ret = wasm.wasmarchiveextractoutput_takeBytes(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+}
+if (Symbol.dispose) WasmArchiveExtractOutput.prototype[Symbol.dispose] = WasmArchiveExtractOutput.prototype.free;
+
+/**
  * Binary-safe WASM return envelope: keeps rewritten PDF bytes in raw linear memory (`Uint8Array`)
  * while carrying only compact structured diagnostics as JSON (ZERO Base64 / JSON byte encoding!).
  */
@@ -119,6 +166,43 @@ export function analyzeStreamBytes(stream_bytes) {
         return getStringFromWasm0(ptr2, len2);
     } finally {
         wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Audits a ZIP archive strictly in Rust/WASM (EOCD/CD bounds, path traversal, overlapping
+ * ranges, streaming real Deflate zip-bomb verification, CRC-32, and XML `<!ENTITY` guard).
+ * @param {Uint8Array | number[]} archive_bytes
+ * @param {string} limits_json
+ * @returns {string}
+ */
+export function auditZipWasm(archive_bytes, limits_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(archive_bytes, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(limits_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.auditZipWasm(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
 }
 
@@ -270,6 +354,35 @@ export function extractPagesWasm(source_bytes, one_based_pages) {
         throw takeFromExternrefTable0(ret[1]);
     }
     return WasmPdfOpOutput.__wrap(ret[0]);
+}
+
+/**
+ * Single-pass security audit + bounded extraction of matching ZIP entries into raw binary bytes.
+ * @param {Uint8Array | number[]} archive_bytes
+ * @param {string} filter_json
+ * @param {string} limits_json
+ * @returns {WasmArchiveExtractOutput}
+ */
+export function extractZipEntriesWasm(archive_bytes, filter_json, limits_json) {
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArray8ToWasm0(archive_bytes, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(filter_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passStringToWasm0(limits_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.extractZipEntriesWasm(ptr0, len0, ptr1, len1, ptr2, len2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WasmArchiveExtractOutput.__wrap(ret[0]);
 }
 
 /**
@@ -503,6 +616,9 @@ function __wbg_get_imports() {
     };
 }
 
+const WasmArchiveExtractOutputFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wasmarchiveextractoutput_free(ptr, 1));
 const WasmExciseOutputFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wasmexciseoutput_free(ptr, 1));

@@ -2,6 +2,17 @@
 /* eslint-disable */
 
 /**
+ * Binary-safe WASM return envelope for single-pass ZIP audit + bounded extraction.
+ */
+export class WasmArchiveExtractOutput {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    takeBytes(): Uint8Array;
+    readonly metadataJson: string;
+}
+
+/**
  * Binary-safe WASM return envelope: keeps rewritten PDF bytes in raw linear memory (`Uint8Array`)
  * while carrying only compact structured diagnostics as JSON (ZERO Base64 / JSON byte encoding!).
  */
@@ -31,6 +42,12 @@ export class WasmPdfOpOutput {
  * Analyzes a raw PDF content stream byte slice directly from WASM linear memory.
  */
 export function analyzeStreamBytes(stream_bytes: Uint8Array | number[]): string;
+
+/**
+ * Audits a ZIP archive strictly in Rust/WASM (EOCD/CD bounds, path traversal, overlapping
+ * ranges, streaming real Deflate zip-bomb verification, CRC-32, and XML `<!ENTITY` guard).
+ */
+export function auditZipWasm(archive_bytes: Uint8Array | number[], limits_json: string): string;
 
 /**
  * Clears cached page streams for a specific page on an open document handle (e.g. after save/reload).
@@ -79,6 +96,11 @@ export function exciseStreamBytes(stream_bytes: Uint8Array | number[], targets_j
  * Extracts the specified 1-based page numbers into a new verified PDF binary.
  */
 export function extractPagesWasm(source_bytes: Uint8Array | number[], one_based_pages: Uint32Array | number[]): WasmPdfOpOutput;
+
+/**
+ * Single-pass security audit + bounded extraction of matching ZIP entries into raw binary bytes.
+ */
+export function extractZipEntriesWasm(archive_bytes: Uint8Array | number[], filter_json: string, limits_json: string): WasmArchiveExtractOutput;
 
 export function memoryStatsJson(): string;
 
@@ -130,9 +152,11 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_wasmarchiveextractoutput_free: (a: number, b: number) => void;
     readonly __wbg_wasmexciseoutput_free: (a: number, b: number) => void;
     readonly __wbg_wasmpdfopoutput_free: (a: number, b: number) => void;
     readonly analyzeStreamBytes: (a: number, b: number) => [number, number, number, number];
+    readonly auditZipWasm: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly clearPageStreams: (a: number, b: number) => [number, number];
     readonly clearSearchIndex: (a: number) => [number, number];
     readonly closeDocument: (a: number) => number;
@@ -143,6 +167,7 @@ export interface InitOutput {
     readonly exciseRegisteredStream: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly exciseStreamBytes: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly extractPagesWasm: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly extractZipEntriesWasm: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly memoryStatsJson: () => [number, number];
     readonly mergePdfsWasm: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly openDocument: () => [number, number, number];
@@ -152,6 +177,8 @@ export interface InitOutput {
     readonly registerPageStream: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly removeSearchDoc: (a: number, b: number, c: number) => [number, number, number];
     readonly upsertSearchDocs: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly wasmarchiveextractoutput_metadataJson: (a: number) => [number, number];
+    readonly wasmarchiveextractoutput_takeBytes: (a: number) => [number, number];
     readonly wasmexciseoutput_metadataJson: (a: number) => [number, number];
     readonly wasmexciseoutput_takeBytes: (a: number) => [number, number];
     readonly wasmpdfopoutput_metadataJson: (a: number) => [number, number];

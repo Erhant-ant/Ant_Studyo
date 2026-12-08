@@ -53,6 +53,18 @@ pub enum AntError {
 
     #[error("Cyclic indirect reference detected in PDF object graph")]
     CyclicReferenceDetected,
+
+    #[error("Unsafe archive entry path rejected: \"{path}\"")]
+    UnsafeArchivePath { path: String },
+
+    #[error("Archive rejected (possible zip bomb): {message}")]
+    ZipBombDetected { message: String },
+
+    #[error("Malformed or unsupported archive: {message}")]
+    InvalidArchive { message: String },
+
+    #[error("XML entity expansion / XXE declaration rejected in archive entry \"{entry}\"")]
+    XmlEntityBombDetected { entry: String },
 }
 
 pub type AntResult<T> = Result<T, AntError>;

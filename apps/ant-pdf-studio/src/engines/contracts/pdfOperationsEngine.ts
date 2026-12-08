@@ -81,12 +81,24 @@ export function parseRustEngineError(err: unknown, engineId: EngineId = 'rust-wa
         InvalidPageSelection: 'INVALID_PAGE_SELECTION',
         InvalidInput: 'INVALID_PAGE_SELECTION',
         InvalidHandle: 'INVALID_HANDLE',
+        UnsafeArchivePath: 'UNSAFE_ARCHIVE_PATH',
+        ZipBombDetected: 'ZIP_BOMB',
+        InvalidArchive: 'INVALID_ARCHIVE',
+        XmlEntityBombDetected: 'XML_ENTITY_BOMB',
       };
       const mapped = codeMap[parsed.code] ?? 'EXECUTION_FAILED';
-      const detailMsg =
-        parsed.detail && typeof parsed.detail.message === 'string'
-          ? parsed.detail.message
-          : `${parsed.code}${parsed.detail ? `: ${JSON.stringify(parsed.detail)}` : ''}`;
+      let detailMsg: string;
+      if (parsed.code === 'UnsafeArchivePath' && typeof parsed.detail?.path === 'string') {
+        detailMsg = `Unsafe archive entry path rejected: "${parsed.detail.path}"`;
+      } else if (parsed.code === 'ZipBombDetected' && typeof parsed.detail?.message === 'string') {
+        detailMsg = `Archive rejected (possible zip bomb): ${parsed.detail.message}`;
+      } else if (parsed.code === 'XmlEntityBombDetected' && typeof parsed.detail?.entry === 'string') {
+        detailMsg = `XML entity expansion / XXE declaration rejected in archive entry "${parsed.detail.entry}"`;
+      } else if (parsed.detail && typeof parsed.detail.message === 'string') {
+        detailMsg = parsed.detail.message;
+      } else {
+        detailMsg = `${parsed.code}${parsed.detail ? `: ${JSON.stringify(parsed.detail)}` : ''}`;
+      }
       return new EngineError(mapped, engineId, detailMsg, { recoverable: false, cause: err });
     }
   } catch {
