@@ -26,7 +26,7 @@ interface PdfEditOverlayProps {
   onDeleteImage: (id: string) => void;
 }
 
-export const PdfEditOverlay: React.FC<PdfEditOverlayProps> = ({
+const PdfEditOverlayInner: React.FC<PdfEditOverlayProps> = ({
   pageNumber,
   pageWidthPx,
   pageHeightPx,
@@ -359,3 +359,5 @@ export const PdfEditOverlay: React.FC<PdfEditOverlayProps> = ({
     </div>
   );
 };
+
+export const PdfEditOverlay = React.memo(PdfEditOverlayInner);

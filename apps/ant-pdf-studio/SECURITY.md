@@ -25,7 +25,7 @@ Ant PDF Studio processes complex, untrusted document formats (PDF, DOCX, HTML, S
   - Maximum single entry size: `50 MB`
   - Maximum compression ratio: `100:1` (for entries > 1 MB)
 - **Path Traversal Protection (`src/core/security/pathGuard.ts`):** Rejects archive entries or filenames containing `..`, null bytes (`\0`), drive letters (`C:`), Windows reserved device names (`CON`, `NUL`, `PRN`, `AUX`), or leading path separators.
-- **Malformed File Resilience:** Corrupted/truncated PDFs and malformed OOXML packages are caught cleanly without crashing open workspaces or losing editor state.
+- **Malformed File Resilience & Rust/WASM DoS Bounds:** Corrupted/truncated PDFs and malformed OOXML packages are caught cleanly without crashing open workspaces or losing editor state. The Rust PDF content-stream engine (`ant-core`, `ant-pdf-content`, `ant-wasm`) enforces `#![forbid(unsafe_code)]`, returns structured `Result<T, AntError>` (zero panics on untrusted bytes), and caps untrusted streams at `32 MiB`, `1,500,000` tokens, `500,000` operators, `64` container nesting depth, `128` graphics stack depth, and `64` concurrent WASM handles — verified by 256-case `proptest` fuzzing and zero MV3 CSP relaxation.
 
 ### 2.4 Metadata & Privacy Hygiene
 - Built-in **PDF Security & Metadata Inspector** scans loaded PDFs for metadata leaks (Author, Creator, Producer, Keywords), embedded JavaScript actions, embedded file attachments, and external URI annotations.

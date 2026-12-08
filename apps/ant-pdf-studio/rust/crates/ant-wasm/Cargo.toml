@@ -1,0 +1,16 @@
+[package]
+name = "ant-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Thin wasm32-unknown-unknown browser WebAssembly bridge for Ant PDF Studio core Rust engines."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ant-core = { path = "../ant-core" }
+ant-pdf-content = { path = "../ant-pdf-content" }
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true

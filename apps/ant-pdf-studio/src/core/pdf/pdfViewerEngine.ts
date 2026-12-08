@@ -48,7 +48,33 @@ export interface LoadedPdfDocument {
   outline: OutlineNode[];
   info: Record<string, string>;
   firstPageText: string;
+  /** Releases decoded inactive page/font caches cleanly when switching background tabs */
+  releaseInactiveMemory: () => Promise<void>;
   dispose: () => Promise<void>;
+}
+
+/** Bounded LRU page-text cache per open PDF proxy (evicts oldest page beyond 120 pages, cleared on dispose) */
+const PAGE_TEXT_LRU_LIMIT = 120;
+const proxyTextCaches = new WeakMap<PDFDocumentProxy, Map<number, string>>();
+
+function getProxyTextCache(proxy: PDFDocumentProxy): Map<number, string> {
+  let cache = proxyTextCaches.get(proxy);
+  if (!cache) {
+    cache = new Map();
+    proxyTextCaches.set(proxy, cache);
+  }
+  return cache;
+}
+
+function setCachedPageText(proxy: PDFDocumentProxy, pageNumber: number, text: string): void {
+  const cache = getProxyTextCache(proxy);
+  if (cache.has(pageNumber)) {
+    cache.delete(pageNumber);
+  } else if (cache.size >= PAGE_TEXT_LRU_LIMIT) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) cache.delete(oldestKey);
+  }
+  cache.set(pageNumber, text);
 }
 
 /**
@@ -95,7 +121,15 @@ export async function loadPdfFromBytes(bytes: Uint8Array): Promise<LoadedPdfDocu
     outline,
     info,
     firstPageText,
+    releaseInactiveMemory: async () => {
+      try {
+        await proxy.cleanup();
+      } catch {
+        // Ignore cleanup errors on already-disposed proxies
+      }
+    },
     dispose: async () => {
+      proxyTextCaches.delete(proxy);
       try {
         await proxy.cleanup();
       } catch {
@@ -207,10 +241,20 @@ export async function extractPageReadableText(
   proxy: PDFDocumentProxy,
   pageNumber: number,
 ): Promise<string> {
+  const cache = getProxyTextCache(proxy);
+  const cached = cache.get(pageNumber);
+  if (cached !== undefined) {
+    // Refresh LRU recency
+    cache.delete(pageNumber);
+    cache.set(pageNumber, cached);
+    return cached;
+  }
   const page = await proxy.getPage(pageNumber);
   const { items, width } = await extractPositionedTextItems(page);
   const ordered = sortTextItemsReadingOrder(items, width);
-  return assembleLinesFromTextItems(ordered);
+  const text = assembleLinesFromTextItems(ordered);
+  setCachedPageText(proxy, pageNumber, text);
+  return text;
 }
 
 /**

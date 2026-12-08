@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import JSZip from 'jszip';
@@ -61,7 +61,19 @@ function verifyMv3DistStructure() {
     assert(existsSync(join(DIST_DIR, rel)), `Offline OCR asset missing in dist/: ${rel}`);
   }
 
-  console.log('[PASS] Edge MV3 dist/ structure, PNG icon IHDR dimensions, offline OCR assets, and CSP hygiene verified.');
+  // Verify offline Rust/WASM hybrid engine assets are locally bundled in dist/assets/
+  const assetsDir = join(DIST_DIR, 'assets');
+  const assetFiles = existsSync(assetsDir) ? readdirSync(assetsDir) : [];
+  assert(
+    assetFiles.some((f) => /^ant_wasm_bg-.*\.wasm$/i.test(f)),
+    'Bundled local Rust WASM binary (dist/assets/ant_wasm_bg-*.wasm) missing!',
+  );
+  assert(
+    assetFiles.some((f) => /^rust\.worker-.*\.js$/i.test(f)),
+    'Bundled local Rust Web Worker (dist/assets/rust.worker-*.js) missing!',
+  );
+
+  console.log('[PASS] Edge MV3 dist/ structure, PNG icon IHDR dimensions, offline OCR + Rust/WASM assets, and CSP hygiene verified.');
 }
 
 function startStaticServer() {

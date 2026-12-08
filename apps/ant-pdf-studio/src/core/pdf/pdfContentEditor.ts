@@ -13,6 +13,18 @@ import fontkit from '@pdf-lib/fontkit';
 import type { PDFPageProxy } from 'pdfjs-dist';
 import { getBundledUnicodeFonts } from './fontLoader';
 import type { NormalizedRect } from '../storage/types';
+import {
+  TASK_PRIORITY,
+  type ContentExciseTarget,
+  type EngineId,
+} from '../../engines/contracts/pdfContentEngine';
+import { pdfEngineRegistry } from '../../engines/engineRegistry';
+import {
+  exciseTextOperatorsFromStreamTs,
+  type LegacyTargetExciseBox,
+} from '../../engines/typescript/tsPdfContentEngine';
+
+export { exciseTextOperatorsFromStreamTs as exciseTextOperatorsFromStream };
 
 export interface EditablePdfTextBlock {
   id: string;
@@ -69,6 +81,10 @@ export interface PdfContentEditPayload {
    * with no page-level BT..ET operators, allow an explicit transparent visual fallback cover.
    */
   allowVisualFallback?: boolean;
+  /** Optional AbortSignal for cooperative edit cancellation */
+  signal?: AbortSignal;
+  /** Optional explicit engine override for parity testing and A/B benchmarking */
+  forceEngine?: EngineId;
 }
 
 export interface PdfEditBlockOutcome {
@@ -83,6 +99,10 @@ export interface PdfContentEditResult {
   trueStreamEdits: number;
   fallbackEdits: number;
   newObjectsAdded: number;
+  partialTjSplits: number;
+  xobjectInvocationsCount: number;
+  engineUsed: EngineId;
+  fallbackReason?: string;
   outcomes: PdfEditBlockOutcome[];
   warnings: string[];
 }
@@ -234,305 +254,9 @@ export async function extractEditablePdfBlocks(
   return blocks;
 }
 
-// ============================================================================
-// TRUE PDF CONTENT-STREAM TOKENIZER & SURGICAL BT..ET / Tj / TJ REWRITER
-// ============================================================================
+// Content-stream tokenization, graphics/text state tracking, and surgical operator excision
+// are dispatched through `pdfEngineRegistry` (Rust/WASM primary in Web Worker, TypeScript controlled fallback).
 
-type Mat6 = [number, number, number, number, number, number];
-
-function multiplyMat(m1: Mat6, m2: Mat6): Mat6 {
-  // PDF affine matrix multiplication: m2 applied before m1 (m2 * m1 in row-vector convention)
-  return [
-    m2[0] * m1[0] + m2[1] * m1[2],
-    m2[0] * m1[1] + m2[1] * m1[3],
-    m2[2] * m1[0] + m2[3] * m1[2],
-    m2[2] * m1[1] + m2[3] * m1[3],
-    m2[4] * m1[0] + m2[5] * m1[2] + m1[4],
-    m2[4] * m1[1] + m2[5] * m1[3] + m1[5],
-  ];
-}
-
-function applyMat(m: Mat6, x: number, y: number): [number, number] {
-  return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
-}
-
-interface StreamToken {
-  type: 'number' | 'string' | 'hex' | 'array' | 'name' | 'dict' | 'operator' | 'bool';
-  raw: string;
-  start: number;
-  end: number;
-  numVal?: number;
-}
-
-function isWs(code: number): boolean {
-  return code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d || code === 0x0c || code === 0x00;
-}
-
-function isDelim(code: number): boolean {
-  return (
-    code === 0x28 || // (
-    code === 0x29 || // )
-    code === 0x3c || // <
-    code === 0x3e || // >
-    code === 0x5b || // [
-    code === 0x5d || // ]
-    code === 0x7b || // {
-    code === 0x7d || // }
-    code === 0x2f || // /
-    code === 0x25 // %
-  );
-}
-
-/**
- * Lossless offset-preserving PDF content-stream tokenizer.
- * Preserves exact byte offsets [start, end) so untouched vector paths, images, and text survive byte-for-byte.
- */
-function tokenizePdfContentStream(src: string): StreamToken[] {
-  const tokens: StreamToken[] = [];
-  const len = src.length;
-  let i = 0;
-
-  while (i < len) {
-    const ch = src.charCodeAt(i);
-    if (isWs(ch)) {
-      i++;
-      continue;
-    }
-    // Comment %...EOL
-    if (ch === 0x25) {
-      while (i < len && src.charCodeAt(i) !== 0x0a && src.charCodeAt(i) !== 0x0d) i++;
-      continue;
-    }
-    // Literal string (...) with nested parens & backslash escapes
-    if (ch === 0x28) {
-      const start = i++;
-      let depth = 1;
-      while (i < len && depth > 0) {
-        const c = src.charCodeAt(i);
-        if (c === 0x5c) {
-          i += 2;
-          continue;
-        }
-        if (c === 0x28) depth++;
-        else if (c === 0x29) depth--;
-        i++;
-      }
-      tokens.push({ type: 'string', raw: src.slice(start, i), start, end: i });
-      continue;
-    }
-    // Dictionary << ... >> OR Hex string < ... >
-    if (ch === 0x3c) {
-      if (src.charCodeAt(i + 1) === 0x3c) {
-        const start = i;
-        i += 2;
-        let depth = 1;
-        while (i < len && depth > 0) {
-          if (src.charCodeAt(i) === 0x3c && src.charCodeAt(i + 1) === 0x3c) {
-            depth++;
-            i += 2;
-          } else if (src.charCodeAt(i) === 0x3e && src.charCodeAt(i + 1) === 0x3e) {
-            depth--;
-            i += 2;
-          } else {
-            i++;
-          }
-        }
-        tokens.push({ type: 'dict', raw: src.slice(start, i), start, end: i });
-      } else {
-        const start = i++;
-        while (i < len && src.charCodeAt(i) !== 0x3e) i++;
-        if (i < len) i++;
-        tokens.push({ type: 'hex', raw: src.slice(start, i), start, end: i });
-      }
-      continue;
-    }
-    // Array [ ... ] (keeps whole TJ array as one atomic operand!)
-    if (ch === 0x5b) {
-      const start = i++;
-      let depth = 1;
-      while (i < len && depth > 0) {
-        const c = src.charCodeAt(i);
-        if (c === 0x28) {
-          // Skip literal string inside array
-          i++;
-          let pDepth = 1;
-          while (i < len && pDepth > 0) {
-            const pc = src.charCodeAt(i);
-            if (pc === 0x5c) {
-              i += 2;
-              continue;
-            }
-            if (pc === 0x28) pDepth++;
-            else if (pc === 0x29) pDepth--;
-            i++;
-          }
-          continue;
-        }
-        if (c === 0x5b) depth++;
-        else if (c === 0x5d) depth--;
-        i++;
-      }
-      tokens.push({ type: 'array', raw: src.slice(start, i), start, end: i });
-      continue;
-    }
-    // Name /Foo
-    if (ch === 0x2f) {
-      const start = i++;
-      while (i < len && !isWs(src.charCodeAt(i)) && !isDelim(src.charCodeAt(i))) i++;
-      tokens.push({ type: 'name', raw: src.slice(start, i), start, end: i });
-      continue;
-    }
-    // Regular token (number, boolean, or PDF operator)
-    const start = i;
-    while (i < len && !isWs(src.charCodeAt(i)) && !isDelim(src.charCodeAt(i))) i++;
-    if (i === start) {
-      i++;
-      continue;
-    }
-    const raw = src.slice(start, i);
-    // Inline image BI ... ID ... EI skip safely
-    if (raw === 'ID') {
-      const eiIdx = src.indexOf('EI', i);
-      if (eiIdx !== -1) {
-        i = eiIdx + 2;
-        continue;
-      }
-    }
-    if (/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(raw)) {
-      tokens.push({ type: 'number', raw, start, end: i, numVal: Number(raw) });
-    } else if (raw === 'true' || raw === 'false' || raw === 'null') {
-      tokens.push({ type: 'bool', raw, start, end: i });
-    } else {
-      tokens.push({ type: 'operator', raw, start, end: i });
-    }
-  }
-
-  return tokens;
-}
-
-interface TargetExciseBox {
-  blockId: string;
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
-  excisedCount: number;
-}
-
-/**
- * Surgically removes real PDF text-showing operators (Tj, TJ, ', ") whose rendered user-space
- * coordinates fall inside any targeted block box, while preserving CTM/text positioning state
- * and all surrounding vector graphics, borders, images, and untouched text objects.
- */
-export function exciseTextOperatorsFromStream(
-  rawStreamLatin1: string,
-  targets: TargetExciseBox[],
-): { rewritten: string; totalExcised: number } {
-  if (targets.length === 0) return { rewritten: rawStreamLatin1, totalExcised: 0 };
-
-  const tokens = tokenizePdfContentStream(rawStreamLatin1);
-  const ctmStack: Mat6[] = [];
-  let ctm: Mat6 = [1, 0, 0, 1, 0, 0];
-  let inText = false;
-  let tm: Mat6 = [1, 0, 0, 1, 0, 0];
-  let tlm: Mat6 = [1, 0, 0, 1, 0, 0];
-  let leading = 0;
-
-  let operands: StreamToken[] = [];
-  const edits: Array<{ start: number; end: number; replacement: string }> = [];
-  let totalExcised = 0;
-
-  const numAt = (idx: number): number => operands[idx]?.numVal ?? 0;
-
-  for (const tok of tokens) {
-    if (tok.type !== 'operator') {
-      operands.push(tok);
-      continue;
-    }
-
-    const op = tok.raw;
-
-    if (op === 'q') {
-      ctmStack.push([...ctm]);
-    } else if (op === 'Q') {
-      ctm = ctmStack.pop() ?? [1, 0, 0, 1, 0, 0];
-    } else if (op === 'cm' && operands.length >= 6) {
-      const m: Mat6 = [numAt(0), numAt(1), numAt(2), numAt(3), numAt(4), numAt(5)];
-      ctm = multiplyMat(ctm, m);
-    } else if (op === 'BT') {
-      inText = true;
-      tm = [1, 0, 0, 1, 0, 0];
-      tlm = [1, 0, 0, 1, 0, 0];
-    } else if (op === 'ET') {
-      inText = false;
-    } else if (inText && op === 'Tm' && operands.length >= 6) {
-      tm = [numAt(0), numAt(1), numAt(2), numAt(3), numAt(4), numAt(5)];
-      tlm = [...tm];
-    } else if (inText && (op === 'Td' || op === 'TD') && operands.length >= 2) {
-      const tx = numAt(0);
-      const ty = numAt(1);
-      if (op === 'TD') leading = -ty;
-      tlm = multiplyMat(tlm, [1, 0, 0, 1, tx, ty]);
-      tm = [...tlm];
-    } else if (inText && op === 'TL' && operands.length >= 1) {
-      leading = numAt(0);
-    } else if (inText && op === 'T*') {
-      tlm = multiplyMat(tlm, [1, 0, 0, 1, 0, -leading]);
-      tm = [...tlm];
-    } else if (inText && (op === 'Tj' || op === 'TJ' || op === "'" || op === '"')) {
-      if (op === "'" || op === '"') {
-        tlm = multiplyMat(tlm, [1, 0, 0, 1, 0, -leading]);
-        tm = [...tlm];
-      }
-      const [px, py] = applyMat(ctm, tm[4], tm[5]);
-      const matched = targets.find(
-        (t) => px >= t.minX && px <= t.maxX && py >= t.minY && py <= t.maxY,
-      );
-
-      if (matched) {
-        const startOffset = operands.length > 0 ? operands[0].start : tok.start;
-        const endOffset = tok.end;
-        // Preserve line leading advance if removing ' or "
-        const replacement = op === "'" || op === '"' ? ' T* ' : ' ';
-        edits.push({ start: startOffset, end: endOffset, replacement });
-        matched.excisedCount++;
-        totalExcised++;
-      }
-    }
-
-    operands = [];
-  }
-
-  if (edits.length === 0) {
-    return { rewritten: rawStreamLatin1, totalExcised: 0 };
-  }
-
-  // Apply non-overlapping slice replacements from back to front
-  edits.sort((a, b) => b.start - a.start);
-  let out = rawStreamLatin1;
-  for (const e of edits) {
-    out = out.slice(0, e.start) + e.replacement + out.slice(e.end);
-  }
-  return { rewritten: out, totalExcised };
-}
-
-function latin1ToBytes(str: string): Uint8Array {
-  const bytes = new Uint8Array(str.length);
-  for (let i = 0; i < str.length; i++) {
-    bytes[i] = str.charCodeAt(i) & 0xff;
-  }
-  return bytes;
-}
-
-function bytesToLatin1(bytes: Uint8Array): string {
-  let out = '';
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    const sub = bytes.subarray(i, Math.min(bytes.length, i + chunkSize));
-    out += String.fromCharCode(...sub);
-  }
-  return out;
-}
 
 function parseHexColorRgb(hex: string): [number, number, number] {
   const m = hex.trim().match(/^#?([0-9a-f]{6})$/i);
@@ -577,9 +301,22 @@ export async function applyPdfContentEdits(
 ): Promise<PdfContentEditResult> {
   const pdfDoc = await PDFDocument.load(sourceBytes, { updateMetadata: false });
   pdfDoc.registerFontkit(fontkit);
-  const { regular, bold } = await getBundledUnicodeFonts();
-  const fontReg = await pdfDoc.embedFont(regular);
-  const fontBold = await pdfDoc.embedFont(bold);
+
+  // Lazy selective font embedding (Phase 8): only embed Noto Sans Regular/Bold when actually drawn!
+  let cachedFonts: { regular: Uint8Array; bold: Uint8Array } | null = null;
+  let embeddedReg: PDFFont | null = null;
+  let embeddedBold: PDFFont | null = null;
+  const getFont = async (isBold: boolean): Promise<PDFFont> => {
+    if (isBold && embeddedBold) return embeddedBold;
+    if (!isBold && embeddedReg) return embeddedReg;
+    if (!cachedFonts) cachedFonts = await getBundledUnicodeFonts();
+    if (isBold) {
+      embeddedBold = await pdfDoc.embedFont(cachedFonts.bold);
+      return embeddedBold;
+    }
+    embeddedReg = await pdfDoc.embedFont(cachedFonts.regular);
+    return embeddedReg;
+  };
 
   const pages = pdfDoc.getPages();
   const outcomes: PdfEditBlockOutcome[] = [];
@@ -587,8 +324,12 @@ export async function applyPdfContentEdits(
   let trueStreamEdits = 0;
   let fallbackEdits = 0;
   let newObjectsAdded = 0;
+  let totalPartialTjSplits = 0;
+  let totalXobjectInvocations = 0;
+  let engineUsed: EngineId = payload.forceEngine ?? pdfEngineRegistry.getPreferredEngine();
+  let fallbackReason: string | undefined;
 
-  // Group text blocks by page
+  // Group text blocks by page (page-scoped dirty tracking — untouched pages are skipped completely!)
   const blocksByPage = new Map<number, EditablePdfTextBlock[]>();
   for (const blk of payload.textBlocks) {
     if (!blk.isNew && !blk.modified && !blk.deleted) continue;
@@ -601,8 +342,8 @@ export async function applyPdfContentEdits(
     const page = pages[pageNumber - 1];
     if (!page) continue;
 
-    // 1. Real Content-Stream Excision for existing modified/deleted blocks
-    const existingTargets: TargetExciseBox[] = pageBlocks
+    // 1. Real Content-Stream Excision via Hybrid Rust/WASM Engine (with controlled TS fallback)
+    const existingTargets: LegacyTargetExciseBox[] = pageBlocks
       .filter((b) => !b.isNew)
       .map((b) => {
         const exX = b.origPdfX ?? b.pdfX;
@@ -616,6 +357,8 @@ export async function applyPdfContentEdits(
           excisedCount: 0,
         };
       });
+
+    let pageXobjects = 0;
 
     if (existingTargets.length > 0) {
       const contentsObj = page.node.Contents();
@@ -638,17 +381,46 @@ export async function applyPdfContentEdits(
         }
       }
 
+      const engineTargets: ContentExciseTarget[] = existingTargets.map((t) => ({
+        blockId: t.blockId,
+        minX: t.minX,
+        maxX: t.maxX,
+        minY: t.minY,
+        maxY: t.maxY,
+      }));
+
       for (const { ref, stream } of rawRefs) {
         try {
           const decodedBytes = decodePDFRawStream(stream).decode();
-          const latin1 = bytesToLatin1(decodedBytes);
-          const { rewritten, totalExcised } = exciseTextOperatorsFromStream(latin1, existingTargets);
-          if (totalExcised > 0) {
-            const newStream = pdfDoc.context.flateStream(latin1ToBytes(rewritten));
+          const exciseRes = await pdfEngineRegistry.exciseStream(decodedBytes, engineTargets, {
+            priority: TASK_PRIORITY.USER_SAVE,
+            signal: payload.signal,
+            forceEngine: payload.forceEngine,
+          });
+          engineUsed = exciseRes.engineUsed;
+          if (exciseRes.fallbackReason) {
+            fallbackReason = exciseRes.fallbackReason;
+          }
+          totalPartialTjSplits += exciseRes.partialTjSplits;
+          pageXobjects += exciseRes.xobjectInvocations.length;
+          totalXobjectInvocations += exciseRes.xobjectInvocations.length;
+
+          for (let i = 0; i < exciseRes.targetOutcomes.length; i++) {
+            const o = exciseRes.targetOutcomes[i];
+            if (o && existingTargets[i]) {
+              existingTargets[i].excisedCount += o.excisedCount;
+            }
+          }
+
+          if (exciseRes.totalExcised > 0) {
+            const newStream = pdfDoc.context.flateStream(exciseRes.rewrittenBytes);
             pdfDoc.context.assign(ref, newStream);
           }
-        } catch {
-          // Unsupported filter or un-decodable stream — handled transparently by outcome report below
+        } catch (err) {
+          // Re-throw explicit cancellation; otherwise handle un-decodable filter transparently below
+          if (err instanceof Error && (err.name === 'AbortError' || err.message.includes('cancel'))) {
+            throw err;
+          }
         }
       }
     }
@@ -676,10 +448,9 @@ export async function applyPdfContentEdits(
           excisedOperators: 0,
         });
         warnings.push(
-          `Page ${pageNumber} ("${blk.originalText.slice(0, 32)}"): text was inside an opaque Form XObject or raster scan rather than direct page BT..ET stream.`,
+          `Page ${pageNumber} ("${blk.originalText.slice(0, 32)}"): text was inside an opaque Form XObject (${pageXobjects} Do invocation(s)) or raster scan rather than direct page BT..ET stream.`,
         );
         if (payload.allowVisualFallback !== false) {
-          // Transparently mask only un-excisable XObject/scan area
           const maskX = blk.origPdfX ?? blk.pdfX;
           const maskY = blk.origPdfY ?? blk.pdfY;
           page.drawRectangle({
@@ -694,12 +465,11 @@ export async function applyPdfContentEdits(
 
       if (blk.deleted || !blk.text.trim()) continue;
 
-      const font = blk.bold ? fontBold : fontReg;
+      const font = await getFont(blk.bold);
       const [r, g, b] = parseHexColorRgb(blk.colorHex);
       const fontSize = Math.max(6, Math.min(72, blk.fontSize || 11));
       const { width: pageW, height: pageH } = page.getSize();
 
-      // Use updated normalized coordinates if moved/added, or original PDF baseline if edited in place
       const drawX = blk.isNew ? blk.normRect.x * pageW : blk.pdfX;
       const drawY = blk.isNew
         ? Math.max(12, pageH - blk.normRect.y * pageH - fontSize)
@@ -734,6 +504,8 @@ export async function applyPdfContentEdits(
   for (const tbl of payload.tables ?? []) {
     const page = pages[tbl.pageNumber - 1];
     if (!page || tbl.rows.length === 0) continue;
+    const tblFontReg = await getFont(false);
+    const tblFontBold = await getFont(true);
     const { width: pageW, height: pageH } = page.getSize();
     const tableX = tbl.normRect.x * pageW;
     const tableW = Math.max(120, tbl.normRect.width * pageW);
@@ -760,8 +532,7 @@ export async function applyPdfContentEdits(
         });
         const cellText = String(row[cIdx] ?? '').trim();
         if (cellText) {
-          const cellFont = rIdx === 0 ? fontBold : fontReg;
-          // Fit cell text gracefully inside column width
+          const cellFont = rIdx === 0 ? tblFontBold : tblFontReg;
           let fitted = cellText;
           const avail = Math.max(16, colW - 8);
           while (fitted.length > 1 && cellFont.widthOfTextAtSize(fitted, fontSize) > avail) {
@@ -810,6 +581,10 @@ export async function applyPdfContentEdits(
     trueStreamEdits,
     fallbackEdits,
     newObjectsAdded,
+    partialTjSplits: totalPartialTjSplits,
+    xobjectInvocationsCount: totalXobjectInvocations,
+    engineUsed,
+    fallbackReason,
     outcomes,
     warnings,
   };

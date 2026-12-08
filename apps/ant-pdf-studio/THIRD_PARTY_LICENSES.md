@@ -24,6 +24,11 @@
 | `tesseract.js` + `tesseract.js-core` | `7.0.x` / `6.1.x` | `Apache-2.0` | Yes | 100% offline WASM OCR worker runtime |
 | `@tesseract.js-data/tur`, `@tesseract.js-data/eng` | `1.0.x` | `MIT` | Yes | Bundled offline Turkish (`tur`) & English (`eng`) LSTM OCR models |
 | `diff` | `9.0.x` | `BSD-3-Clause` | Yes | Word-level & line-level multi-document comparison engine |
+| `serde` + `serde_json` *(Rust/WASM)* | `1.0.x` | `MIT OR Apache-2.0` | Yes | Typed metadata & error serialization across Rust/WASM boundary |
+| `thiserror` *(Rust/WASM)* | `2.0.x` | `MIT OR Apache-2.0` | Yes | Zero-overhead structured Rust error taxonomy (`ant-core`) |
+| `memchr` *(Rust/WASM)* | `2.8.x` | `Unlicense OR MIT` | Yes | SIMD-accelerated byte scanning inside PDF content streams |
+| `smallvec` *(Rust/WASM)* | `1.16.x` | `MIT OR Apache-2.0` | Yes | Stack-allocated PDF operator operand vectors |
+| `wasm-bindgen` *(Rust/WASM)* | `0.2.130` | `MIT OR Apache-2.0` | Yes | Local browser WebAssembly ES module bridge (`ant-wasm`) |
 
 ---
 

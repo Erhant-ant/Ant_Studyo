@@ -459,7 +459,7 @@ const StudioInner: React.FC<{
           setActiveDocId(newDoc.id);
           setShowRightEditor(true);
           requestAnimationFrame(() => {
-            editorRef.current?.setHtmlContent(html);
+            editorRef.current?.setHtmlContent(html, newDoc.id);
           });
           setConversionReport(report);
         } catch (err) {
@@ -493,7 +493,7 @@ const StudioInner: React.FC<{
           setActiveDocId(newDoc.id);
           setShowRightEditor(true);
           requestAnimationFrame(() => {
-            editorRef.current?.setHtmlContent(parsedUdf.html);
+            editorRef.current?.setHtmlContent(parsedUdf.html, newDoc.id);
           });
           notify(
             parsedUdf.hasElectronicSignature
@@ -531,7 +531,7 @@ const StudioInner: React.FC<{
           setActiveDocId(newDoc.id);
           setShowRightEditor(true);
           requestAnimationFrame(() => {
-            editorRef.current?.setHtmlContent(html);
+            editorRef.current?.setHtmlContent(html, newDoc.id);
           });
           notify(warnings.length > 0 ? `${t.common.success} (${warnings[0]})` : `${t.common.success}: ${name}`);
         } catch (err) {
@@ -1900,7 +1900,13 @@ const StudioInner: React.FC<{
             activePulse={activePulse}
             scrollCommand={scrollCommand}
             getEditorHeadings={() => editorRef.current?.getHeadings() ?? []}
-            onSelectTab={setActiveTabId}
+            onSelectTab={(nextDocId) => {
+              // Phase 9/10: release decoded PDF.js page/font cache on backgrounded tab to keep multi-tab RAM bounded
+              if (activeTab && activeTab.docId !== nextDocId && activeTab.pdf) {
+                void activeTab.pdf.releaseInactiveMemory();
+              }
+              setActiveTabId(nextDocId);
+            }}
             onCloseTab={(docId) => {
               setTabs((prev) => {
                 const closing = prev.find((p) => p.docId === docId);

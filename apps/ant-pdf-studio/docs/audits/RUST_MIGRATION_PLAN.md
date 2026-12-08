@@ -1,0 +1,28 @@
+# Rust + TypeScript Hybrid Migration Plan — Ant PDF Studio
+
+> **Scope Rule (Section 15 & 30):** Migrate **Candidate #01 (`pdfContentEditor.ts`) FIRST**. Do NOT migrate Candidates #02–#06 until Candidate #01 passes parity, PDF correctness, memory-leak, and 3-layer browser WASM benchmark acceptance criteria.
+
+---
+
+## Migration Sequence & Acceptance Gates
+
+| Stage | Milestone | Deliverables | Gate Criteria |
+|---|---|---|---|
+| **Stage 0** | Baseline & Parity Inventory | `HYBRID_ARCHITECTURE_BASELINE.md`, `FEATURE_PARITY_MATRIX.md`, `ADR-HYBRID-RUST-WASM.md` | Baseline tests (`68/68`), benchmarks, and `dist/` sizes recorded cleanly |
+| **Stage 1** | Local Rust/WASM Toolchain Readiness | Match `rust-std-1.99.1-wasm32-unknown-unknown` to installed `rustc 1.99.1` (zero compiler upgrade), verify `wasm-bindgen-cli`, `wasm-opt` (`binaryen`), `rustfmt`, `clippy` | Native `cargo test` + `cargo build --target wasm32-unknown-unknown --release` succeed locally |
+| **Stage 2** | Minimal Rust Workspace & Core Engine | `rust/Cargo.toml`, `crates/ant-core` (`#![forbid(unsafe_code)]`), `crates/ant-pdf-content` (tokenizer, full graphics/text state tracker, glyph-span bounding analyzer, safe byte-slice rewriter, DoS bounds), `crates/ant-wasm` (handle registry + binary bridge) | `cargo test --workspace` + proptest fuzz suite + zero clippy warnings |
+| **Stage 3** | TypeScript Engine Abstraction & Worker Bridge | `src/engines/contracts/pdfContentEngine.ts`, `src/engines/typescript/`, `src/engines/wasm/`, `src/engines/engineRegistry.ts`, `src/workers/rust.worker.ts`, `protocol.ts`, `scheduler.ts` | Clean typed contract, Transferable `ArrayBuffer`, bounded priority queue, cancellation, timeout, stale-response rejection, diagnosable fallback |
+| **Stage 4** | Engine Parity & PDF Correctness Suite | `tests/engine-parity/`, `tests/regression/` covering 20+ PDF correctness scenarios (same-operator multi-word, adjacent text, Turkish glyphs, rotated text/pages, CID/ToUnicode, Form XObject, multi-stream, complex CTM, 100 consecutive edits, save/reopen/re-edit, cancel, corrupt/encrypted PDFs) | 100% parity & correctness pass on both TS and Rust/WASM engines |
+| **Stage 5** | 3-Layer Real Benchmarks | Native Criterion + Browser Edge WASM (`Performance API`) + End-to-End application across 10/100/500/1000-page + complex/Turkish/vector/XObject/large PDFs (`>=10` iterations, cold/warm, median/p95/max) | `ENGINE_BENCHMARK_REPORT.md` confirms Acceptance Policy (>=25% parsing/analysis latency reduction or honest decision to retain TS where slower) |
+| **Stage 6** | Controlled Integration + Phase 8/9 Optimizations | Integrate validated engine into `pdfContentEditor.ts` + `PdfViewerPane.tsx` (in-session undo/redo, page-scoped dirty tracking, deferred outline/first-page text in `pdfViewerEngine.ts`, inactive-tab cleanup, memoized `PdfEditOverlay`) | `0` feature regressions, `68+` Vitest + `23+` Edge E2E pass, 20-open/close memory stability verified |
+| **Stage 7** | Local Verification Pipeline & Release Packaging | `scripts/build-rust.ps1`, `scripts/build-wasm.ps1`, `scripts/benchmark-engines.ps1`, `scripts/verify-local.ps1`, updated docs & MV3 packages (`npm run package:all`) | Entire local verification pipeline exits `0`; offline WASM verified in Edge MV3 |
+
+---
+
+## Deferred Queue (Strictly Out of Scope for This Migration)
+
+- **Candidate 02:** PDF container binary ops (`pdfTools.ts` merge/split/rotate/compress)
+- **Candidate 03:** Full-text & Turkish search indexing (`turkishLocale.ts`, `localFolderIndexer.ts`)
+- **Candidate 04:** Binary archive/ZIP/XML processing (`zipGuard.ts`, `extendedCodecs.ts`)
+- **Candidate 05:** Structural PDF security & object inspector
+- **Candidate 06:** Memory-intensive format codecs (`udfCodec.ts`, `docxCodec.ts`)

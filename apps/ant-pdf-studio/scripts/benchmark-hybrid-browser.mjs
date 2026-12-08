@@ -1,0 +1,344 @@
+import http from 'node:http';
+import { readFileSync, existsSync } from 'node:fs';
+import { join, extname, resolve } from 'node:path';
+import os from 'node:os';
+import { chromium } from 'playwright';
+
+const DIST_DIR = resolve(process.cwd(), 'dist');
+
+const MIME_MAP = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.png': 'image/png',
+  '.json': 'application/json; charset=utf-8',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.svg': 'image/svg+xml',
+  '.wasm': 'application/wasm',
+  '.gz': 'application/octet-stream',
+};
+
+function startStaticServer() {
+  return new Promise((resolveServer) => {
+    const server = http.createServer((req, res) => {
+      const reqPath = (req.url || '/').split('?')[0];
+      const safePath = reqPath === '/' ? '/index.html' : reqPath;
+      const fullPath = join(DIST_DIR, safePath);
+      if (!existsSync(fullPath)) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      const ext = extname(fullPath).toLowerCase();
+      res.writeHead(200, {
+        'Content-Type': MIME_MAP[ext] || 'application/octet-stream',
+        'Content-Security-Policy':
+          "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      });
+      res.end(readFileSync(fullPath));
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      resolveServer({ server, url: `http://127.0.0.1:${addr.port}/index.html?bench=1` });
+    });
+  });
+}
+
+const { server, url } = await startStaticServer();
+let browser;
+
+try {
+  browser = await chromium.launch({ channel: 'msedge', headless: true });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+
+  const errors = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await page.goto(url, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => Boolean(window.__ANT_ENGINE_BENCH__), { timeout: 15000 });
+
+  const report = await page.evaluate(async () => {
+    const B = window.__ANT_ENGINE_BENCH__;
+
+    const stats = (samples) => {
+      const sorted = [...samples].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      const median =
+        sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+      const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
+      const max = sorted[sorted.length - 1];
+      return {
+        median: Number(median.toFixed(3)),
+        p95: Number(p95.toFixed(3)),
+        max: Number(max.toFixed(3)),
+      };
+    };
+
+    const buildSyntheticStream = (lines, useTj, padChars = 0) => {
+      const pad = padChars > 0 ? 'X'.repeat(padChars) : '';
+      const parts = ['q 1 0 0 1 0 0 cm\n0.2 w 48 40 m 548 40 l S\n'];
+      for (let i = 0; i < lines; i++) {
+        const y = (780 - (i % 45) * 16).toFixed(1);
+        const x = i % 2 === 0 ? '48.0' : '310.0';
+        if (useTj) {
+          parts.push(
+            `BT /F1 10.5 Tf 1 0 0 1 ${x} ${y} Tm [(Academic ${pad}) -20 (Line ) -15 (${i}) -1800 (ColB)] TJ ET\n`,
+          );
+        } else {
+          parts.push(
+            `BT /F1 10.5 Tf ${x} ${y} Td (Academic research paragraph line ${i} - Istanbul 2026 ${pad}) Tj ET\n`,
+          );
+        }
+      }
+      parts.push('Q\n');
+      return B.latin1ToBytes(parts.join(''));
+    };
+
+    const targets = [
+      { blockId: 't1', minX: 42, maxX: 200, minY: 775, maxY: 786 },
+      { blockId: 't2', minX: 304, maxX: 460, minY: 615, maxY: 626 },
+    ];
+
+    // Track real browser main-thread Long Tasks (>50ms) during heavy workloads
+    let longTasks = [];
+    let observer = null;
+    if (typeof PerformanceObserver !== 'undefined') {
+      try {
+        observer = new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            longTasks.push(Number(entry.duration.toFixed(1)));
+          }
+        });
+        observer.observe({ entryTypes: ['longtask'] });
+      } catch {
+        // Ignore if longtask unsupported
+      }
+    }
+
+    const tsEngine = new B.TypeScriptPdfContentEngine();
+    const directWasm = new B.DirectWasmPdfContentEngine();
+    const workerWasm = new B.WasmPdfContentEngine();
+
+    await tsEngine.initialize();
+    const tDirectInit0 = performance.now();
+    const directInfo = await directWasm.initialize();
+    const directColdInitMs = Number((performance.now() - tDirectInit0).toFixed(2));
+
+    const tWorkerInit0 = performance.now();
+    const workerInfo = await workerWasm.initialize();
+    const workerColdInitMs = Number((performance.now() - tWorkerInit0).toFixed(2));
+
+    const scenarios = [
+      { name: 'small_40lines_tj', lines: 40, tj: false, pad: 0, runs: 12 },
+      { name: 'medium_400lines_TJ', lines: 400, tj: true, pad: 0, runs: 12 },
+      { name: 'large_4000lines_TJ', lines: 4000, tj: true, pad: 0, runs: 10 },
+      { name: 'stress_35000lines_3MB', lines: 35000, tj: true, pad: 0, runs: 10 },
+      { name: 'massive_55000lines_10MB', lines: 55000, tj: true, pad: 105, runs: 5 },
+    ];
+
+    const streamResults = [];
+
+    for (const sc of scenarios) {
+      const bytes = buildSyntheticStream(sc.lines, sc.tj, sc.pad);
+      const sizeKb = Number((bytes.byteLength / 1024).toFixed(1));
+
+      // Warmup
+      await tsEngine.exciseStream(bytes, targets);
+      await directWasm.exciseStream(bytes, targets);
+      await workerWasm.exciseStream(bytes, targets);
+
+      // Register stream once inside Worker WASM handle for cached-handle measurement
+      const handle = await workerWasm.openDocument();
+      const sIdx = await workerWasm.registerPageStream(handle, 1, bytes);
+
+      // 1. TypeScript (Main Thread)
+      longTasks = [];
+      const tsAnalyzeSamples = [];
+      const tsExciseSamples = [];
+      for (let r = 0; r < sc.runs; r++) {
+        const a0 = performance.now();
+        await tsEngine.analyzeStream(bytes);
+        tsAnalyzeSamples.push(performance.now() - a0);
+
+        const e0 = performance.now();
+        await tsEngine.exciseStream(bytes, targets);
+        tsExciseSamples.push(performance.now() - e0);
+      }
+      await new Promise((r) => setTimeout(r, 40));
+      const tsLongTasks = [...longTasks];
+
+      // 2. Rust/WASM Direct (Main Thread, zero Worker IPC)
+      const directAnalyzeSamples = [];
+      const directExciseSamples = [];
+      for (let r = 0; r < sc.runs; r++) {
+        const a0 = performance.now();
+        await directWasm.analyzeStream(bytes);
+        directAnalyzeSamples.push(performance.now() - a0);
+
+        const e0 = performance.now();
+        await directWasm.exciseStream(bytes, targets);
+        directExciseSamples.push(performance.now() - e0);
+      }
+
+      // 3. Rust/WASM Dedicated Web Worker (Stateless Transferable + Cached Handle)
+      longTasks = [];
+      const workerAnalyzeSamples = [];
+      const workerExciseSamples = [];
+      const workerTransferSamples = [];
+      const workerCachedSamples = [];
+      for (let r = 0; r < sc.runs; r++) {
+        const a0 = performance.now();
+        await workerWasm.analyzeStream(bytes);
+        workerAnalyzeSamples.push(performance.now() - a0);
+
+        const e0 = performance.now();
+        const res = await workerWasm.exciseStream(bytes, targets);
+        workerExciseSamples.push(performance.now() - e0);
+        workerTransferSamples.push(res.transferOverheadMs);
+
+        const c0 = performance.now();
+        await workerWasm.exciseRegisteredStream(handle, 1, sIdx, targets);
+        workerCachedSamples.push(performance.now() - c0);
+      }
+      await new Promise((r) => setTimeout(r, 40));
+      const workerLongTasks = [...longTasks];
+
+      await workerWasm.closeDocument(handle);
+
+      const tsExMed = stats(tsExciseSamples).median;
+      const directExMed = stats(directExciseSamples).median;
+      const workerExMed = stats(workerExciseSamples).median;
+      const cachedExMed = stats(workerCachedSamples).median;
+
+      streamResults.push({
+        name: sc.name,
+        sizeKb,
+        runs: sc.runs,
+        tsAnalyze: stats(tsAnalyzeSamples),
+        directWasmAnalyze: stats(directAnalyzeSamples),
+        workerWasmAnalyze: stats(workerAnalyzeSamples),
+        tsExcise: stats(tsExciseSamples),
+        directWasmExcise: stats(directExciseSamples),
+        workerWasmExcise: stats(workerExciseSamples),
+        workerCachedExcise: stats(workerCachedSamples),
+        workerTransferOverhead: stats(workerTransferSamples),
+        speedupDirectPct: Number((((tsExMed - directExMed) / Math.max(0.001, tsExMed)) * 100).toFixed(1)),
+        speedupWorkerPct: Number((((tsExMed - workerExMed) / Math.max(0.001, tsExMed)) * 100).toFixed(1)),
+        speedupCachedPct: Number((((tsExMed - cachedExMed) / Math.max(0.001, tsExMed)) * 100).toFixed(1)),
+        tsMainThreadLongTasks: tsLongTasks.length,
+        workerMainThreadLongTasks: workerLongTasks.length,
+      });
+    }
+
+    // Layer C — End-to-End PDF Edit & Save Comparison (TS vs Rust/WASM Worker on real bilingual PDF)
+    const samplePdf = await B.generateSampleAcademicPdf();
+    const editPayload = {
+      textBlocks: [
+        {
+          id: 'p1_edit',
+          pageNumber: 1,
+          originalText: 'ABSTRACT (ENGLISH)',
+          text: 'BENCHMARK UPDATED TEXT 2027',
+          pdfX: 312,
+          pdfY: 664,
+          origPdfX: 312,
+          origPdfY: 664,
+          pdfWidth: 130,
+          pdfHeight: 14,
+          normRect: { x: 0.52, y: 0.2, width: 0.22, height: 0.02 },
+          fontSize: 11,
+          bold: true,
+          italic: false,
+          colorHex: '#111827',
+          align: 'left',
+          modified: true,
+        },
+      ],
+      allowVisualFallback: false,
+    };
+
+    const e2eTs = [];
+    const e2eRust = [];
+    let lastRustEngine = '';
+    for (let r = 0; r < 10; r++) {
+      const t0 = performance.now();
+      await B.applyPdfContentEdits(samplePdf, { ...editPayload, forceEngine: 'typescript' });
+      e2eTs.push(performance.now() - t0);
+
+      const t1 = performance.now();
+      const rr = await B.applyPdfContentEdits(samplePdf, { ...editPayload, forceEngine: 'rust-wasm' });
+      lastRustEngine = rr.engineUsed;
+      e2eRust.push(performance.now() - t1);
+    }
+
+    // 20-cycle handle open/close memory leak check in live Edge Worker
+    const smallBytes = buildSyntheticStream(40, false);
+    for (let i = 0; i < 20; i++) {
+      const h = await workerWasm.openDocument();
+      await workerWasm.registerPageStream(h, 1, smallBytes);
+      await workerWasm.closeDocument(h);
+    }
+    const memStatsAfter20 = await workerWasm.getMemoryStats();
+
+    if (observer) observer.disconnect();
+    await workerWasm.dispose();
+
+    const jsHeapMb =
+      performance.memory && typeof performance.memory.usedJSHeapSize === 'number'
+        ? Number((performance.memory.usedJSHeapSize / (1024 * 1024)).toFixed(1))
+        : null;
+
+    return {
+      directColdInitMs,
+      workerColdInitMs,
+      workerUsesWorker: workerInfo.usesWorker,
+      directVersion: directInfo.version,
+      streamResults,
+      e2eEditSave: {
+        ts: stats(e2eTs),
+        rustWorker: stats(e2eRust),
+        rustEngineUsed: lastRustEngine,
+      },
+      memStatsAfter20,
+      jsHeapMb,
+    };
+  });
+
+  if (errors.length > 0) {
+    throw new Error(`Browser benchmark console/page errors:\n${errors.join('\n')}`);
+  }
+
+  console.log('=== Ant PDF Studio — Real Microsoft Edge Browser WASM & E2E Benchmark ===');
+  console.log(`OS: ${os.type()} ${os.release()} (${os.arch()}) | CPU: ${os.cpus()[0]?.model}`);
+  console.log(
+    `Cold Init: Direct WASM=${report.directColdInitMs} ms | Worker WASM=${report.workerColdInitMs} ms (usesWorker=${report.workerUsesWorker})`,
+  );
+  console.log('');
+  for (const r of report.streamResults) {
+    console.log(
+      `${r.name.padEnd(25)} (${String(r.sizeKb).padStart(7)} KB) | ` +
+        `TS med=${r.tsExcise.median}ms (LT=${r.tsMainThreadLongTasks}) | ` +
+        `WASM-Direct med=${r.directWasmExcise.median}ms (${r.speedupDirectPct}%) | ` +
+        `WASM-Worker med=${r.workerWasmExcise.median}ms (${r.speedupWorkerPct}%, xfer=${r.workerTransferOverhead.median}ms, LT=${r.workerMainThreadLongTasks}) | ` +
+        `CachedHandle med=${r.workerCachedExcise.median}ms (${r.speedupCachedPct}%)`,
+    );
+  }
+  console.log('');
+  console.log(
+    `E2E Full PDF Edit+Save (10 runs): TS med=${report.e2eEditSave.ts.median}ms | Rust-Worker med=${report.e2eEditSave.rustWorker.median}ms (engine=${report.e2eEditSave.rustEngineUsed})`,
+  );
+  console.log(
+    `20-Cycle Leak Audit: openHandles=${report.memStatsAfter20.openHandles}, storedStreamBytes=${report.memStatsAfter20.storedStreamBytes}, wasmLinearMemoryKB=${Math.round((report.memStatsAfter20.wasmLinearMemoryBytes || 0) / 1024)}, jsHeapMB=${report.jsHeapMb}`,
+  );
+  console.log('\nBENCH_JSON:' + JSON.stringify(report));
+} finally {
+  if (browser) await browser.close();
+  server.close();
+}

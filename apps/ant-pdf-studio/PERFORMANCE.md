@@ -42,4 +42,19 @@
 | **500-Document Turkish-Aware Local Index Search (`istanbul` → `İstanbul`)** | **`2.25 ms`** (`20 / 20` hits) | `< 200 ms` | **PASS (88× faster)** |
 | **App Startup Entry Chunk (`dist/assets/index-*.js`)** | **`298.7 kB`** (`89.2 kB` gzip) | `< 500 kB` | **PASS (-91% vs v0.7.0)** |
 | **Full Production Build (`npm run build`)** | **`1.05 s – 1.43 s`** | `< 10 s` | **PASS** |
-| **Multi-Browser Release Archives (`edge` / `chrome` / `firefox` MV3)** | **`11.74 MB`** *(incl. offline TR+EN OCR WASM & Noto fonts)* | Store-compliant | **PASS** |
+| **Multi-Browser Release Archives (`edge` / `chrome` / `firefox` MV3)** | **`11.85 MB`** *(incl. offline TR+EN OCR WASM, Noto fonts & `187.3 KB` Rust/WASM engine)* | Store-compliant | **PASS** |
+
+---
+
+## 3. Hybrid Rust/WASM Content-Stream Benchmarks (`v1.1.0` Hybrid Migration)
+
+Measured across 3 independent layers (full breakdown in [`docs/audits/ENGINE_BENCHMARK_REPORT.md`](docs/audits/ENGINE_BENCHMARK_REPORT.md)):
+- **Native Rust Criterion (`cargo bench`):** `8.29 µs` (`424.8 MiB/s`) tokenize on 40-line stream; `114.73 µs` (`306.9 MiB/s`) excise on 400-line stream; `2.72 ms` (`130.5 MiB/s`) excise on 4,000-line mixed stream.
+- **Real Microsoft Edge (`158.0.4370.45`) Browser WASM Worker (`scripts/benchmark-hybrid-browser.mjs`):**
+  - Cold WASM init: `8.1 ms` direct / `17.3 ms` Web Worker (lazy-loaded on demand — `0 ms` initial PDF open penalty).
+  - Operator excision latency (median, Rust WASM Worker vs TS Main Thread):
+    - `36.1 KB` (`400` `TJ` lines): `2.80 ms` → **`0.40 ms`** (**`-85.7%`**, `7.0×` faster; `0` main-thread long tasks)
+    - `364.0 KB` (`4,000` `TJ` lines): `12.75 ms` → **`3.85 ms`** (**`-69.8%`**, `3.3×` faster; `0.4 ms` Transferable overhead)
+    - `3.2 MB` (`35,000` `TJ` lines): `153.00 ms` → **`22.95 ms`** (**`-85.0%`**, `6.7×` faster; `1.1 ms` Transferable overhead)
+    - `10.7 MB` (`55,000` `TJ` lines): `371.20 ms` → **`54.80 ms`** (**`-85.2%`**, `6.8×` faster; `2.6 ms` Transferable overhead)
+  - 20-cycle open/close session handle leak audit: `openHandles = 0`, `storedStreamBytes = 0`.

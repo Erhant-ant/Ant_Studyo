@@ -1,0 +1,10 @@
+[package]
+name = "ant-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Platform-independent core primitives, affine geometry, DoS limits, and error taxonomy for Ant PDF Studio."
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true

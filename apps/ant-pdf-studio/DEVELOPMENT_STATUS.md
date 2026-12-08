@@ -5,7 +5,7 @@
 ## Current Snapshot
 
 - **Overall Project Progress:** `98%` *(Phases 0, 1, 2, 5, 6, 7, 8 complete at 100%; Phase 3 at 95% with real `/Contents` stream PDF editing + tables + images + Find & Replace; Phase 4 at 92% with full Turkish UYAP `.udf` import/edit/export — remaining 2% honestly reserved for optional native LibreOffice/PDFium binary companion for legacy `.doc`/DjVu/opaque XObject glyph reflow)*
-- **Active Release:** `v1.1.0` — verified across `npm audit` (`0` CVEs across 253 packages), TypeScript (`0` errors), Vitest (`68/68` tests across 10 suites including true PDF `/Contents` stream excision + 2nd-pass re-edit + UYAP `.udf` `format_id="1.8"` round-trip/e-İmza/XSS/path-traversal + full security/fuzz & i18n parity), Multi-Browser Edge/Chrome/Firefox MV3 release packaging (`npm run package:all`), and Microsoft Edge E2E (`23/23` checks including live in-place PDF editing, live UYAP `.udf` open/edit/export, High-DPI 150% full-page render pixel audit, live WCAG 2.2 AA audit, live offline OCR, live physical redaction, and verified `1280×800` store screenshots).
+- **Active Release:** `v1.1.0` *(Hybrid Rust + TypeScript + WebAssembly Content Engine Milestone Completed)* — verified 100% locally via `scripts/verify-local.ps1` across Rust (`cargo fmt --check`, `clippy -D warnings`, `8/8` tests + 256-case `proptest` fuzz), local `wasm-opt` binary (`187.27 KB` / `85.37 KB` gzip), TypeScript (`0` errors), Vitest (`76/76` tests across 11 suites incl. Rust-vs-TS parity & surgical sub-`TJ` splitting), 3-layer benchmarks (`-69.8%` to `-85.7%` browser WASM speedup in Microsoft Edge), Multi-Browser Edge/Chrome/Firefox MV3 packaging (`11.85 MB`), live Microsoft Edge E2E (`23/23` checks), and `npm audit` (`0` CVEs).
 
 ## Phase Breakdown
 

@@ -1,0 +1,315 @@
+#![forbid(unsafe_code)]
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use ant_core::{AntError, EngineLimits, ENGINE_VERSION};
+use ant_pdf_content::{
+    analyze_content_stream, excise_text_operators, ExciseTarget, TargetExciseOutcome,
+    XObjectInvocation,
+};
+use serde::Serialize;
+use wasm_bindgen::prelude::*;
+
+struct StoredDocument {
+    /// Page number (1-based) -> list of raw decompressed content streams for that page
+    page_streams: HashMap<u32, Vec<Vec<u8>>>,
+    total_bytes: usize,
+}
+
+struct RegistryState {
+    next_handle: u32,
+    docs: HashMap<u32, StoredDocument>,
+    total_operations: u64,
+    limits: EngineLimits,
+}
+
+impl Default for RegistryState {
+    fn default() -> Self {
+        Self {
+            next_handle: 1,
+            docs: HashMap::new(),
+            total_operations: 0,
+            limits: EngineLimits::default(),
+        }
+    }
+}
+
+thread_local! {
+    static REGISTRY: RefCell<RegistryState> = RefCell::new(RegistryState::default());
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EngineInfoPayload {
+    engine: &'static str,
+    version: &'static str,
+    capabilities: Vec<&'static str>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MemoryStatsPayload {
+    open_handles: usize,
+    stored_stream_bytes: usize,
+    total_operations: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ExciseMetadataPayload {
+    total_excised: usize,
+    partial_tj_splits: usize,
+    target_outcomes: Vec<TargetExciseOutcome>,
+    xobject_invocations: Vec<XObjectInvocation>,
+    rewritten_byte_len: usize,
+}
+
+/// Binary-safe WASM return envelope: keeps rewritten PDF bytes in raw linear memory (`Uint8Array`)
+/// while carrying only compact structured diagnostics as JSON (ZERO Base64 / JSON byte encoding!).
+#[wasm_bindgen]
+pub struct WasmExciseOutput {
+    rewritten: Vec<u8>,
+    metadata_json: String,
+}
+
+#[wasm_bindgen]
+impl WasmExciseOutput {
+    /// Consumes and returns the rewritten raw bytes directly as a JS `Uint8Array`.
+    #[wasm_bindgen(js_name = takeBytes)]
+    pub fn take_bytes(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.rewritten)
+    }
+
+    #[wasm_bindgen(getter, js_name = metadataJson)]
+    pub fn metadata_json(&self) -> String {
+        self.metadata_json.clone()
+    }
+}
+
+fn to_js_err(err: AntError) -> JsValue {
+    let serialized = serde_json::to_string(&err).unwrap_or_else(|_| err.to_string());
+    JsValue::from_str(&serialized)
+}
+
+#[wasm_bindgen(js_name = engineInfoJson)]
+pub fn engine_info_json() -> String {
+    let info = EngineInfoPayload {
+        engine: "ant-pdf-content-rust-wasm",
+        version: ENGINE_VERSION,
+        capabilities: vec![
+            "content-stream-tokenize",
+            "content-stream-analyze",
+            "content-stream-excise",
+            "surgical-sub-tj-split",
+            "graphics-text-state-tracking",
+            "xobject-diagnostics",
+            "session-document-handles",
+        ],
+    };
+    serde_json::to_string(&info).unwrap_or_else(|_| "{}".to_string())
+}
+
+#[wasm_bindgen(js_name = memoryStatsJson)]
+pub fn memory_stats_json() -> String {
+    REGISTRY.with(|cell| {
+        let st = cell.borrow();
+        let stored_stream_bytes: usize = st.docs.values().map(|d| d.total_bytes).sum();
+        let payload = MemoryStatsPayload {
+            open_handles: st.docs.len(),
+            stored_stream_bytes,
+            total_operations: st.total_operations,
+        };
+        serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_string())
+    })
+}
+
+/// Allocates a new session document handle so page streams can be cached in WASM memory
+/// across repeated edits without re-transferring untouched streams.
+#[wasm_bindgen(js_name = openDocument)]
+pub fn open_document() -> Result<u32, JsValue> {
+    REGISTRY.with(|cell| {
+        let mut st = cell.borrow_mut();
+        if st.docs.len() >= st.limits.max_handles {
+            return Err(to_js_err(AntError::HandleLimitExceeded {
+                max_handles: st.limits.max_handles,
+            }));
+        }
+        let handle = st.next_handle;
+        st.next_handle = st.next_handle.wrapping_add(1).max(1);
+        st.docs.insert(
+            handle,
+            StoredDocument {
+                page_streams: HashMap::new(),
+                total_bytes: 0,
+            },
+        );
+        Ok(handle)
+    })
+}
+
+/// Registers a raw decompressed page content stream under an open document handle.
+#[wasm_bindgen(js_name = registerPageStream)]
+pub fn register_page_stream(
+    handle: u32,
+    page_number: u32,
+    stream_bytes: &[u8],
+) -> Result<u32, JsValue> {
+    REGISTRY.with(|cell| {
+        let mut st = cell.borrow_mut();
+        let max_bytes = st.limits.max_stream_bytes;
+        if stream_bytes.len() > max_bytes {
+            return Err(to_js_err(AntError::InputTooLarge {
+                actual_bytes: stream_bytes.len(),
+                max_bytes,
+            }));
+        }
+        let doc = st
+            .docs
+            .get_mut(&handle)
+            .ok_or_else(|| to_js_err(AntError::InvalidHandle { handle }))?;
+        let entry = doc.page_streams.entry(page_number).or_default();
+        let idx = entry.len() as u32;
+        doc.total_bytes = doc.total_bytes.saturating_add(stream_bytes.len());
+        entry.push(stream_bytes.to_vec());
+        Ok(idx)
+    })
+}
+
+/// Clears cached page streams for a specific page on an open document handle (e.g. after save/reload).
+#[wasm_bindgen(js_name = clearPageStreams)]
+pub fn clear_page_streams(handle: u32, page_number: u32) -> Result<(), JsValue> {
+    REGISTRY.with(|cell| {
+        let mut st = cell.borrow_mut();
+        let doc = st
+            .docs
+            .get_mut(&handle)
+            .ok_or_else(|| to_js_err(AntError::InvalidHandle { handle }))?;
+        if let Some(removed) = doc.page_streams.remove(&page_number) {
+            let freed: usize = removed.iter().map(|v| v.len()).sum();
+            doc.total_bytes = doc.total_bytes.saturating_sub(freed);
+        }
+        Ok(())
+    })
+}
+
+/// Explicitly frees an open document handle and releases all cached Rust allocations.
+#[wasm_bindgen(js_name = closeDocument)]
+pub fn close_document(handle: u32) -> bool {
+    REGISTRY.with(|cell| cell.borrow_mut().docs.remove(&handle).is_some())
+}
+
+/// Frees ALL document handles (used during worker reset / disposal).
+#[wasm_bindgen(js_name = disposeAllDocuments)]
+pub fn dispose_all_documents() {
+    REGISTRY.with(|cell| {
+        let mut st = cell.borrow_mut();
+        st.docs.clear();
+    });
+}
+
+/// Analyzes a raw PDF content stream byte slice directly from WASM linear memory.
+#[wasm_bindgen(js_name = analyzeStreamBytes)]
+pub fn analyze_stream_bytes(stream_bytes: &[u8]) -> Result<String, JsValue> {
+    let limits = REGISTRY.with(|c| {
+        let mut st = c.borrow_mut();
+        st.total_operations += 1;
+        st.limits
+    });
+    let analysis = analyze_content_stream(stream_bytes, &limits).map_err(to_js_err)?;
+    serde_json::to_string(&analysis).map_err(|e| {
+        to_js_err(AntError::InvalidInput {
+            message: e.to_string(),
+        })
+    })
+}
+
+/// Surgically excises targeted text operators from a raw PDF content stream byte slice.
+#[wasm_bindgen(js_name = exciseStreamBytes)]
+pub fn excise_stream_bytes(
+    stream_bytes: &[u8],
+    targets_json: &str,
+) -> Result<WasmExciseOutput, JsValue> {
+    let targets: Vec<ExciseTarget> = serde_json::from_str(targets_json).map_err(|e| {
+        to_js_err(AntError::InvalidInput {
+            message: format!("Invalid targets JSON: {e}"),
+        })
+    })?;
+    let limits = REGISTRY.with(|c| {
+        let mut st = c.borrow_mut();
+        st.total_operations += 1;
+        st.limits
+    });
+    let res = excise_text_operators(stream_bytes, &targets, &limits).map_err(to_js_err)?;
+    let meta = ExciseMetadataPayload {
+        total_excised: res.total_excised,
+        partial_tj_splits: res.partial_tj_splits,
+        target_outcomes: res.target_outcomes,
+        xobject_invocations: res.xobject_invocations,
+        rewritten_byte_len: res.rewritten.len(),
+    };
+    let metadata_json = serde_json::to_string(&meta).map_err(|e| {
+        to_js_err(AntError::InvalidInput {
+            message: e.to_string(),
+        })
+    })?;
+    Ok(WasmExciseOutput {
+        rewritten: res.rewritten,
+        metadata_json,
+    })
+}
+
+/// Executes targeted operator excision directly against a cached page stream stored in WASM memory
+/// (avoids re-transferring raw page stream bytes across JS <-> WASM on repeated edits!).
+#[wasm_bindgen(js_name = exciseRegisteredStream)]
+pub fn excise_registered_stream(
+    handle: u32,
+    page_number: u32,
+    stream_index: u32,
+    targets_json: &str,
+) -> Result<WasmExciseOutput, JsValue> {
+    let targets: Vec<ExciseTarget> = serde_json::from_str(targets_json).map_err(|e| {
+        to_js_err(AntError::InvalidInput {
+            message: format!("Invalid targets JSON: {e}"),
+        })
+    })?;
+
+    REGISTRY.with(|cell| {
+        let mut st = cell.borrow_mut();
+        st.total_operations += 1;
+        let limits = st.limits;
+        let doc = st
+            .docs
+            .get(&handle)
+            .ok_or_else(|| to_js_err(AntError::InvalidHandle { handle }))?;
+        let stream = doc
+            .page_streams
+            .get(&page_number)
+            .and_then(|list| list.get(stream_index as usize))
+            .ok_or_else(|| {
+                to_js_err(AntError::InvalidInput {
+                    message: format!(
+                        "No registered stream at page {page_number}, index {stream_index}"
+                    ),
+                })
+            })?;
+
+        let res = excise_text_operators(stream, &targets, &limits).map_err(to_js_err)?;
+        let meta = ExciseMetadataPayload {
+            total_excised: res.total_excised,
+            partial_tj_splits: res.partial_tj_splits,
+            target_outcomes: res.target_outcomes,
+            xobject_invocations: res.xobject_invocations,
+            rewritten_byte_len: res.rewritten.len(),
+        };
+        let metadata_json = serde_json::to_string(&meta).map_err(|e| {
+            to_js_err(AntError::InvalidInput {
+                message: e.to_string(),
+            })
+        })?;
+        Ok(WasmExciseOutput {
+            rewritten: res.rewritten,
+            metadata_json,
+        })
+    })
+}

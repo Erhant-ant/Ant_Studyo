@@ -69,7 +69,7 @@ export interface WordEditorHandle {
   getHeadings: () => EditorHeadingItem[];
   getJson: () => JSONContent;
   getHtml: () => string;
-  setHtmlContent: (html: string) => void;
+  setHtmlContent: (html: string, targetDocId?: string) => void;
   insertTable: () => void;
   insertImageDataUrl: (dataUrl: string, alt?: string) => void;
   insertFootnote: (text: string) => void;
@@ -437,7 +437,10 @@ export const WordEditorPane = forwardRef<WordEditorHandle, WordEditorPaneProps>(
       getHeadings,
       getJson: () => editor?.getJSON() ?? activeDoc.content,
       getHtml: () => editor?.getHTML() ?? '',
-      setHtmlContent: (html: string) => {
+      setHtmlContent: (html: string, targetDocId?: string) => {
+        if (targetDocId) {
+          activeDocIdRef.current = targetDocId;
+        }
         editor?.commands.setContent(html, { emitUpdate: true });
       },
       insertTable: () => {
