@@ -1,0 +1,58 @@
+# Geliştirme Yol Haritası ve MVP / Gelişmiş Sürüm Kapsamı (`ROADMAP.md`)
+
+**Proje:** Ant Academic Studio (`apps/ant-academic-studio`)  
+**Aşama:** Aşama 0 Tamamlandı (Kullanıcı Onayı Bekleniyor)  
+**Tarih:** 2026-12-09  
+
+---
+
+## 1. Kapsam Ayrımı: MVP (`v0.1.0`) vs Gelişmiş Sürüm (`v1.0.0`)
+
+### Minimum Uygulanabilir Ürün — MVP (`v0.1.0`, Aşama 1 → Aşama 8)
+Tek bir araştırmacının yayımlanmamış Türkçe veya İngilizce tez/makalesini **tamamen çevrim dışı, hızlı, güvenli ve bilimsel anlamı bozmadan** yazabilmesi, inceleyebilmesi ve AI sinyallerini şeffaf biçimde analiz edebilmesi için zorunlu çekirdek:
+- Tauri 2 + React + TypeScript + SQLite FTS5 yerel masaüstü temeli (Aşama 1)
+- WCAG 2.2 AA doğrulamalı 3 tema ve 3 panelli erişilebilir tasarım sistemi (Aşama 2)
+- Tiptap akademik editör, sekmeler, otomatik kaydetme, sürüm geçmişi, güvenli DOCX/MD/TXT içe-dışa aktarım (Aşama 3)
+- İzole Python 3.13 NDJSON worker, tek ağır görev kuyruğu, iptal, lazy load/unload, localhost Ollama `qwen3.5:4b` entegrasyonu (Aşama 4)
+- `BERTurk` (`norm_v2`) + `XLM-R` AI dedektör adaptörleri, minimum metin kapısı, nitelikli düz yazı ayıklama, uyuşmazlık ve kalibrasyon altyapısı (Aşama 5)
+- GPTZero düzeyinde renk körü dostu cümle/paragraf vurgulama, A/B ölçüm ayrımı, filtreler ve yerel rapor dışa aktarımı (Aşama 6)
+- Deterministik TR/EN yazım/dilbilgisi + kontrollü yerel LLM akademik anlatım/kelime önerileri + etkileşimli öneri kartları (Aşama 7)
+- **Scientific Integrity Guard** (atıf/sayı/istatistik/olumsuzluk/nedensellik/alt-dize + MiniLM anlamsal koruma) (Aşama 8)
+
+### Gelişmiş Sürüm (`v1.0.0`, Aşama 9 → Aşama 12)
+Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullanıcı kurulumuna hazır tam sürüm:
+- APA 7 atıf ↔ kaynakça çapraz denetimi, DOI biçim kontrolü, Zotero uyumluluğu (BibTeX/RIS/CSL-JSON), özgün yerel TR/EN akademik ifade kütüphanesi, isteğe bağlı (opt-in) Crossref/OpenAlex doğrulaması ve yerel belge benzerlik analizi (Aşama 9)
+- Performans profilleri (Ekonomik/Dengeli/Yüksek), ONNX/INT8 doğruluk-hız karşılaştırması, kapsamlı güvenlik ve büyük belge stres testleri (Aşama 10)
+- ≥200 örneklik bağımsız pilot veri setiyle bilimsel AI dedektör doğrulaması, ESL/Türkçe yanlış pozitif analizi ve izinli rakip kıyaslamaları (Aşama 11)
+- Windows kurulum dosyası (NSIS/MSI), temiz kurulum & kaldırma testi, tam görsel/regresyon denetimi, lisans bildirimleri ve GitHub Release hazırlığı (Aşama 12)
+
+---
+
+## 2. İş Paketleri ve Matematiksel İlerleme Hesabı
+
+İlerleme yüzdeleri asla rastgele verilmez; aşağıdaki **13 aşama / 65 iş paketi** üzerinden hesaplanır:
+
+| Aşama | Başlık | İş Paketi Sayısı | Tamamlanan | Aşama İlerlemesi | Durum |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **Aşama 0** | Araştırma, Rakip/Literatür Analizi, Tasarım Konseptleri ve Mimari | 6 (`WP-0.1`..`WP-0.6`) | **6** | **%100** | Tamamlandı (Onay bekliyor) |
+| **Aşama 1** | Proje Temeli (Tauri 2, React, TS, SQLite, Test & Build) | 5 (`WP-1.1`..`WP-1.5`) | 0 | %0 | Beklemede |
+| **Aşama 2** | Profesyonel Tasarım Sistemi (3 Tema, Bileşenler, Görsel Test) | 5 (`WP-2.1`..`WP-2.5`) | 0 | %0 | Beklemede |
+| **Aşama 3** | Akademik Editör (Tiptap, Sekmeler, Sürüm, DOCX/MD) | 6 (`WP-3.1`..`WP-3.6`) | 0 | %0 | Beklemede |
+| **Aşama 4** | Yerel AI Motorları (Python Worker, Kuyruk, İptal, Ollama) | 5 (`WP-4.1`..`WP-4.5`) | 0 | %0 | Beklemede |
+| **Aşama 5** | AI Dedektörü (`BERTurk`, `XLM-R`, Segmentasyon, Kalibrasyon) | 6 (`WP-5.1`..`WP-5.6`) | 0 | %0 | Beklemede |
+| **Aşama 6** | GPTZero Tarzı Analiz Arayüzü (Vurgular, Filtreler, Rapor) | 5 (`WP-6.1`..`WP-6.5`) | 0 | %0 | Beklemede |
+| **Aşama 7** | Grammarly Tarzı Akademik Düzenleme ve Kelime Önerici | 6 (`WP-7.1`..`WP-7.6`) | 0 | %0 | Beklemede |
+| **Aşama 8** | Scientific Integrity Guard (Deterministik + MiniLM Koruma) | 4 (`WP-8.1`..`WP-8.4`) | 0 | %0 | Beklemede |
+| **Aşama 9** | Akademik Kaynak, APA 7, Zotero, Corpus & Yerel Benzerlik | 5 (`WP-9.1`..`WP-9.5`) | 0 | %0 | Beklemede |
+| **Aşama 10** | Optimizasyon, ONNX Kıyaslaması ve Güvenlik Denetimi | 4 (`WP-10.1`..`WP-10.4`) | 0 | %0 | Beklemede |
+| **Aşama 11** | Bilimsel AI Dedektörü Doğrulaması (Pilot Veri Seti & Metrikler) | 4 (`WP-11.1`..`WP-11.4`) | 0 | %0 | Beklemede |
+| **Aşama 12** | Yayına Hazırlık (Windows Installer, Temiz Kurulum, Release) | 4 (`WP-12.1`..`WP-12.4`) | 0 | %0 | Beklemede |
+| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **6** | **%9,23** (`6/65`) | **Aşama 0 Tamamlandı** |
+
+### Aşama 0 İş Paketleri (`WP-0.1` – `WP-0.6`)
+- `WP-0.1` — Monorepo & yerel donanım/ortam salt okunur denetimi ✅
+- `WP-0.2` — Kapsamlı rakip araştırması ve kullanıcı geri bildirim analizi ✅
+- `WP-0.3` — Akademik literatür taraması ve kaynak sicili ✅
+- `WP-0.4` — Özellik karşılaştırma, benimseme matrisi ve teknoloji arındırma ✅
+- `WP-0.5` — Üç özgün arayüz konsepti ve WCAG kontrast doğrulamalı tasarım sistemi ✅
+- `WP-0.6` — Mimari, güvenlik, performans, test planı, ADR'ler, kalıcı dokümanlar ve Git hijyen doğrulaması ✅

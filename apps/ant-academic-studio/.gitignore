@@ -1,0 +1,56 @@
+# Ant Academic Studio — App-Scoped Ignore Rules
+
+# Node / Frontend build & cache
+node_modules/
+dist/
+.vite/
+coverage/
+playwright-report/
+test-results/
+
+# Rust / Tauri build artifacts
+src-tauri/target/
+src-tauri/gen/
+
+# Python virtual environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Local SQLite databases & runtime storage
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+storage/
+
+# AI model weights (NEVER commit weights to GitHub)
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+*.gguf
+*.h5
+models/
+
+# Private user academic documents & local datasets (NEVER commit personal theses/data)
+private-data/
+user-docs/
+*.docx
+*.pdf
+!docs/**/*.pdf
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+
+# OS / Logs
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
