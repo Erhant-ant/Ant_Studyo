@@ -1,5 +1,6 @@
 import {
   Command,
+  Download,
   FilePlus2,
   FileText,
   Lock,
@@ -8,14 +9,17 @@ import {
   Palette,
   PanelLeft,
   PanelRight,
+  Plus,
+  Save,
   Search,
   Settings,
   SlidersHorizontal,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import {
-  type FormEvent,
+  type ChangeEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   useCallback,
   useEffect,
@@ -28,6 +32,11 @@ import { CommandPalette, type PaletteAction } from "./app/CommandPalette";
 import { RightInspectorPanel } from "./app/RightInspectorPanel";
 import { SettingsDialog } from "./app/SettingsDialog";
 import { BRAND } from "./config/brand";
+import {
+  exportDocumentFile,
+  importLocalDocument,
+  plainTextToAcademicHtml,
+} from "./core/documentCodec";
 import {
   clampRightPanelWidth,
   DEFAULT_PREFERENCES,
@@ -50,9 +59,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   EmptyState,
+  ErrorAlert,
   Tooltip,
   TooltipProvider,
 } from "./design-system";
+import { AcademicEditor, type EditorSelectionInfo } from "./editor/AcademicEditor";
 import { getCatalog } from "./i18n";
 import { createWorkspaceClient, type WorkspaceClient } from "./lib/ipc/client";
 import type {
@@ -60,6 +71,7 @@ import type {
   AppLocale,
   DocumentProfile,
   DocumentSummary,
+  DocumentVersion,
   ThemeId,
 } from "./lib/ipc/schemas";
 
@@ -68,11 +80,66 @@ export interface AppProps {
   initialPreferences?: Partial<UiPreferences>;
 }
 
+interface OpenTab {
+  tabId: string;
+  docId: string | null;
+  title: string;
+  language: AppLocale;
+  profile: DocumentProfile;
+  contentHtml: string;
+  contentText: string;
+  dirty: boolean;
+  revision: number;
+  lastSavedAt: string | null;
+}
+
 const FONT_CLASS_MAP: Record<FontProfile, string> = {
   academic: "doc-font-academic",
   thesis: "doc-font-thesis",
   ui: "doc-font-ui",
 };
+
+let tabCounter = 1;
+function createBlankTab(language: AppLocale = "tr-TR"): OpenTab {
+  const id = `tab-${tabCounter}`;
+  tabCounter += 1;
+  return {
+    tabId: id,
+    docId: null,
+    title: "",
+    language,
+    profile: "article",
+    contentHtml: "<p></p>",
+    contentText: "",
+    dirty: false,
+    revision: 0,
+    lastSavedAt: null,
+  };
+}
+
+function docToTab(doc: DocumentSummary): OpenTab {
+  const id = `tab-doc-${doc.id}`;
+  const html = doc.contentHtml || plainTextToAcademicHtml(doc.contentText);
+  return {
+    tabId: id,
+    docId: doc.id,
+    title: doc.title,
+    language: doc.language,
+    profile: doc.profile,
+    contentHtml: html,
+    contentText: doc.contentText,
+    dirty: false,
+    revision: 0,
+    lastSavedAt: doc.updatedAt,
+  };
+}
+
+function formatClock(iso: string | null, locale: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+}
 
 export function App({ client: injectedClient, initialPreferences }: AppProps = {}) {
   const client = useMemo(() => injectedClient ?? createWorkspaceClient(), [injectedClient]);
@@ -84,6 +151,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
   const [focusMode, setFocusMode] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [findBarOpen, setFindBarOpen] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
 
   const [diagnostics, setDiagnostics] = useState<AppDiagnostics | null>(null);
@@ -91,26 +159,40 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
   const [loadingDiag, setLoadingDiag] = useState(true);
 
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
-  const [activeDocId, setActiveDocId] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
-  const [docLanguage, setDocLanguage] = useState<AppLocale>("tr-TR");
-  const [profile, setProfile] = useState<DocumentProfile>("article");
-  const [contentText, setContentText] = useState("");
+  const [tabs, setTabs] = useState<OpenTab[]>(() => [createBlankTab(prefs.locale)]);
+  const [activeTabId, setActiveTabId] = useState<string>(() => tabs[0]?.tabId ?? "tab-1");
+  const [versions, setVersions] = useState<DocumentVersion[]>([]);
+  const [selection, setSelection] = useState<EditorSelectionInfo>({
+    text: "",
+    words: 0,
+    from: 0,
+    to: 0,
+  });
+
   const [searchQuery, setSearchQuery] = useState("");
   const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [editorError, setEditorError] = useState<string | null>(null);
   const [liveStatus, setLiveStatus] = useState("");
 
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const t = getCatalog(prefs.locale);
-  const liveMetrics = useMemo(() => computeTextMetrics(contentText), [contentText]);
+  const activeTab = useMemo(
+    () => tabs.find((tab) => tab.tabId === activeTabId) ?? tabs[0] ?? createBlankTab(prefs.locale),
+    [activeTabId, prefs.locale, tabs],
+  );
+  const liveMetrics = useMemo(
+    () => computeTextMetrics(activeTab.contentText),
+    [activeTab.contentText],
+  );
 
   const titleInputId = useId();
   const langSelectId = useId();
   const profileSelectId = useId();
   const fontSelectId = useId();
-  const contentInputId = useId();
   const searchInputId = useId();
+  const fileImportId = useId();
 
   const updatePrefs = useCallback((updater: (prev: UiPreferences) => UiPreferences) => {
     setPrefs((prev) => {
@@ -119,6 +201,13 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
       return next;
     });
   }, []);
+
+  const patchActiveTab = useCallback(
+    (updater: (tab: OpenTab) => OpenTab) => {
+      setTabs((prev) => prev.map((tab) => (tab.tabId === activeTab.tabId ? updater(tab) : tab)));
+    },
+    [activeTab.tabId],
+  );
 
   useEffect(() => {
     document.documentElement.lang = prefs.locale === "tr-TR" ? "tr" : "en";
@@ -149,34 +238,294 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
     [client],
   );
 
+  const loadVersions = useCallback(
+    async (docId: string | null) => {
+      if (!docId) {
+        setVersions([]);
+        return;
+      }
+      try {
+        const list = await client.listDocumentVersions(docId);
+        setVersions(list);
+      } catch {
+        setVersions([]);
+      }
+    },
+    [client],
+  );
+
   useEffect(() => {
     void loadWorkspace("");
   }, [loadWorkspace]);
 
-  const startNewDraft = useCallback(() => {
-    setActiveDocId(null);
-    setTitle("");
-    setContentText("");
-    setFormError(null);
+  useEffect(() => {
+    void loadVersions(activeTab.docId);
+  }, [activeTab.docId, loadVersions]);
+
+  const openNewTab = useCallback(() => {
+    const fresh = createBlankTab(prefs.locale);
+    setTabs((prev) => [...prev, fresh]);
+    setActiveTabId(fresh.tabId);
+    setEditorError(null);
     window.setTimeout(() => titleInputRef.current?.focus(), 0);
+  }, [prefs.locale]);
+
+  const openDocumentInTab = useCallback((doc: DocumentSummary) => {
+    setTabs((prev) => {
+      const existing = prev.find((tab) => tab.docId === doc.id);
+      if (existing) {
+        setActiveTabId(existing.tabId);
+        return prev;
+      }
+      const opened = docToTab(doc);
+      // Replace a single pristine blank tab to keep the tab strip uncluttered
+      if (prev.length === 1 && prev[0] && !prev[0].docId && !prev[0].dirty && !prev[0].title) {
+        setActiveTabId(opened.tabId);
+        return [opened];
+      }
+      setActiveTabId(opened.tabId);
+      return [...prev, opened];
+    });
+    setEditorError(null);
   }, []);
 
-  const selectDocument = useCallback((doc: DocumentSummary) => {
-    setActiveDocId(doc.id);
-    setTitle(doc.title);
-    setDocLanguage(doc.language);
-    setProfile(doc.profile);
-    setContentText(doc.contentText);
-    setFormError(null);
-  }, []);
+  const closeTab = useCallback(
+    (tabId: string) => {
+      setTabs((prev) => {
+        const remaining = prev.filter((tab) => tab.tabId !== tabId);
+        if (remaining.length === 0) {
+          const fresh = createBlankTab(prefs.locale);
+          setActiveTabId(fresh.tabId);
+          return [fresh];
+        }
+        if (tabId === activeTab.tabId) {
+          const fallback = remaining[remaining.length - 1];
+          if (fallback) setActiveTabId(fallback.tabId);
+        }
+        return remaining;
+      });
+    },
+    [activeTab.tabId, prefs.locale],
+  );
 
-  // Global keyboard shortcuts (Ctrl+K, Ctrl+\, Ctrl+Shift+\, Ctrl+Shift+F, Escape)
+  const persistTab = useCallback(
+    async (tab: OpenTab, options: { createSnapshot?: boolean; silent?: boolean } = {}) => {
+      const trimmedTitle = tab.title.trim();
+      if (!trimmedTitle) {
+        if (!options.silent) {
+          setEditorError(t.workspace.validationTitleRequired);
+        }
+        return null;
+      }
+
+      setSaving(true);
+      if (!options.silent) setEditorError(null);
+      try {
+        const saved = tab.docId
+          ? await client.updateDocument({
+              id: tab.docId,
+              title: trimmedTitle,
+              language: tab.language,
+              profile: tab.profile,
+              contentText: tab.contentText,
+              contentHtml: tab.contentHtml,
+            })
+          : await client.createDocument({
+              title: trimmedTitle,
+              language: tab.language,
+              profile: tab.profile,
+              contentText: tab.contentText,
+              contentHtml: tab.contentHtml,
+            });
+
+        if (options.createSnapshot) {
+          await client.saveDocumentVersion({
+            documentId: saved.id,
+            contentText: saved.contentText,
+            contentHtml: saved.contentHtml,
+            triggerReason: "manual",
+          });
+        }
+
+        setTabs((prev) =>
+          prev.map((item) =>
+            item.tabId === tab.tabId
+              ? {
+                  ...item,
+                  docId: saved.id,
+                  title: saved.title,
+                  dirty: false,
+                  lastSavedAt: saved.updatedAt,
+                }
+              : item,
+          ),
+        );
+        if (!options.silent) {
+          setLiveStatus(t.workspace.statusSaved);
+        }
+        await Promise.all([loadWorkspace(searchQuery), loadVersions(saved.id)]);
+        return saved;
+      } catch (err) {
+        setEditorError(err instanceof Error ? err.message : String(err));
+        return null;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [
+      client,
+      loadVersions,
+      loadWorkspace,
+      searchQuery,
+      t.workspace.statusSaved,
+      t.workspace.validationTitleRequired,
+    ],
+  );
+
+  // Debounced auto-save for persisted documents after 1.5s of idle editing
+  useEffect(() => {
+    if (!activeTab.docId || !activeTab.dirty || !activeTab.title.trim()) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void persistTab(activeTab, { createSnapshot: false, silent: true });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [activeTab, persistTab]);
+
+  const handleTakeSnapshot = useCallback(async () => {
+    if (!activeTab.docId) return;
+    setEditorError(null);
+    try {
+      await persistTab(activeTab, { createSnapshot: true, silent: true });
+      setLiveStatus(t.editor.snapshotSuccess);
+    } catch (err) {
+      setEditorError(err instanceof Error ? err.message : String(err));
+    }
+  }, [activeTab, persistTab, t.editor.snapshotSuccess]);
+
+  const handleRestoreVersion = useCallback(
+    async (versionId: string) => {
+      if (!activeTab.docId) return;
+      setEditorError(null);
+      try {
+        const restored = await client.restoreDocumentVersion(activeTab.docId, versionId);
+        const restoredHtml = restored.contentHtml || plainTextToAcademicHtml(restored.contentText);
+        setTabs((prev) =>
+          prev.map((tab) =>
+            tab.tabId === activeTab.tabId
+              ? {
+                  ...tab,
+                  contentText: restored.contentText,
+                  contentHtml: restoredHtml,
+                  dirty: false,
+                  revision: tab.revision + 1,
+                  lastSavedAt: restored.updatedAt,
+                }
+              : tab,
+          ),
+        );
+        setLiveStatus(t.editor.restoreSuccess);
+        await Promise.all([loadWorkspace(searchQuery), loadVersions(restored.id)]);
+      } catch (err) {
+        setEditorError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [
+      activeTab.docId,
+      activeTab.tabId,
+      client,
+      loadVersions,
+      loadWorkspace,
+      searchQuery,
+      t.editor.restoreSuccess,
+    ],
+  );
+
+  const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setEditorError(null);
+    try {
+      const imported = await importLocalDocument(file);
+      const created = await client.createDocument({
+        title: imported.title,
+        language: prefs.locale,
+        profile: "article",
+        contentText: imported.contentText,
+        contentHtml: imported.contentHtml,
+      });
+      await client.saveDocumentVersion({
+        documentId: created.id,
+        contentText: created.contentText,
+        contentHtml: created.contentHtml,
+        triggerReason: "import",
+      });
+      openDocumentInTab(created);
+      setLiveStatus(t.editor.importSuccess);
+      await Promise.all([loadWorkspace(searchQuery), loadVersions(created.id)]);
+    } catch (err) {
+      setEditorError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleExport = useCallback(
+    async (format: "docx" | "md" | "txt") => {
+      setEditorError(null);
+      try {
+        const filename = await exportDocumentFile(
+          format,
+          activeTab.title || t.tabsBar.untitledTab,
+          activeTab.contentHtml,
+          activeTab.contentText,
+        );
+        setLiveStatus(`${t.editor.exportSuccess} ${filename}`);
+      } catch (err) {
+        setEditorError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [
+      activeTab.contentHtml,
+      activeTab.contentText,
+      activeTab.title,
+      t.editor.exportSuccess,
+      t.tabsBar.untitledTab,
+    ],
+  );
+
+  const handleDeleteDocument = async (id: string) => {
+    try {
+      await client.deleteDocument(id);
+      const openMatch = tabs.find((tab) => tab.docId === id);
+      if (openMatch) {
+        closeTab(openMatch.tabId);
+      }
+      setLiveStatus(t.workspace.statusDeleted);
+      await loadWorkspace(searchQuery);
+    } catch (err) {
+      setDiagError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const mod = event.ctrlKey || event.metaKey;
-      if (mod && event.key.toLowerCase() === "k") {
+      const key = event.key.toLowerCase();
+      if (mod && key === "k") {
         event.preventDefault();
         setPaletteOpen((prev) => !prev);
+      } else if (mod && key === "s") {
+        event.preventDefault();
+        void persistTab(activeTab, { createSnapshot: true });
+      } else if (mod && (key === "f" || key === "h") && !event.shiftKey) {
+        event.preventDefault();
+        setFindBarOpen(true);
+      } else if (mod && key === "n" && !event.shiftKey) {
+        event.preventDefault();
+        openNewTab();
       } else if (mod && !event.shiftKey && event.key === "\\") {
         event.preventDefault();
         setFocusMode(false);
@@ -185,7 +534,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
         event.preventDefault();
         setFocusMode(false);
         updatePrefs((prev) => ({ ...prev, rightCollapsed: !prev.rightCollapsed }));
-      } else if (mod && event.shiftKey && event.key.toLowerCase() === "f") {
+      } else if (mod && event.shiftKey && key === "f") {
         event.preventDefault();
         setFocusMode((prev) => !prev);
       } else if (event.key === "Escape" && focusMode && !paletteOpen && !settingsOpen) {
@@ -194,7 +543,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [focusMode, paletteOpen, settingsOpen, updatePrefs]);
+  }, [activeTab, focusMode, openNewTab, paletteOpen, persistTab, settingsOpen, updatePrefs]);
 
   // Right panel pointer drag resize
   useEffect(() => {
@@ -248,46 +597,6 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
     }
   };
 
-  const handleCreateDocument = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setFormError(null);
-    const trimmedTitle = title.trim();
-    if (!trimmedTitle) {
-      setFormError(t.workspace.validationTitleRequired);
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const created = await client.createDocument({
-        title: trimmedTitle,
-        language: docLanguage,
-        profile,
-        contentText,
-      });
-      setActiveDocId(created.id);
-      setLiveStatus(t.workspace.statusSaved);
-      await loadWorkspace(searchQuery);
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDeleteDocument = async (id: string) => {
-    try {
-      await client.deleteDocument(id);
-      if (activeDocId === id) {
-        startNewDraft();
-      }
-      setLiveStatus(t.workspace.statusDeleted);
-      await loadWorkspace(searchQuery);
-    } catch (err) {
-      setDiagError(err instanceof Error ? err.message : String(err));
-    }
-  };
-
   const handleResetLayout = useCallback(() => {
     updatePrefs((prev) => ({
       ...prev,
@@ -304,8 +613,41 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
       {
         id: "new-doc",
         label: t.commandPalette.commands.newDocument,
-        keywords: "new yeni belge taslak",
-        onSelect: startNewDraft,
+        shortcut: "Ctrl+N",
+        keywords: "new yeni belge sekme",
+        onSelect: openNewTab,
+      },
+      {
+        id: "save-doc",
+        label: t.commandPalette.commands.saveDocument,
+        shortcut: "Ctrl+S",
+        keywords: "save kaydet sürüm",
+        onSelect: () => void persistTab(activeTab, { createSnapshot: true }),
+      },
+      {
+        id: "find-doc",
+        label: t.commandPalette.commands.openFind,
+        shortcut: "Ctrl+F",
+        keywords: "find replace bul değiştir ara",
+        onSelect: () => setFindBarOpen(true),
+      },
+      {
+        id: "import-doc",
+        label: t.commandPalette.commands.importDocument,
+        keywords: "import docx markdown txt içe aktar",
+        onSelect: () => fileInputRef.current?.click(),
+      },
+      {
+        id: "export-docx",
+        label: t.commandPalette.commands.exportDocx,
+        keywords: "export word docx dışa aktar",
+        onSelect: () => void handleExport("docx"),
+      },
+      {
+        id: "export-md",
+        label: t.commandPalette.commands.exportMarkdown,
+        keywords: "export markdown md dışa aktar",
+        onSelect: () => void handleExport("md"),
       },
       {
         id: "theme-emerald",
@@ -395,7 +737,16 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
         onSelect: () => void loadWorkspace(searchQuery),
       },
     ],
-    [loadWorkspace, searchQuery, startNewDraft, t.commandPalette.commands, updatePrefs],
+    [
+      activeTab,
+      handleExport,
+      loadWorkspace,
+      openNewTab,
+      persistTab,
+      searchQuery,
+      t.commandPalette.commands,
+      updatePrefs,
+    ],
   );
 
   const showLeftPanel = !focusMode;
@@ -404,6 +755,14 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
     diagnostics?.runtime === "tauri-desktop"
       ? t.runtimeLabels.tauriShort
       : t.runtimeLabels.browserShort;
+
+  const saveIndicatorText = saving
+    ? t.editor.autosaveSaving
+    : activeTab.lastSavedAt && !activeTab.dirty
+      ? `${t.editor.autosaveSavedAt} ${formatClock(activeTab.lastSavedAt, prefs.locale)}`
+      : activeTab.dirty || !activeTab.docId
+        ? t.editor.unsavedChanges
+        : t.editor.autosaveIdle;
 
   return (
     <TooltipProvider>
@@ -425,6 +784,19 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
         <div role="status" aria-live="polite" className="visually-hidden">
           {liveStatus}
         </div>
+
+        {/* Hidden local document importer */}
+        <label htmlFor={fileImportId} className="visually-hidden">
+          {t.sidebar.importFile}
+        </label>
+        <input
+          ref={fileInputRef}
+          id={fileImportId}
+          type="file"
+          accept=".docx,.md,.markdown,.txt"
+          className="visually-hidden"
+          onChange={(e) => void handleImportFile(e)}
+        />
 
         {/* Top Desktop Bar (44px) */}
         <header
@@ -575,7 +947,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
           {showLeftPanel && (
             <nav
               aria-label={t.sidebar.navLabel}
-              className="flex shrink-0 flex-col border-r transition-[width] duration-150"
+              className="flex shrink-0 flex-col border-r"
               style={{
                 width: prefs.leftCollapsed ? "52px" : "248px",
                 backgroundColor: "var(--bg-panel)",
@@ -584,16 +956,28 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
             >
               {prefs.leftCollapsed ? (
                 <div className="flex flex-1 flex-col items-center justify-between py-3">
-                  <Tooltip content={t.sidebar.newDocument} side="right">
-                    <Button
-                      variant="primary"
-                      size="icon"
-                      aria-label={t.sidebar.newDocument}
-                      onClick={startNewDraft}
-                    >
-                      <FilePlus2 size={16} aria-hidden="true" />
-                    </Button>
-                  </Tooltip>
+                  <div className="flex flex-col items-center gap-2">
+                    <Tooltip content={t.sidebar.newDocument} side="right">
+                      <Button
+                        variant="primary"
+                        size="icon"
+                        aria-label={t.sidebar.newDocument}
+                        onClick={openNewTab}
+                      >
+                        <FilePlus2 size={16} aria-hidden="true" />
+                      </Button>
+                    </Tooltip>
+                    <Tooltip content={t.sidebar.importFile} side="right">
+                      <Button
+                        variant="secondary"
+                        size="icon"
+                        aria-label={t.sidebar.importFile}
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        <Upload size={15} aria-hidden="true" />
+                      </Button>
+                    </Tooltip>
+                  </div>
                   <Tooltip content={t.sidebar.settings} side="right">
                     <Button
                       variant="ghost"
@@ -608,17 +992,27 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
               ) : (
                 <>
                   <div
-                    className="space-y-2.5 border-b p-3"
+                    className="space-y-2 border-b p-3"
                     style={{ borderColor: "var(--border-subtle)" }}
                   >
                     <Button
                       variant="primary"
                       size="sm"
                       className="w-full justify-center"
-                      onClick={startNewDraft}
+                      onClick={openNewTab}
                     >
                       <FilePlus2 size={14} aria-hidden="true" />
                       {t.sidebar.newDocument}
+                    </Button>
+
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="w-full justify-center"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Upload size={13} aria-hidden="true" />
+                      {t.sidebar.importFile}
                     </Button>
 
                     <div>
@@ -694,7 +1088,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                     ) : (
                       <ul className="m-0 list-none space-y-1.5 p-0">
                         {documents.map((doc) => {
-                          const isSelected = activeDocId === doc.id;
+                          const isSelected = activeTab.docId === doc.id;
                           return (
                             <li
                               key={doc.id}
@@ -710,7 +1104,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                             >
                               <button
                                 type="button"
-                                onClick={() => selectDocument(doc)}
+                                onClick={() => openDocumentInTab(doc)}
                                 className="min-w-0 flex-1 text-left cursor-pointer bg-transparent border-0 p-0"
                                 style={{ color: "var(--text-primary)" }}
                               >
@@ -756,24 +1150,82 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
             </nav>
           )}
 
-          {/* Center Academic Document Canvas */}
+          {/* Center Academic Tiptap Editor Area */}
           <main
             id="main-editor"
             tabIndex={-1}
-            className="flex min-w-0 flex-1 flex-col overflow-y-auto"
+            className="flex min-w-0 flex-1 flex-col overflow-hidden"
             style={{ backgroundColor: "var(--bg-app)" }}
           >
-            {/* Compact Editor Format / Metadata Bar */}
+            {/* Multi-Document Tabs Strip */}
             <div
-              className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2"
+              role="tablist"
+              aria-label={t.tabsBar.regionLabel}
+              className="flex shrink-0 items-center gap-1 overflow-x-auto border-b px-2 pt-1.5"
+              style={{
+                backgroundColor: "var(--bg-panel)",
+                borderColor: "var(--border-subtle)",
+              }}
+            >
+              {tabs.map((tab) => {
+                const isActive = tab.tabId === activeTab.tabId;
+                const displayTitle = tab.title.trim() || t.tabsBar.untitledTab;
+                return (
+                  <div
+                    key={tab.tabId}
+                    className="flex max-w-52 shrink-0 items-center gap-1 rounded-t-md border border-b-0 px-2.5 py-1 text-xs"
+                    style={{
+                      backgroundColor: isActive ? "var(--bg-surface)" : "var(--bg-subtle)",
+                      borderColor: isActive ? "var(--border-strong)" : "var(--border-subtle)",
+                      color: isActive ? "var(--text-primary)" : "var(--text-secondary)",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => setActiveTabId(tab.tabId)}
+                      className="min-w-0 truncate border-0 bg-transparent p-0 text-left text-xs font-medium cursor-pointer"
+                      style={{ color: "inherit" }}
+                    >
+                      {displayTitle}
+                      {tab.dirty ? " •" : ""}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`${t.tabsBar.closeTabLabel}: ${displayTitle}`}
+                      onClick={() => closeTab(tab.tabId)}
+                      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border-0 bg-transparent p-0 cursor-pointer"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      <X size={12} aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })}
+              <Tooltip content={t.tabsBar.newTabLabel} shortcut="Ctrl+N">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t.tabsBar.newTabLabel}
+                  onClick={openNewTab}
+                >
+                  <Plus size={14} aria-hidden="true" />
+                </Button>
+              </Tooltip>
+            </div>
+
+            {/* Compact Document Metadata & Save/Export Bar */}
+            <div
+              className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2"
               style={{
                 backgroundColor: "var(--bg-surface)",
                 borderColor: "var(--border-subtle)",
               }}
             >
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={activeDocId ? "brand" : "neutral"}>
-                  {activeDocId ? t.workspace.viewingSavedBadge : t.workspace.draftBadge}
+                <Badge variant={activeTab.docId ? "brand" : "neutral"}>
+                  {activeTab.docId ? t.workspace.viewingSavedBadge : t.workspace.draftBadge}
                 </Badge>
 
                 <label htmlFor={langSelectId} className="visually-hidden">
@@ -781,8 +1233,14 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                 </label>
                 <select
                   id={langSelectId}
-                  value={docLanguage}
-                  onChange={(e) => setDocLanguage(e.target.value as AppLocale)}
+                  value={activeTab.language}
+                  onChange={(e) =>
+                    patchActiveTab((tab) => ({
+                      ...tab,
+                      language: e.target.value as AppLocale,
+                      dirty: true,
+                    }))
+                  }
                   className="min-h-8 rounded border px-2 text-xs"
                   style={{
                     backgroundColor: "var(--bg-subtle)",
@@ -799,8 +1257,14 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                 </label>
                 <select
                   id={profileSelectId}
-                  value={profile}
-                  onChange={(e) => setProfile(e.target.value as DocumentProfile)}
+                  value={activeTab.profile}
+                  onChange={(e) =>
+                    patchActiveTab((tab) => ({
+                      ...tab,
+                      profile: e.target.value as DocumentProfile,
+                      dirty: true,
+                    }))
+                  }
                   className="min-h-8 rounded border px-2 text-xs"
                   style={{
                     backgroundColor: "var(--bg-subtle)",
@@ -835,29 +1299,54 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                 </select>
               </div>
 
-              <Button
-                type="submit"
-                form="academic-draft-form"
-                variant="primary"
-                size="sm"
-                disabled={saving}
-              >
-                {saving ? t.workspace.savingButton : t.workspace.saveButton}
-              </Button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="secondary" size="sm">
+                      <Download size={13} aria-hidden="true" />
+                      {t.editor.exportButton}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => void handleExport("docx")}>
+                      {t.editor.exportDocx}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => void handleExport("md")}>
+                      {t.editor.exportMarkdown}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => void handleExport("txt")}>
+                      {t.editor.exportTxt}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => void persistTab(activeTab, { createSnapshot: true })}
+                >
+                  <Save size={13} aria-hidden="true" />
+                  {saving ? t.workspace.savingButton : t.workspace.saveButton}
+                </Button>
+              </div>
             </div>
 
-            {/* Paper-Centered Academic Surface */}
-            <div className="flex-1 px-4 py-6 sm:px-8">
-              <form
-                id="academic-draft-form"
-                onSubmit={(e) => void handleCreateDocument(e)}
-                noValidate
+            {/* Paper-Centered Tiptap Canvas */}
+            <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+              <div
                 className="mx-auto flex max-w-3xl flex-col rounded-lg border p-6 sm:p-8"
                 style={{
                   backgroundColor: "var(--bg-surface)",
                   borderColor: "var(--border-subtle)",
                 }}
               >
+                {editorError && (
+                  <div className="mb-4">
+                    <ErrorAlert title={t.diagnostics.errorTitle} message={editorError} />
+                  </div>
+                )}
+
                 <label htmlFor={titleInputId} className="visually-hidden">
                   {t.workspace.titleLabel}
                 </label>
@@ -865,42 +1354,44 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                   ref={titleInputRef}
                   id={titleInputId}
                   type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  value={activeTab.title}
+                  onChange={(e) => {
+                    setEditorError(null);
+                    patchActiveTab((tab) => ({
+                      ...tab,
+                      title: e.target.value,
+                      dirty: true,
+                    }));
+                  }}
                   placeholder={t.workspace.titlePlaceholder}
                   maxLength={200}
-                  required
-                  aria-invalid={formError ? "true" : undefined}
-                  className={`w-full border-0 border-b bg-transparent pb-3 text-xl font-semibold tracking-tight outline-none ${FONT_CLASS_MAP[prefs.fontProfile]}`}
+                  aria-invalid={editorError ? "true" : undefined}
+                  className={`mb-4 w-full border-0 border-b bg-transparent pb-3 text-2xl font-semibold tracking-tight outline-none ${FONT_CLASS_MAP[prefs.fontProfile]}`}
                   style={{
                     borderColor: "var(--border-subtle)",
                     color: "var(--text-primary)",
                   }}
                 />
 
-                {formError && (
-                  <p
-                    role="alert"
-                    className="mb-0 mt-2.5 text-xs font-medium"
-                    style={{ color: "var(--error-text)" }}
-                  >
-                    {formError}
-                  </p>
-                )}
-
-                <label htmlFor={contentInputId} className="visually-hidden">
-                  {t.workspace.contentLabel}
-                </label>
-                <textarea
-                  id={contentInputId}
-                  rows={14}
-                  value={contentText}
-                  onChange={(e) => setContentText(e.target.value)}
+                <AcademicEditor
+                  documentKey={`${activeTab.tabId}:${activeTab.revision}`}
+                  initialHtml={activeTab.contentHtml}
+                  fontClassName={FONT_CLASS_MAP[prefs.fontProfile]}
                   placeholder={t.workspace.contentPlaceholder}
-                  className={`mt-4 min-h-80 w-full resize-y border-0 bg-transparent text-base leading-8 outline-none ${FONT_CLASS_MAP[prefs.fontProfile]}`}
-                  style={{ color: "var(--text-primary)" }}
+                  findBarOpen={findBarOpen}
+                  onFindBarOpenChange={setFindBarOpen}
+                  onContentChange={({ html, text }) => {
+                    patchActiveTab((tab) => ({
+                      ...tab,
+                      contentHtml: html,
+                      contentText: text,
+                      dirty: true,
+                    }));
+                  }}
+                  onSelectionChange={setSelection}
+                  t={t}
                 />
-              </form>
+              </div>
             </div>
           </main>
 
@@ -925,9 +1416,13 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
               <RightInspectorPanel
                 width={prefs.rightWidth}
                 metrics={liveMetrics}
-                activeDocId={activeDocId}
-                docLanguage={docLanguage}
-                docProfile={profile}
+                selection={selection}
+                activeDocId={activeTab.docId}
+                docLanguage={activeTab.language}
+                docProfile={activeTab.profile}
+                versions={versions}
+                onTakeSnapshot={() => void handleTakeSnapshot()}
+                onRestoreVersion={(versionId) => void handleRestoreVersion(versionId)}
                 diagnostics={diagnostics}
                 loadingDiag={loadingDiag}
                 diagError={diagError}
@@ -974,9 +1469,22 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                 {liveMetrics.paragraphs}
               </strong>
             </span>
+            {selection.words > 0 && (
+              <span
+                className="rounded px-1.5 py-0.2 font-medium"
+                style={{
+                  backgroundColor: "var(--bg-accent-soft)",
+                  color: "var(--text-accent)",
+                }}
+              >
+                {t.statusBar.selectedPrefix}:{" "}
+                <span className="tabular-nums">{selection.words}</span>
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-3">
+            <span className="hidden md:inline tabular-nums">{saveIndicatorText}</span>
             <span className="hidden sm:inline">{runtimeShort}</span>
             <span
               className="inline-flex items-center gap-1 font-medium"

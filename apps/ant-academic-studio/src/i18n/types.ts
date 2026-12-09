@@ -34,6 +34,7 @@ export interface TranslationCatalog {
   sidebar: {
     navLabel: string;
     newDocument: string;
+    importFile: string;
     recentDocuments: string;
     settings: string;
     searchLabel: string;
@@ -46,6 +47,51 @@ export interface TranslationCatalog {
     deleteDocument: string;
     wordsUnit: string;
   };
+  tabsBar: {
+    regionLabel: string;
+    newTabLabel: string;
+    closeTabLabel: string;
+    untitledTab: string;
+  };
+  editor: {
+    toolbarLabel: string;
+    undo: string;
+    redo: string;
+    heading1: string;
+    heading2: string;
+    heading3: string;
+    bold: string;
+    italic: string;
+    underline: string;
+    superscript: string;
+    subscript: string;
+    bulletList: string;
+    orderedList: string;
+    blockquote: string;
+    findReplace: string;
+    findShort: string;
+    findLabel: string;
+    findPlaceholder: string;
+    replaceLabel: string;
+    replacePlaceholder: string;
+    prevMatch: string;
+    nextMatch: string;
+    replaceOne: string;
+    replaceAll: string;
+    exportButton: string;
+    exportDocx: string;
+    exportMarkdown: string;
+    exportTxt: string;
+    snapshotButton: string;
+    autosaveIdle: string;
+    autosaveSaving: string;
+    autosaveSavedAt: string;
+    unsavedChanges: string;
+    importSuccess: string;
+    exportSuccess: string;
+    snapshotSuccess: string;
+    restoreSuccess: string;
+  };
   commandPalette: {
     title: string;
     description: string;
@@ -54,6 +100,11 @@ export interface TranslationCatalog {
     emptyResult: string;
     commands: {
       newDocument: string;
+      saveDocument: string;
+      openFind: string;
+      importDocument: string;
+      exportDocx: string;
+      exportMarkdown: string;
       themeEmerald: string;
       themeObsidian: string;
       themePaper: string;
@@ -91,14 +142,30 @@ export interface TranslationCatalog {
     resizeHandleLabel: string;
     tabs: {
       stats: string;
+      history: string;
       system: string;
       design: string;
     };
     statsHeading: string;
+    selectionHeading: string;
+    selectionNone: string;
+    selectionWordsLabel: string;
     docMetaHeading: string;
     stateLabel: string;
     activeModeNew: string;
     activeModeSaved: string;
+    historyHeading: string;
+    historySaveNow: string;
+    historyEmptyTitle: string;
+    historyEmptyDesc: string;
+    historyNeedSaveDesc: string;
+    historyRestore: string;
+    historyTriggers: {
+      manual: string;
+      autosave: string;
+      import: string;
+      before_restore: string;
+    };
     designHeading: string;
     designDisclaimer: string;
     signalSamples: {
@@ -160,5 +227,6 @@ export interface TranslationCatalog {
   };
   statusBar: {
     localBadge: string;
+    selectedPrefix: string;
   };
 }

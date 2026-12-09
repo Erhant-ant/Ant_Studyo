@@ -23,11 +23,12 @@ describe("IPC Zod schemas and BrowserPreviewWorkspaceClient", () => {
     ).toBe(false);
   });
 
-  it("supports create, Turkish case-insensitive search, and delete roundtrips", async () => {
+  it("supports create, update, Turkish search, non-destructive version restore, and delete", async () => {
     const client = new BrowserPreviewWorkspaceClient();
     const diag = await client.getAppDiagnostics();
 
     expect(diag.runtime).toBe("browser-preview");
+    expect(diag.database.schemaVersion).toBe(2);
     expect(diag.security.localOnly).toBe(true);
     expect(diag.security.telemetryEnabled).toBe(false);
 
@@ -36,9 +37,34 @@ describe("IPC Zod schemas and BrowserPreviewWorkspaceClient", () => {
       language: "tr-TR",
       profile: "thesis",
       contentText: "Korelasyon katsayısı r = 0.61 olarak hesaplanmıştır.",
+      contentHtml: "<p>Korelasyon katsayısı r = 0.61 olarak hesaplanmıştır.</p>",
     });
 
     expect(created.wordCount).toBeGreaterThanOrEqual(6);
+
+    const v1 = await client.saveDocumentVersion({
+      documentId: created.id,
+      contentText: created.contentText,
+      contentHtml: created.contentHtml,
+      triggerReason: "manual",
+    });
+
+    const updated = await client.updateDocument({
+      id: created.id,
+      title: created.title,
+      language: created.language,
+      profile: created.profile,
+      contentText: "Regresyon modeli güncellenmiştir.",
+      contentHtml: "<p>Regresyon modeli güncellenmiştir.</p>",
+    });
+    expect(updated.contentText).toBe("Regresyon modeli güncellenmiştir.");
+
+    const restored = await client.restoreDocumentVersion(created.id, v1.id);
+    expect(restored.contentText).toContain("Korelasyon katsayısı");
+
+    const history = await client.listDocumentVersions(created.id);
+    expect(history).toHaveLength(2);
+    expect(history.some((v) => v.triggerReason === "before_restore")).toBe(true);
 
     const hits = await client.searchDocuments("istatistiksel");
     expect(hits).toHaveLength(1);

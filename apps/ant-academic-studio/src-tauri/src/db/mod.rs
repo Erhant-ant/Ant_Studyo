@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 1;
+pub const CURRENT_SCHEMA_VERSION: i64 = 2;
 
 #[derive(Clone)]
 pub struct Database {
@@ -33,9 +33,22 @@ pub struct DocumentSummary {
     pub language: String,
     pub profile: String,
     pub content_text: String,
+    pub content_html: String,
     pub word_count: i64,
     pub created_at: String,
     pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentVersion {
+    pub id: String,
+    pub document_id: String,
+    pub content_text: String,
+    pub content_html: String,
+    pub word_count: i64,
+    pub trigger_reason: String,
+    pub created_at: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -45,6 +58,64 @@ pub struct CreateDocumentInput {
     pub language: String,
     pub profile: String,
     pub content_text: String,
+    #[serde(default)]
+    pub content_html: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateDocumentInput {
+    pub id: String,
+    pub title: String,
+    pub language: String,
+    pub profile: String,
+    pub content_text: String,
+    #[serde(default)]
+    pub content_html: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveVersionInput {
+    pub document_id: String,
+    pub content_text: String,
+    #[serde(default)]
+    pub content_html: String,
+    pub trigger_reason: String,
+}
+
+fn validate_metadata(title: &str, language: &str, profile: &str) -> Result<String, AppError> {
+    let trimmed = title.trim();
+    if trimmed.is_empty() {
+        return Err(AppError::Validation(
+            "Document title cannot be empty".to_string(),
+        ));
+    }
+    if trimmed.chars().count() > 200 {
+        return Err(AppError::Validation(
+            "Document title exceeds 200 character limit".to_string(),
+        ));
+    }
+    if !matches!(language, "tr-TR" | "en-US") {
+        return Err(AppError::Validation(
+            "Unsupported language code (allowed: tr-TR, en-US)".to_string(),
+        ));
+    }
+    if !matches!(profile, "article" | "thesis" | "proposal") {
+        return Err(AppError::Validation(
+            "Unsupported profile (allowed: article, thesis, proposal)".to_string(),
+        ));
+    }
+    Ok(trimmed.to_string())
+}
+
+fn validate_trigger_reason(reason: &str) -> Result<(), AppError> {
+    if !matches!(reason, "manual" | "autosave" | "import" | "before_restore") {
+        return Err(AppError::Validation(
+            "Unsupported version trigger reason".to_string(),
+        ));
+    }
+    Ok(())
 }
 
 impl Database {
@@ -183,6 +254,25 @@ impl Database {
             let now = Utc::now().to_rfc3339();
             conn.execute(
                 "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+                params![1_i64, now],
+            )?;
+        }
+
+        if existing_version < 2 {
+            conn.execute_batch(
+                "
+                BEGIN IMMEDIATE;
+                ALTER TABLE documents ADD COLUMN content_html TEXT NOT NULL DEFAULT '';
+                ALTER TABLE document_versions ADD COLUMN content_html TEXT NOT NULL DEFAULT '';
+                CREATE INDEX IF NOT EXISTS idx_document_versions_doc_created
+                    ON document_versions(document_id, created_at DESC);
+                COMMIT;
+                ",
+            )?;
+
+            let now = Utc::now().to_rfc3339();
+            conn.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
                 params![CURRENT_SCHEMA_VERSION, now],
             )?;
         }
@@ -219,34 +309,7 @@ impl Database {
     }
 
     pub fn create_document(&self, input: CreateDocumentInput) -> Result<DocumentSummary, AppError> {
-        let title = input.title.trim();
-        if title.is_empty() {
-            return Err(AppError::Validation(
-                "Document title cannot be empty".to_string(),
-            ));
-        }
-        if title.chars().count() > 200 {
-            return Err(AppError::Validation(
-                "Document title exceeds 200 character limit".to_string(),
-            ));
-        }
-        let language = match input.language.as_str() {
-            "tr-TR" | "en-US" => input.language,
-            _ => {
-                return Err(AppError::Validation(
-                    "Unsupported language code (allowed: tr-TR, en-US)".to_string(),
-                ));
-            }
-        };
-        let profile = match input.profile.as_str() {
-            "article" | "thesis" | "proposal" => input.profile,
-            _ => {
-                return Err(AppError::Validation(
-                    "Unsupported profile (allowed: article, thesis, proposal)".to_string(),
-                ));
-            }
-        };
-
+        let title = validate_metadata(&input.title, &input.language, &input.profile)?;
         let metrics = analyze_metrics(&input.content_text);
         let word_count = metrics.words as i64;
         let id = Uuid::new_v4().to_string();
@@ -254,14 +317,15 @@ impl Database {
 
         let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
         conn.execute(
-            "INSERT INTO documents (id, title, language, profile, content_text, word_count, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            "INSERT INTO documents (id, title, language, profile, content_text, content_html, word_count, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 id,
                 title,
-                language,
-                profile,
+                input.language,
+                input.profile,
                 input.content_text,
+                input.content_html,
                 word_count,
                 now,
                 now
@@ -270,12 +334,62 @@ impl Database {
 
         Ok(DocumentSummary {
             id,
-            title: title.to_string(),
-            language,
-            profile,
+            title,
+            language: input.language,
+            profile: input.profile,
             content_text: input.content_text,
+            content_html: input.content_html,
             word_count,
             created_at: now.clone(),
+            updated_at: now,
+        })
+    }
+
+    pub fn update_document(&self, input: UpdateDocumentInput) -> Result<DocumentSummary, AppError> {
+        let title = validate_metadata(&input.title, &input.language, &input.profile)?;
+        let metrics = analyze_metrics(&input.content_text);
+        let word_count = metrics.words as i64;
+        let now = Utc::now().to_rfc3339();
+
+        let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        let affected = conn.execute(
+            "UPDATE documents
+             SET title = ?1, language = ?2, profile = ?3, content_text = ?4, content_html = ?5, word_count = ?6, updated_at = ?7
+             WHERE id = ?8",
+            params![
+                title,
+                input.language,
+                input.profile,
+                input.content_text,
+                input.content_html,
+                word_count,
+                now,
+                input.id
+            ],
+        )?;
+
+        if affected == 0 {
+            return Err(AppError::NotFound(format!(
+                "Document not found: {}",
+                input.id
+            )));
+        }
+
+        let created_at: String = conn.query_row(
+            "SELECT created_at FROM documents WHERE id = ?1",
+            params![input.id],
+            |row| row.get(0),
+        )?;
+
+        Ok(DocumentSummary {
+            id: input.id,
+            title,
+            language: input.language,
+            profile: input.profile,
+            content_text: input.content_text,
+            content_html: input.content_html,
+            word_count,
+            created_at,
             updated_at: now,
         })
     }
@@ -283,7 +397,7 @@ impl Database {
     pub fn list_documents(&self) -> Result<Vec<DocumentSummary>, AppError> {
         let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
         let mut stmt = conn.prepare(
-            "SELECT id, title, language, profile, content_text, word_count, created_at, updated_at
+            "SELECT id, title, language, profile, content_text, content_html, word_count, created_at, updated_at
              FROM documents
              ORDER BY updated_at DESC, rowid DESC",
         )?;
@@ -295,9 +409,10 @@ impl Database {
                 language: row.get(2)?,
                 profile: row.get(3)?,
                 content_text: row.get(4)?,
-                word_count: row.get(5)?,
-                created_at: row.get(6)?,
-                updated_at: row.get(7)?,
+                content_html: row.get(5)?,
+                word_count: row.get(6)?,
+                created_at: row.get(7)?,
+                updated_at: row.get(8)?,
             })
         })?;
 
@@ -316,7 +431,7 @@ impl Database {
 
         let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
         let mut stmt = conn.prepare(
-            "SELECT d.id, d.title, d.language, d.profile, d.content_text, d.word_count, d.created_at, d.updated_at
+            "SELECT d.id, d.title, d.language, d.profile, d.content_text, d.content_html, d.word_count, d.created_at, d.updated_at
              FROM documents d
              INNER JOIN documents_fts fts ON d.rowid = fts.rowid
              WHERE documents_fts MATCH ?1
@@ -330,9 +445,10 @@ impl Database {
                 language: row.get(2)?,
                 profile: row.get(3)?,
                 content_text: row.get(4)?,
-                word_count: row.get(5)?,
-                created_at: row.get(6)?,
-                updated_at: row.get(7)?,
+                content_html: row.get(5)?,
+                word_count: row.get(6)?,
+                created_at: row.get(7)?,
+                updated_at: row.get(8)?,
             })
         })?;
 
@@ -350,6 +466,157 @@ impl Database {
             return Err(AppError::NotFound(format!("Document not found: {id}")));
         }
         Ok(true)
+    }
+
+    pub fn save_document_version(
+        &self,
+        input: SaveVersionInput,
+    ) -> Result<DocumentVersion, AppError> {
+        validate_trigger_reason(&input.trigger_reason)?;
+        let metrics = analyze_metrics(&input.content_text);
+        let word_count = metrics.words as i64;
+        let id = Uuid::new_v4().to_string();
+        let now = Utc::now().to_rfc3339();
+
+        let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        let exists: bool = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM documents WHERE id = ?1)",
+            params![input.document_id],
+            |row| row.get(0),
+        )?;
+        if !exists {
+            return Err(AppError::NotFound(format!(
+                "Document not found: {}",
+                input.document_id
+            )));
+        }
+
+        conn.execute(
+            "INSERT INTO document_versions (id, document_id, content_text, content_html, word_count, trigger_reason, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                id,
+                input.document_id,
+                input.content_text,
+                input.content_html,
+                word_count,
+                input.trigger_reason,
+                now
+            ],
+        )?;
+
+        Ok(DocumentVersion {
+            id,
+            document_id: input.document_id,
+            content_text: input.content_text,
+            content_html: input.content_html,
+            word_count,
+            trigger_reason: input.trigger_reason,
+            created_at: now,
+        })
+    }
+
+    pub fn list_document_versions(&self, document_id: &str) -> Result<Vec<DocumentVersion>, AppError> {
+        let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        let mut stmt = conn.prepare(
+            "SELECT id, document_id, content_text, content_html, word_count, trigger_reason, created_at
+             FROM document_versions
+             WHERE document_id = ?1
+             ORDER BY created_at DESC, rowid DESC
+             LIMIT 100",
+        )?;
+
+        let rows = stmt.query_map(params![document_id], |row| {
+            Ok(DocumentVersion {
+                id: row.get(0)?,
+                document_id: row.get(1)?,
+                content_text: row.get(2)?,
+                content_html: row.get(3)?,
+                word_count: row.get(4)?,
+                trigger_reason: row.get(5)?,
+                created_at: row.get(6)?,
+            })
+        })?;
+
+        let mut versions = Vec::new();
+        for item in rows {
+            versions.push(item?);
+        }
+        Ok(versions)
+    }
+
+    pub fn restore_document_version(
+        &self,
+        document_id: &str,
+        version_id: &str,
+    ) -> Result<DocumentSummary, AppError> {
+        let mut conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        let tx = conn.transaction()?;
+
+        let (curr_title, curr_lang, curr_profile, curr_text, curr_html, curr_words, created_at): (
+            String,
+            String,
+            String,
+            String,
+            String,
+            i64,
+            String,
+        ) = tx
+            .query_row(
+                "SELECT title, language, profile, content_text, content_html, word_count, created_at
+                 FROM documents WHERE id = ?1",
+                params![document_id],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                        row.get(5)?,
+                        row.get(6)?,
+                    ))
+                },
+            )
+            .map_err(|_| AppError::NotFound(format!("Document not found: {document_id}")))?;
+
+        let (target_text, target_html, target_words): (String, String, i64) = tx
+            .query_row(
+                "SELECT content_text, content_html, word_count
+                 FROM document_versions WHERE id = ?1 AND document_id = ?2",
+                params![version_id, document_id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .map_err(|_| AppError::NotFound(format!("Version not found: {version_id}")))?;
+
+        let now = Utc::now().to_rfc3339();
+        let backup_id = Uuid::new_v4().to_string();
+        tx.execute(
+            "INSERT INTO document_versions (id, document_id, content_text, content_html, word_count, trigger_reason, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, 'before_restore', ?6)",
+            params![backup_id, document_id, curr_text, curr_html, curr_words, now],
+        )?;
+
+        tx.execute(
+            "UPDATE documents
+             SET content_text = ?1, content_html = ?2, word_count = ?3, updated_at = ?4
+             WHERE id = ?5",
+            params![target_text, target_html, target_words, now, document_id],
+        )?;
+
+        tx.commit()?;
+
+        Ok(DocumentSummary {
+            id: document_id.to_string(),
+            title: curr_title,
+            language: curr_lang,
+            profile: curr_profile,
+            content_text: target_text,
+            content_html: target_html,
+            word_count: target_words,
+            created_at,
+            updated_at: now,
+        })
     }
 }
 
@@ -377,16 +644,54 @@ mod tests {
                 profile: "thesis".to_string(),
                 content_text: "İstatistiksel korelasyon analizi (r = 0.42, p < 0.05) yapılmıştır."
                     .to_string(),
+                content_html: "<p>İstatistiksel korelasyon analizi (r = 0.42, p &lt; 0.05) yapılmıştır.</p>"
+                    .to_string(),
             })
             .expect("create");
 
         assert!(created.word_count >= 7);
 
-        let fts_hits = db
-            .search_documents_fts("korelasyon")
-            .expect("fts search");
+        let fts_hits = db.search_documents_fts("korelasyon").expect("fts search");
         assert_eq!(fts_hits.len(), 1);
         assert_eq!(fts_hits[0].id, created.id);
+
+        // Update document and verify FTS5 trigger reflects new text
+        let updated = db
+            .update_document(UpdateDocumentInput {
+                id: created.id.clone(),
+                title: created.title.clone(),
+                language: "tr-TR".to_string(),
+                profile: "thesis".to_string(),
+                content_text: "Regresyon modeli güncellenmiştir (R2 = 0.71).".to_string(),
+                content_html: "<p>Regresyon modeli güncellenmiştir (R<sup>2</sup> = 0.71).</p>"
+                    .to_string(),
+            })
+            .expect("update");
+        assert!(updated.content_html.contains("<sup>2</sup>"));
+        assert_eq!(db.search_documents_fts("regresyon").expect("fts").len(), 1);
+        assert_eq!(
+            db.search_documents_fts("korelasyon").expect("old gone").len(),
+            0
+        );
+
+        // Save versions and verify non-destructive restore creates `before_restore` backup
+        let v1 = db
+            .save_document_version(SaveVersionInput {
+                document_id: created.id.clone(),
+                content_text: "İlk sürüm metni.".to_string(),
+                content_html: "<p>İlk sürüm metni.</p>".to_string(),
+                trigger_reason: "manual".to_string(),
+            })
+            .expect("save v1");
+
+        let restored = db
+            .restore_document_version(&created.id, &v1.id)
+            .expect("restore");
+        assert_eq!(restored.content_text, "İlk sürüm metni.");
+
+        let versions = db.list_document_versions(&created.id).expect("versions");
+        assert_eq!(versions.len(), 2);
+        assert!(versions.iter().any(|v| v.trigger_reason == "before_restore"));
 
         // SQL injection & malformed FTS operators must never crash or drop tables.
         let safe_hits = db
@@ -394,11 +699,55 @@ mod tests {
             .expect("safe fts");
         assert!(safe_hits.is_empty());
 
-        let remaining = db.list_documents().expect("list");
-        assert_eq!(remaining.len(), 1);
-
         assert!(db.delete_document(&created.id).expect("delete"));
         assert_eq!(db.list_documents().expect("list after delete").len(), 0);
+    }
+
+    #[test]
+    fn migrates_v1_database_to_v2_without_data_loss() {
+        let dir = tempdir().expect("tempdir");
+        let db_path = dir.path().join("legacy_v1.sqlite3");
+
+        // Simulate an existing Phase 1 v1 SQLite database
+        {
+            let conn = Connection::open(&db_path).expect("raw open");
+            conn.execute_batch(
+                "
+                CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
+                INSERT INTO schema_migrations (version, applied_at) VALUES (1, '2026-12-09T12:00:00Z');
+                CREATE TABLE documents (
+                    rowid INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id TEXT NOT NULL UNIQUE,
+                    title TEXT NOT NULL,
+                    language TEXT NOT NULL DEFAULT 'tr-TR',
+                    profile TEXT NOT NULL DEFAULT 'article',
+                    content_text TEXT NOT NULL DEFAULT '',
+                    word_count INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE document_versions (
+                    id TEXT PRIMARY KEY,
+                    document_id TEXT NOT NULL,
+                    content_text TEXT NOT NULL,
+                    word_count INTEGER NOT NULL DEFAULT 0,
+                    trigger_reason TEXT NOT NULL DEFAULT 'manual',
+                    created_at TEXT NOT NULL
+                );
+                INSERT INTO documents (id, title, language, profile, content_text, word_count, created_at, updated_at)
+                VALUES ('doc-v1', 'Eski Tez Taslağı', 'tr-TR', 'thesis', 'Eski içerik', 2, '2026-12-09T12:00:00Z', '2026-12-09T12:00:00Z');
+                ",
+            )
+            .expect("seed v1");
+        }
+
+        let migrated = Database::open_file(&db_path).expect("migrate v1 -> v2");
+        let health = migrated.health_check().expect("health");
+        assert_eq!(health.schema_version, 2);
+        let docs = migrated.list_documents().expect("docs");
+        assert_eq!(docs.len(), 1);
+        assert_eq!(docs[0].title, "Eski Tez Taslağı");
+        assert_eq!(docs[0].content_html, "");
     }
 
     #[test]
@@ -410,6 +759,7 @@ mod tests {
                 language: "tr-TR".to_string(),
                 profile: "article".to_string(),
                 content_text: "Test".to_string(),
+                content_html: String::new(),
             })
             .is_err());
 
@@ -419,6 +769,7 @@ mod tests {
                 language: "xx-XX".to_string(),
                 profile: "article".to_string(),
                 content_text: "Test".to_string(),
+                content_html: String::new(),
             })
             .is_err());
     }

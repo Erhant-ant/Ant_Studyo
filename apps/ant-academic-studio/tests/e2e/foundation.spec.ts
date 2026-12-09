@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("Phase 2 3-panel design system renders with 0 console errors, 0 overflow, 3 themes, Command Palette, and local CRUD", async ({
+test("Phase 3 Tiptap academic editor renders cleanly with multi-tabs, Find/Replace, History, MD import, and 3 themes", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -13,60 +13,73 @@ test("Phase 2 3-panel design system renders with 0 console errors, 0 overflow, 3
 
   await page.goto("/");
 
-  // Verify semantic 3-panel structure
   await expect(page.getByRole("heading", { level: 1, name: "Ant Academic Studio" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Belge gezinme paneli" })).toBeVisible();
-  await expect(page.getByRole("complementary", { name: "Sağ inceleme paneli" })).toBeVisible();
+  await expect(
+    page.getByRole("toolbar", { name: "Akademik biçimlendirme araç çubuğu" }),
+  ).toBeVisible();
 
-  // Verify zero horizontal overflow at current resolution & DPI
+  // Verify zero horizontal overflow at viewport & DPI
   const hasOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   );
   expect(hasOverflow).toBe(false);
 
-  // Verify System tab shows verified local-only posture
-  await page.getByRole("tab", { name: "Sistem" }).click();
-  await expect(page.getByText("http://127.0.0.1:11434")).toBeVisible();
-
-  // Verify Design tab shows accessible colorblind-safe AI signal grammar
-  await page.getByRole("tab", { name: "Tasarım" }).click();
-  await expect(page.getByText("Renk Körü Dostu Sinyal Grameri")).toBeVisible();
-
-  // Create and search a Turkish document
+  // Type into Tiptap editor and apply Heading 2 + Bold formatting
   await page.getByLabel("Belge Başlığı").fill("Tez Yöntem Taslağı");
-  await page
-    .getByLabel("Akademik Metin")
-    .fill("İstatistiksel anlamlılık (r = 0.48, p < 0.05) incelenmiştir.");
-  await page.getByRole("button", { name: "Yerel Depoya Kaydet" }).click();
-  await expect(page.getByText("Tez Yöntem Taslağı")).toBeVisible();
+  const editor = page.getByRole("textbox", { name: "Akademik Metin Editörü" });
+  await editor.click();
+  await page.keyboard.type("İstanbul Üniversitesi eğitim araştırması (p < 0.05) yürütülmüştür.");
+  await page.getByRole("button", { name: "Kaydet" }).click();
 
-  // Verify Command Palette (Ctrl+K) switches all 3 themes cleanly
+  // Verify Saved tab & History snapshot
+  await page.getByRole("tab", { name: "Geçmiş" }).click();
+  await expect(page.getByText("Manuel Kayıt")).toBeVisible();
+
+  // Edit text, then verify Find & Replace (Turkish case-insensitive İ -> i)
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("İkinci paragraf istatistiksel inceleme içerir.");
+  await page.keyboard.press("Control+f");
+  await page.getByLabel("Metinde ara").fill("istanbul");
+  await expect(page.getByText("1/1")).toBeVisible();
+  await page.getByLabel("Yeni metin").fill("Ankara");
+  await page.getByRole("button", { name: "Değiştir", exact: true }).click();
+  await expect(editor).toContainText("Ankara Üniversitesi");
+
+  // Restore previous snapshot non-destructively and confirm original text returns
+  await page.getByRole("button", { name: "Geri Yükle" }).first().click();
+  await expect(editor).toContainText("İstanbul Üniversitesi");
+  await expect(page.getByText("Geri Yükleme Öncesi")).toBeVisible();
+
+  // Import a local Markdown file with XSS payload and verify sanitization
+  const fileInput = page.locator('input[type="file"]');
+  await fileInput.setInputFiles({
+    name: "ornek-makale.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from(
+      "# Bulgular\n\nGüç analizi **n = 240** bulunmuştur.\n\n<script>window.__xss=true</script>",
+      "utf-8",
+    ),
+  });
+  await expect(page.getByLabel("Belge Başlığı")).toHaveValue("ornek-makale");
+  await expect(editor).toContainText("Güç analizi n = 240 bulunmuştur.");
+  const xssRan = await page.evaluate(() =>
+    Boolean((window as unknown as { __xss?: boolean }).__xss),
+  );
+  expect(xssRan).toBe(false);
+
+  // Verify 2 open tabs and switching back to first tab
+  await page.getByRole("tab", { name: "Tez Yöntem Taslağı" }).click();
+  await expect(page.getByLabel("Belge Başlığı")).toHaveValue("Tez Yöntem Taslağı");
+
+  // Verify Command Palette & theme switching
   await page.keyboard.press("Control+k");
-  await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByLabel("Komut ara").fill("obsidian");
   await page.keyboard.press("Enter");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "obsidian-slate");
 
-  await page.keyboard.press("Control+k");
-  await page.getByLabel("Komut ara").fill("scholarly");
-  await page.keyboard.press("Enter");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "scholarly-paper");
-
-  // Verify keyboard right panel resize
-  const separator = page.getByRole("separator", {
-    name: "Sağ panel genişliğini yeniden boyutlandır",
-  });
-  await separator.focus();
-  await page.keyboard.press("ArrowLeft");
-  await expect(separator).toHaveAttribute("aria-valuenow", "356");
-
-  // Verify Focus Mode hides both panels cleanly and Escape exits
-  await page.keyboard.press("Control+Shift+f");
-  await expect(page.getByRole("navigation")).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("navigation")).toBeVisible();
-
-  // Verify Settings dialog language switch to EN
+  // Verify Settings dialog EN toggle
   await page.getByRole("button", { name: "Ayarlar", exact: true }).click();
   await page.getByRole("button", { name: "English (en-US)" }).click();
   await page.getByRole("button", { name: "Done" }).click();

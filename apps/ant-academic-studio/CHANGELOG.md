@@ -2,6 +2,20 @@
 
 Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimini ve [Semantic Versioning](https://semver.org/) ilkelerini izler.
 
+## [Unreleased] — Aşama 3 (2026-12-09)
+
+### Eklendi
+- **Akademik Editör (`WP-3.1`–`WP-3.6`):**
+  - **SQLite `v2` Göçü & Sürüm Geçmişi (`src-tauri/src/db/mod.rs`, `commands/mod.rs`):** Mevcut `v1` veritabanlarını veri kaybı olmadan `v2`'ye yükselten `content_html` sütunu, `update_document`, `save_document_version`, `list_document_versions` ve geri yükleme öncesinde otomatik `before_restore` yedeği alan işlemsel `restore_document_version` komutları.
+  - **Tiptap v3 Akademik Editör (`src/editor/AcademicEditor.tsx`, `findReplace.ts`):** Yalnız MIT lisanslı `@tiptap/core`, `@tiptap/pm`, `@tiptap/react`, `@tiptap/starter-kit`, `placeholder`, `subscript`, `superscript` ile erişilebilir akademik araç çubuğu (H1–H3, kalın, italik, altı çizili, üst/alt simge, madde/numaralı liste, alıntı, geri al/yinele) ve canlı metin seçimi metrikleri.
+  - **Türkçe-Duyarlı Bul & Değiştir:** `Ctrl+F` / `Ctrl+H` ile açılan, Türkçe `İ↔i` / `I↔ı` harf katlamasını doğru işleyen iki satırlı kompakt Bul ve Değiştir çubuğu.
+  - **Çoklu Sekme, Otomatik Kaydetme & `Geçmiş` Sekmesi (`src/App.tsx`, `RightInspectorPanel.tsx`):** Çoklu belge sekmeleri (`Ctrl+N`, kirli `•` göstergesi), kayıtlı belgeler için 1,5 sn debounced otomatik kaydetme, `Ctrl+S` anlık sürüm kaydı ve sağ inceleme panelinde yıkıcı olmayan `Geri Yükle` destekli yerel sürüm geçmişi.
+  - **Güvenli Yerel İçe/Dışa Aktarım (`src/core/documentSecurity.ts`, `documentCodec.ts`):** `.docx`, `.md` ve `.txt` yerel içe/dışa aktarımı; ayrıştırma öncesinde 25 MB arşiv, 500 girdi, 50 MB açılmış boyut, 100× sıkıştırma oranı (ZIP bombası), path traversal ve XML `<!DOCTYPE`/`<!ENTITY` (XXE) koruması; native Sanitizer API + `DOMPurify` XSS beyaz liste temizliği; Windows yasaklı aygıt adı arındırması ve başlangıç paketini %33 küçülten dinamik (`lazy`) DOCX kodek yüklemesi.
+
+### Düzeltildi
+- `DOMPurify` yapılandırmasında `KEEP_CONTENT: false` kaynaklı izinli etiket içi metin silinmesi giderilerek `KEEP_CONTENT: true` + açık `FORBID_TAGS`/`FORBID_CONTENTS` ile güvenli HTML temizliği sağlandı.
+- Bul & Değiştir çubuğu iki satırlı esnek düzene alınarak `1366×768` çözünürlükte yer tutucu metin kırpılması ve kapatma butonunun alt satıra kayması giderildi.
+
 ## [Unreleased] — Aşama 2 (2026-12-09)
 
 ### Eklendi

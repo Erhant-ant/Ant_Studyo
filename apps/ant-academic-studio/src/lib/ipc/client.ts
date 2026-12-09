@@ -10,8 +10,15 @@ import {
   DocumentListSchema,
   type DocumentSummary,
   DocumentSummarySchema,
+  type DocumentVersion,
+  DocumentVersionListSchema,
+  DocumentVersionSchema,
+  type SaveVersionInput,
+  SaveVersionInputSchema,
   type TextMetrics,
   TextMetricsSchema,
+  type UpdateDocumentInput,
+  UpdateDocumentInputSchema,
 } from "./schemas";
 
 export interface WorkspaceClient {
@@ -19,13 +26,23 @@ export interface WorkspaceClient {
   getAppDiagnostics(): Promise<AppDiagnostics>;
   listDocuments(): Promise<DocumentSummary[]>;
   createDocument(input: CreateDocumentInput): Promise<DocumentSummary>;
+  updateDocument(input: UpdateDocumentInput): Promise<DocumentSummary>;
   searchDocuments(query: string): Promise<DocumentSummary[]>;
   deleteDocument(id: string): Promise<boolean>;
+  saveDocumentVersion(input: SaveVersionInput): Promise<DocumentVersion>;
+  listDocumentVersions(documentId: string): Promise<DocumentVersion[]>;
+  restoreDocumentVersion(documentId: string, versionId: string): Promise<DocumentSummary>;
   analyzeTextMetrics(text: string): Promise<TextMetrics>;
 }
 
 export function isTauriDesktop(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+function makeUuid(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `id-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
 class TauriWorkspaceClient implements WorkspaceClient {
@@ -49,6 +66,12 @@ class TauriWorkspaceClient implements WorkspaceClient {
     return DocumentSummarySchema.parse(raw);
   }
 
+  async updateDocument(input: UpdateDocumentInput): Promise<DocumentSummary> {
+    const validated = UpdateDocumentInputSchema.parse(input);
+    const raw = await invoke<unknown>("update_document", { input: validated });
+    return DocumentSummarySchema.parse(raw);
+  }
+
   async searchDocuments(query: string): Promise<DocumentSummary[]> {
     const raw = await invoke<unknown>("search_documents", { query });
     return DocumentListSchema.parse(raw);
@@ -59,19 +82,31 @@ class TauriWorkspaceClient implements WorkspaceClient {
     return Boolean(raw);
   }
 
+  async saveDocumentVersion(input: SaveVersionInput): Promise<DocumentVersion> {
+    const validated = SaveVersionInputSchema.parse(input);
+    const raw = await invoke<unknown>("save_document_version", { input: validated });
+    return DocumentVersionSchema.parse(raw);
+  }
+
+  async listDocumentVersions(documentId: string): Promise<DocumentVersion[]> {
+    const raw = await invoke<unknown>("list_document_versions", { documentId });
+    return DocumentVersionListSchema.parse(raw);
+  }
+
+  async restoreDocumentVersion(documentId: string, versionId: string): Promise<DocumentSummary> {
+    const raw = await invoke<unknown>("restore_document_version", { documentId, versionId });
+    return DocumentSummarySchema.parse(raw);
+  }
+
   async analyzeTextMetrics(text: string): Promise<TextMetrics> {
     const raw = await invoke<unknown>("analyze_text_metrics", { text });
     return TextMetricsSchema.parse(raw);
   }
 }
 
-/**
- * Explicit in-memory preview adapter used only when running outside Tauri WebView2
- * (e.g., `vite preview`, Vitest, or Playwright browser checks). Never claims to be
- * native SQLite — reports `runtime: "browser-preview"` transparently.
- */
 export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
   private docs: DocumentSummary[] = [];
+  private versions = new Map<string, DocumentVersion[]>();
 
   isDesktopRuntime(): boolean {
     return false;
@@ -81,7 +116,7 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
     return AppDiagnosticsSchema.parse({
       appName: BRAND.name,
       appVersion: BRAND.version,
-      phase: "Phase 1 — Foundation",
+      phase: "Phase 3 — Academic Editor",
       runtime: "browser-preview",
       platform: "web",
       arch: "browser",
@@ -89,7 +124,7 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
         ready: true,
         sqliteVersion: "in-memory-preview",
         fts5Enabled: true,
-        schemaVersion: 1,
+        schemaVersion: 2,
         documentCount: this.docs.length,
       },
       security: {
@@ -111,20 +146,39 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
     const metrics = computeTextMetrics(validated.contentText);
     const now = new Date().toISOString();
     const record: DocumentSummary = DocumentSummarySchema.parse({
-      id:
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID()
-          : `doc-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      id: makeUuid(),
       title: validated.title,
       language: validated.language,
       profile: validated.profile,
       contentText: validated.contentText,
+      contentHtml: validated.contentHtml,
       wordCount: metrics.words,
       createdAt: now,
       updatedAt: now,
     });
     this.docs = [record, ...this.docs];
     return record;
+  }
+
+  async updateDocument(input: UpdateDocumentInput): Promise<DocumentSummary> {
+    const validated = UpdateDocumentInputSchema.parse(input);
+    const existing = this.docs.find((d) => d.id === validated.id);
+    if (!existing) {
+      throw new Error(`Document not found: ${validated.id}`);
+    }
+    const metrics = computeTextMetrics(validated.contentText);
+    const updated: DocumentSummary = DocumentSummarySchema.parse({
+      ...existing,
+      title: validated.title,
+      language: validated.language,
+      profile: validated.profile,
+      contentText: validated.contentText,
+      contentHtml: validated.contentHtml,
+      wordCount: metrics.words,
+      updatedAt: new Date().toISOString(),
+    });
+    this.docs = [updated, ...this.docs.filter((d) => d.id !== validated.id)];
+    return updated;
   }
 
   async searchDocuments(query: string): Promise<DocumentSummary[]> {
@@ -143,7 +197,61 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
   async deleteDocument(id: string): Promise<boolean> {
     const before = this.docs.length;
     this.docs = this.docs.filter((doc) => doc.id !== id);
+    this.versions.delete(id);
     return this.docs.length < before;
+  }
+
+  async saveDocumentVersion(input: SaveVersionInput): Promise<DocumentVersion> {
+    const validated = SaveVersionInputSchema.parse(input);
+    const exists = this.docs.some((d) => d.id === validated.documentId);
+    if (!exists) {
+      throw new Error(`Document not found: ${validated.documentId}`);
+    }
+    const metrics = computeTextMetrics(validated.contentText);
+    const version = DocumentVersionSchema.parse({
+      id: makeUuid(),
+      documentId: validated.documentId,
+      contentText: validated.contentText,
+      contentHtml: validated.contentHtml,
+      wordCount: metrics.words,
+      triggerReason: validated.triggerReason,
+      createdAt: new Date().toISOString(),
+    });
+    const list = this.versions.get(validated.documentId) ?? [];
+    this.versions.set(validated.documentId, [version, ...list].slice(0, 100));
+    return version;
+  }
+
+  async listDocumentVersions(documentId: string): Promise<DocumentVersion[]> {
+    return DocumentVersionListSchema.parse(this.versions.get(documentId) ?? []);
+  }
+
+  async restoreDocumentVersion(documentId: string, versionId: string): Promise<DocumentSummary> {
+    const current = this.docs.find((d) => d.id === documentId);
+    if (!current) {
+      throw new Error(`Document not found: ${documentId}`);
+    }
+    const list = this.versions.get(documentId) ?? [];
+    const target = list.find((v) => v.id === versionId);
+    if (!target) {
+      throw new Error(`Version not found: ${versionId}`);
+    }
+
+    await this.saveDocumentVersion({
+      documentId,
+      contentText: current.contentText,
+      contentHtml: current.contentHtml,
+      triggerReason: "before_restore",
+    });
+
+    return this.updateDocument({
+      id: current.id,
+      title: current.title,
+      language: current.language,
+      profile: current.profile,
+      contentText: target.contentText,
+      contentHtml: target.contentHtml,
+    });
   }
 
   async analyzeTextMetrics(text: string): Promise<TextMetrics> {

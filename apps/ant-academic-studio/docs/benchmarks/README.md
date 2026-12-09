@@ -50,6 +50,13 @@ Bu klasör, Aşama 4, 5, 10 ve 11 boyunca gerçek referans donanımda gerçekle�
 - **Vite üretim paketi (`dist/`, Radix UI + `latin`/`latin-ext` yerel fontlar):** `478,77 kB` JS (`148,11 kB` gzip) • `29,37 kB` CSS (`6,62 kB` gzip) • `4,64 sn` derleme.
 - **Playwright E2E (3 çözünürlük × 3 DPI):** `1366×768 @ %100` (`2,2 sn`), `1920×1080 @ %125` (`2,3 sn`), `2560×1440 @ %150` (`2,5 sn`) — 0 konsol hatası, 0 yatay taşma.
 
+### 3.2 Aşama 3 Akademik Editör, Lazy DOCX Kodek ve Masaüstü Ölçümleri (2026-12-09)
+- **Vite üretim paketi (`dist/`, Tiptap v3 + DOMPurify + dinamik DOCX kodekleri):**
+  - Ana giriş paketi: `967,50 kB` JS (`305,13 kB` gzip) • `31,44 kB` CSS (`7,09 kB` gzip) • `8,16 sn` derleme.
+  - Dinamik (`lazy`) DOCX içe/dışa aktarım parçaları: `docx` (`213,23 kB` / `70,07 kB` gzip), `mammoth` (`174,75 kB` / `50,43 kB` gzip), `jszip` (`96,87 kB` / `29,92 kB` gzip) — toplam `~485 kB` başlangıç yükünden ayrıldı (eager `1.452,98 kB` → lazy `967,50 kB`, `%33,4` açılış paketi azaltımı).
+- **Gerçek Tauri 2 Debug EXE başlatma:** Pencere açılışı `2.309 ms` • Boşta Rust ana süreç RAM `6,09 MB` Private / `33,97 MB` WorkingSet • Yerel SQLite veritabanı otomatik olarak `schema_version = 2` (`content_html`) şemasına veri kayıpsız yükseldi.
+- **Playwright E2E (3 çözünürlük × 3 DPI):** `1366×768 @ %100` (`2,6 sn`), `1920×1080 @ %125` (`2,4 sn`), `2560×1440 @ %150` (`2,7 sn`) — 0 konsol hatası, 0 yatay taşma.
+
 ---
 
 ## 4. Gelecek Benchmark Dosya Şeması

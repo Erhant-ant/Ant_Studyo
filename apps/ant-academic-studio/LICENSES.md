@@ -13,7 +13,8 @@
 | Masaüstü | Tauri 2, Tokio, Serde, `rusqlite`, `unicode-segmentation` | MIT / Apache-2.0 | Tam uyumlu | Apache-2.0 bildirimleri paketlenir |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS, Radix UI, Zod, Zustand | MIT | Tam uyumlu | — |
 | İkonlar | Lucide React | ISC | Tam uyumlu | — |
-| Editör | Tiptap Core & MIT Eklentileri (`@tiptap/*`) | MIT | Tam uyumlu | **Tiptap Pro ücretli eklentileri KESİNLİKLE eklenmez** |
+| Editör | Tiptap Core & MIT Eklentileri (`@tiptap/core`, `@tiptap/pm`, `@tiptap/react`, `@tiptap/starter-kit`, `placeholder`, `subscript`, `superscript`) | MIT | Tam uyumlu | **Tiptap Pro ücretli eklentileri KESİNLİKLE eklenmez** |
+| Belge Güvenliği & Kodek (Aşama 3) | `dompurify` (Apache-2.0 / MPL-2.0 çift — Apache-2.0 seçildi), `jszip` (MIT / GPLv3 çift — MIT seçildi), `mammoth` (BSD-2-Clause), `docx` (MIT) | Permissive | Tam uyumlu | Tembel (`dynamic import`) yükleme ile başlangıç paketinden ayrıldı |
 | Test / Lint | Vitest, Playwright, Biome, Pytest, Ruff | MIT / Apache-2.0 | Tam uyumlu | Geliştirme zamanı |
 | AI Python | PyTorch (BSD-3), Transformers (Apache-2.0), Sentence-Transformers (Apache-2.0), ONNX Runtime (MIT), NumPy/SciPy/Scikit-learn (BSD-3), Pydantic (MIT) | Permissive | Tam uyumlu | Mevcut yerel ortamda kurulu |
 | Opsiyonel Dil (Aşama 7) | RapidFuzz (MIT), Hunspell (MPL/GPL/LGPL üçlü — MPL/LGPL seçilir), `harper-rs` (Apache-2.0, araştırılacak) | Uyumlu | Seçici kontrol | **LanguageTool (LGPL+Java) ve GPL kütüphaneler reddedildi** |

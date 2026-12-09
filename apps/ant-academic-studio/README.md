@@ -3,7 +3,7 @@
 **Yerel, ücretsiz, gizlilik öncelikli ve bilimsel bütünlük korumalı akademik yazım, metin analizi ve yapay zekâ sinyal inceleme masaüstü uygulaması.**
 
 - **Monorepo Konumu:** `apps/ant-academic-studio` (`Ant_Studyo`)
-- **Mevcut Durum:** **Aşama 2 Tamamlandı** (`v0.1.0-alpha.0`) — 3 özgün WCAG 2.2 AA/AAA tema (`Emerald Desk`, `Obsidian Slate`, `Scholarly Paper`), yerel OFL/Apache fontlar, Radix UI bileşen kütüphanesi, 3 panelli daraltılabilir/yeniden boyutlandırılabilir masaüstü çalışma alanı ve `Ctrl+K` komut paleti tamamlandı. *(Aşama 3 — Tiptap Akademik Editör kullanıcı onayıyla başlayacaktır.)*
+- **Mevcut Durum:** **Aşama 3 Tamamlandı** (`v0.1.0-alpha.0`) — Tiptap v3 akademik zengin metin editörü (yalnız MIT), çoklu belge sekmeleri, 1,5 sn debounced otomatik kaydetme, SQLite `v2` sürüm geçmişi (`before_restore` korumalı yıkıcı olmayan geri yükleme), Türkçe `İ/i` duyarlı Bul & Değiştir, güvenli yerel `.docx`/`.md`/`.txt` içe-dışa aktarım ve 3 özgün WCAG 2.2 AA/AAA tema tamamlandı. *(Aşama 4 — Yerel AI Motorları kullanıcı onayıyla başlayacaktır.)*
 - **Lisans:** MIT License (bkz. [LICENSES.md](LICENSES.md))
 - **Geliştirme Dalı:** `feat/ant-academic-studio`
 

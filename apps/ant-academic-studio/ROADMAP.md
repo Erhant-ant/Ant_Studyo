@@ -1,7 +1,7 @@
 # Geliştirme Yol Haritası ve MVP / Gelişmiş Sürüm Kapsamı (`ROADMAP.md`)
 
 **Proje:** Ant Academic Studio (`apps/ant-academic-studio`)  
-**Aşama:** Aşama 2 Tamamlandı (Kullanıcı Onayı Bekleniyor)  
+**Aşama:** Aşama 3 Tamamlandı (Kullanıcı Onayı Bekleniyor)  
 **Tarih:** 2026-12-09  
 
 ---
@@ -36,8 +36,8 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | **Aşama 0** | Araştırma, Rakip/Literatür Analizi, Tasarım Konseptleri ve Mimari | 6 (`WP-0.1`..`WP-0.6`) | **6** | **%100** | Tamamlandı (Onaylandı) |
 | **Aşama 1** | Proje Temeli (Tauri 2, React, TS, SQLite, Test & Build) | 5 (`WP-1.1`..`WP-1.5`) | **5** | **%100** | Tamamlandı (Onaylandı) |
-| **Aşama 2** | Profesyonel Tasarım Sistemi (3 Tema, Bileşenler, Görsel Test) | 5 (`WP-2.1`..`WP-2.5`) | **5** | **%100** | Tamamlandı (Onay bekliyor) |
-| **Aşama 3** | Akademik Editör (Tiptap, Sekmeler, Sürüm, DOCX/MD) | 6 (`WP-3.1`..`WP-3.6`) | 0 | %0 | Beklemede |
+| **Aşama 2** | Profesyonel Tasarım Sistemi (3 Tema, Bileşenler, Görsel Test) | 5 (`WP-2.1`..`WP-2.5`) | **5** | **%100** | Tamamlandı (Onaylandı) |
+| **Aşama 3** | Akademik Editör (Tiptap, Sekmeler, Sürüm, DOCX/MD) | 6 (`WP-3.1`..`WP-3.6`) | **6** | **%100** | Tamamlandı (Onay bekliyor) |
 | **Aşama 4** | Yerel AI Motorları (Python Worker, Kuyruk, İptal, Ollama) | 5 (`WP-4.1`..`WP-4.5`) | 0 | %0 | Beklemede |
 | **Aşama 5** | AI Dedektörü (`BERTurk`, `XLM-R`, Segmentasyon, Kalibrasyon) | 6 (`WP-5.1`..`WP-5.6`) | 0 | %0 | Beklemede |
 | **Aşama 6** | GPTZero Tarzı Analiz Arayüzü (Vurgular, Filtreler, Rapor) | 5 (`WP-6.1`..`WP-6.5`) | 0 | %0 | Beklemede |
@@ -47,7 +47,7 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 | **Aşama 10** | Optimizasyon, ONNX Kıyaslaması ve Güvenlik Denetimi | 4 (`WP-10.1`..`WP-10.4`) | 0 | %0 | Beklemede |
 | **Aşama 11** | Bilimsel AI Dedektörü Doğrulaması (Pilot Veri Seti & Metrikler) | 4 (`WP-11.1`..`WP-11.4`) | 0 | %0 | Beklemede |
 | **Aşama 12** | Yayına Hazırlık (Windows Installer, Temiz Kurulum, Release) | 4 (`WP-12.1`..`WP-12.4`) | 0 | %0 | Beklemede |
-| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **16** | **%24,62** (`16/65`) | **Aşama 2 Tamamlandı** |
+| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **22** | **%33,85** (`22/65`) | **Aşama 3 Tamamlandı** |
 
 ### Aşama 0 İş Paketleri (`WP-0.1` – `WP-0.6`)
 - `WP-0.1` — Monorepo & yerel donanım/ortam salt okunur denetimi ✅
@@ -70,3 +70,11 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 - `WP-2.3` — Erişilebilir Radix UI tasarım sistemi bileşenleri (`Button`, `Badge`, `Tooltip`, `Tabs`, `Dialog`, `DropdownMenu`, `EmptyState`, `LoadingState`, `ErrorAlert`) ✅
 - `WP-2.4` — 3 panelli masaüstü çalışma alanı (daraltılabilir sol panel `Ctrl+\`, klavye/fare ile yeniden boyutlandırılabilir sağ panel `280–520px` `Ctrl+Shift+\`, odak modu `Ctrl+Shift+F`, komut paleti `Ctrl+K`, Ayarlar penceresi) ✅
 - `WP-2.5` — Birim/entegrasyon (`11/11`), Rust (`8/8`), 3 çözünürlük/DPI Playwright E2E (`1366×768 %100`, `1920×1080 %125`, `2560×1440 %150` — `3/3`), ekran görüntüsü görsel kalite denetimi ve Tauri 2 masaüstü derlemesi ✅
+
+### Aşama 3 İş Paketleri (`WP-3.1` – `WP-3.6`)
+- `WP-3.1` — SQLite `v1 → v2` kimlik koruyan şema göçü (`content_html`), `update_document`, `save_document_version`, `list_document_versions` ve yıkıcı olmayan `restore_document_version` (`before_restore` yedekli) Rust/IPC çekirdeği ✅
+- `WP-3.2` — Yalnız MIT lisanslı Tiptap v3 akademik editör (`StarterKit`, H1–H3, kalın, italik, altı çizili, üst/alt simge, listeler, alıntı, geri al/yinele, canlı metin seçimi) ✅
+- `WP-3.3` — Çoklu belge sekmeleri (`OpenTab`, kirli durum göstergesi, `Ctrl+N`), 1,5 sn debounced otomatik kaydetme, `Ctrl+S` anlık sürüm kaydı ve sağ panelde gerçek `Geçmiş` (`History`) sekmesi ✅
+- `WP-3.4` — Türkçe `I/İ/ı/i` duyarlı Bul ve Değiştir çubuğu (`Ctrl+F` / `Ctrl+H`, sonraki/önceki eşleşme, büyük/küçük harf duyarlılığı, tekli/toplu değiştirme) ✅
+- `WP-3.5` — Güvenli çevrim dışı `.docx` / `.md` / `.txt` içe-dışa aktarım (ZIP bombası/path traversal/XXE DOCTYPE/ENTITY koruması, native Sanitizer API + `DOMPurify` XSS temizliği, Windows yasaklı dosya adı arındırması ve tembel yüklemeli DOCX kodek parçaları) ✅
+- `WP-3.6` — Birim/güvenlik/DOCX roundtrip/entegrasyon (`16/16`), Rust (`9/9`), `RUSTFLAGS="-D warnings"`, 3 çözünürlük/DPI Playwright E2E (`3/3`), ekran görüntüsü görsel kalite denetimi ve gerçek Tauri `.exe` açılış + SQLite `v2` göç doğrulaması ✅

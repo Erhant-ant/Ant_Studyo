@@ -3,12 +3,16 @@ import {
   CheckCircle2,
   GitMerge,
   HelpCircle,
+  History,
   RefreshCw,
+  RotateCcw,
+  Save,
   ShieldCheck,
 } from "lucide-react";
 import {
   Badge,
   Button,
+  EmptyState,
   ErrorAlert,
   LoadingState,
   Tabs,
@@ -16,11 +20,13 @@ import {
   TabsList,
   TabsTrigger,
 } from "../design-system";
+import type { EditorSelectionInfo } from "../editor/AcademicEditor";
 import type { TranslationCatalog } from "../i18n/types";
 import type {
   AppDiagnostics,
   AppLocale,
   DocumentProfile,
+  DocumentVersion,
   TextMetrics,
   ThemeId,
 } from "../lib/ipc/schemas";
@@ -28,9 +34,13 @@ import type {
 export interface RightInspectorPanelProps {
   width: number;
   metrics: TextMetrics;
+  selection: EditorSelectionInfo;
   activeDocId: string | null;
   docLanguage: AppLocale;
   docProfile: DocumentProfile;
+  versions: DocumentVersion[];
+  onTakeSnapshot: () => void;
+  onRestoreVersion: (versionId: string) => void;
   diagnostics: AppDiagnostics | null;
   loadingDiag: boolean;
   diagError: string | null;
@@ -40,12 +50,27 @@ export interface RightInspectorPanelProps {
   t: TranslationCatalog;
 }
 
+function formatTimestamp(iso: string, locale: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString(locale, {
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function RightInspectorPanel({
   width,
   metrics,
+  selection,
   activeDocId,
   docLanguage,
   docProfile,
+  versions,
+  onTakeSnapshot,
+  onRestoreVersion,
   diagnostics,
   loadingDiag,
   diagError,
@@ -72,10 +97,12 @@ export function RightInspectorPanel({
       <Tabs defaultValue="stats" className="flex h-full flex-col">
         <TabsList>
           <TabsTrigger value="stats">{t.inspector.tabs.stats}</TabsTrigger>
+          <TabsTrigger value="history">{t.inspector.tabs.history}</TabsTrigger>
           <TabsTrigger value="system">{t.inspector.tabs.system}</TabsTrigger>
           <TabsTrigger value="design">{t.inspector.tabs.design}</TabsTrigger>
         </TabsList>
 
+        {/* Live Statistics + Selection Info */}
         <TabsContent value="stats" className="space-y-4">
           <section aria-labelledby="inspector-stats-heading" className="space-y-2.5">
             <h2
@@ -114,6 +141,47 @@ export function RightInspectorPanel({
           </section>
 
           <section
+            aria-labelledby="inspector-selection-heading"
+            className="rounded-md border p-3 text-xs space-y-2"
+            style={{
+              borderColor: "var(--border-subtle)",
+              backgroundColor: "var(--bg-surface)",
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2
+                id="inspector-selection-heading"
+                className="m-0 text-xs font-semibold uppercase tracking-wide"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                {t.inspector.selectionHeading}
+              </h2>
+              {selection.words > 0 && (
+                <Badge variant="brand">
+                  <span className="tabular-nums">{selection.words}</span>{" "}
+                  {t.inspector.selectionWordsLabel}
+                </Badge>
+              )}
+            </div>
+            {selection.text ? (
+              <p
+                className="m-0 line-clamp-3 rounded border p-2 text-xs leading-relaxed"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  backgroundColor: "var(--bg-subtle)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                {selection.text}
+              </p>
+            ) : (
+              <p className="m-0 text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                {t.inspector.selectionNone}
+              </p>
+            )}
+          </section>
+
+          <section
             aria-labelledby="inspector-docmeta-heading"
             className="rounded-md border p-3 text-xs space-y-2"
             style={{
@@ -145,6 +213,82 @@ export function RightInspectorPanel({
           </section>
         </TabsContent>
 
+        {/* Local Version History Tab */}
+        <TabsContent value="history" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <History size={15} aria-hidden="true" style={{ color: "var(--brand-primary)" }} />
+              <h2 className="m-0 text-xs font-semibold uppercase tracking-wide">
+                {t.inspector.historyHeading}
+              </h2>
+            </div>
+            <Button size="sm" variant="secondary" disabled={!activeDocId} onClick={onTakeSnapshot}>
+              <Save size={12} aria-hidden="true" />
+              {t.inspector.historySaveNow}
+            </Button>
+          </div>
+
+          {!activeDocId ? (
+            <EmptyState
+              icon={<History size={18} />}
+              title={t.inspector.historyEmptyTitle}
+              description={t.inspector.historyNeedSaveDesc}
+            />
+          ) : versions.length === 0 ? (
+            <EmptyState
+              icon={<History size={18} />}
+              title={t.inspector.historyEmptyTitle}
+              description={t.inspector.historyEmptyDesc}
+            />
+          ) : (
+            <ul className="m-0 list-none space-y-2 p-0">
+              {versions.map((ver) => (
+                <li
+                  key={ver.id}
+                  className="rounded-md border p-2.5 text-xs space-y-1.5"
+                  style={{
+                    borderColor: "var(--border-subtle)",
+                    backgroundColor: "var(--bg-surface)",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge variant={ver.triggerReason === "before_restore" ? "mixed" : "neutral"}>
+                      {t.inspector.historyTriggers[ver.triggerReason]}
+                    </Badge>
+                    <span
+                      className="text-[11px] tabular-nums"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      {formatTimestamp(ver.createdAt, docLanguage)}
+                    </span>
+                  </div>
+
+                  <p
+                    className="m-0 line-clamp-2 text-[11px] leading-relaxed"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    {ver.contentText || "—"}
+                  </p>
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span
+                      className="text-[11px] tabular-nums"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      {ver.wordCount} {t.sidebar.wordsUnit}
+                    </span>
+                    <Button size="sm" variant="secondary" onClick={() => onRestoreVersion(ver.id)}>
+                      <RotateCcw size={12} aria-hidden="true" />
+                      {t.inspector.historyRestore}
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </TabsContent>
+
+        {/* System Diagnostics Tab */}
         <TabsContent value="system" className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
@@ -249,6 +393,7 @@ export function RightInspectorPanel({
           )}
         </TabsContent>
 
+        {/* Design & Signal Grammar Reference Tab */}
         <TabsContent value="design" className="space-y-4">
           <div className="space-y-2">
             <h2

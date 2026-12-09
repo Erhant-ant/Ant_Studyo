@@ -1,4 +1,7 @@
-use crate::db::{CreateDocumentInput, DatabaseHealth, DocumentSummary};
+use crate::db::{
+    CreateDocumentInput, DatabaseHealth, DocumentSummary, DocumentVersion, SaveVersionInput,
+    UpdateDocumentInput,
+};
 use crate::error::SerializableError;
 use crate::security::validate_loopback_ollama_url;
 use crate::text::{analyze_metrics, TextMetrics};
@@ -37,7 +40,7 @@ pub fn get_app_diagnostics(state: State<'_, AppState>) -> Result<AppDiagnostics,
     Ok(AppDiagnostics {
         app_name: "Ant Academic Studio".to_string(),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
-        phase: "Phase 1 — Foundation".to_string(),
+        phase: "Phase 3 — Academic Editor".to_string(),
         runtime: "tauri-desktop".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
@@ -66,6 +69,14 @@ pub fn create_document(
 }
 
 #[tauri::command]
+pub fn update_document(
+    state: State<'_, AppState>,
+    input: UpdateDocumentInput,
+) -> Result<DocumentSummary, SerializableError> {
+    Ok(state.db.update_document(input)?)
+}
+
+#[tauri::command]
 pub fn search_documents(
     state: State<'_, AppState>,
     query: String,
@@ -79,6 +90,31 @@ pub fn delete_document(
     id: String,
 ) -> Result<bool, SerializableError> {
     Ok(state.db.delete_document(&id)?)
+}
+
+#[tauri::command]
+pub fn save_document_version(
+    state: State<'_, AppState>,
+    input: SaveVersionInput,
+) -> Result<DocumentVersion, SerializableError> {
+    Ok(state.db.save_document_version(input)?)
+}
+
+#[tauri::command]
+pub fn list_document_versions(
+    state: State<'_, AppState>,
+    document_id: String,
+) -> Result<Vec<DocumentVersion>, SerializableError> {
+    Ok(state.db.list_document_versions(&document_id)?)
+}
+
+#[tauri::command]
+pub fn restore_document_version(
+    state: State<'_, AppState>,
+    document_id: String,
+    version_id: String,
+) -> Result<DocumentSummary, SerializableError> {
+    Ok(state.db.restore_document_version(&document_id, &version_id)?)
 }
 
 #[tauri::command]

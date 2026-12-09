@@ -35,8 +35,12 @@ pub fn run() {
             commands::get_app_diagnostics,
             commands::list_documents,
             commands::create_document,
+            commands::update_document,
             commands::search_documents,
             commands::delete_document,
+            commands::save_document_version,
+            commands::list_document_versions,
+            commands::restore_document_version,
             commands::analyze_text_metrics,
         ])
         .run(tauri::generate_context!())
