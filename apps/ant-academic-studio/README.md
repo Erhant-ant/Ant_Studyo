@@ -3,7 +3,7 @@
 **Yerel, ücretsiz, gizlilik öncelikli ve bilimsel bütünlük korumalı akademik yazım, metin analizi ve yapay zekâ sinyal inceleme masaüstü uygulaması.**
 
 - **Monorepo Konumu:** `apps/ant-academic-studio` (`Ant_Studyo`)
-- **Mevcut Durum:** **Aşama 4 Tamamlandı** (`v0.1.0-alpha.0`) — İzole Python 3.13.16 NDJSON AI worker, Rust tek ağır görev kuyruğu & iptal mekanizması, 3 performans profili (`Ekonomik` / `Dengeli` / `Yüksek`), çevrim dışı `BERTurk v2` / `XLM-R` / `MiniLM-L12-v2` ve localhost Ollama `qwen3.5:4b` (`think: false`, JSON Schema, `keep_alive: 0` VRAM boşaltma) adaptörleri gerçek yerel inference testleriyle tamamlandı. *(Aşama 5 — AI Dedektörü Pipeline & Kalibrasyon kullanıcı onayıyla başlayacaktır.)*
+- **Mevcut Durum:** **Aşama 5 Tamamlandı** (`v0.1.0-alpha.0`) — Bilimsel olarak dürüst yerel AI dedektörü çekirdeği (`BERTurk v2` `norm_v2_turkish_compat` + `XLM-R` `esikler.json` 3-bant, akademik düz yazı ayıklama, `< 60` kelime `Insufficient Text` kapısı, TR/EN dil yönlendirme, çelişen modellerde `Uncertain` uyuşmazlık kuralı, ayrık A/B ölçümleri ve SQLite `v3` `analysis_runs` kalıcılığı) gerçek yerel inference testleriyle tamamlandı. *(Aşama 6 — GPTZero Tarzı Analiz Arayüzü kullanıcı onayıyla başlayacaktır.)*
 - **Lisans:** MIT License (bkz. [LICENSES.md](LICENSES.md))
 - **Geliştirme Dalı:** `feat/ant-academic-studio`
 

@@ -4,6 +4,10 @@ import { BRAND } from "../../config/brand";
 import { computeTextMetrics } from "../../core/textMetrics";
 import { normalizeTurkishForSearch } from "../../core/turkishLocale";
 import {
+  type AiDetectionInput,
+  AiDetectionInputSchema,
+  type AiDetectionResult,
+  AiDetectionResultSchema,
   type AiJobEvent,
   AiJobEventSchema,
   type AiPerformanceProfile,
@@ -16,6 +20,8 @@ import {
   AiRuntimeStatusSchema,
   type AiUnloadResult,
   AiUnloadResultSchema,
+  AnalysisRunListSchema,
+  type AnalysisRunRecord,
   type AppDiagnostics,
   AppDiagnosticsSchema,
   type CreateDocumentInput,
@@ -51,6 +57,8 @@ export interface WorkspaceClient {
   startAiWorker(): Promise<AiRuntimeStatus>;
   stopAiWorker(): Promise<boolean>;
   runAiModelProbe(input: AiProbeInput): Promise<AiProbeResult>;
+  runAiDetection(input: AiDetectionInput): Promise<AiDetectionResult>;
+  listAnalysisRuns(documentId: string): Promise<AnalysisRunRecord[]>;
   cancelAiJob(jobId?: string): Promise<boolean>;
   unloadAiModels(includeOllama?: boolean): Promise<AiUnloadResult>;
   onAiJobEvent(listener: (event: AiJobEvent) => void): Promise<() => void>;
@@ -151,6 +159,17 @@ class TauriWorkspaceClient implements WorkspaceClient {
     return AiProbeResultSchema.parse(raw);
   }
 
+  async runAiDetection(input: AiDetectionInput): Promise<AiDetectionResult> {
+    const validated = AiDetectionInputSchema.parse(input);
+    const raw = await invoke<unknown>("run_ai_detection", { input: validated });
+    return AiDetectionResultSchema.parse(raw);
+  }
+
+  async listAnalysisRuns(documentId: string): Promise<AnalysisRunRecord[]> {
+    const raw = await invoke<unknown>("list_analysis_runs", { documentId });
+    return AnalysisRunListSchema.parse(raw);
+  }
+
   async cancelAiJob(jobId?: string): Promise<boolean> {
     const raw = await invoke<unknown>("cancel_ai_job", { jobId: jobId ?? null });
     return Boolean(raw);
@@ -185,7 +204,7 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
     return AppDiagnosticsSchema.parse({
       appName: BRAND.name,
       appVersion: BRAND.version,
-      phase: "Phase 4 — Local AI Engines",
+      phase: "Phase 5 — AI Detector Engine",
       runtime: "browser-preview",
       platform: "web",
       arch: "browser",
@@ -193,7 +212,7 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
         ready: true,
         sqliteVersion: "in-memory-preview",
         fts5Enabled: true,
-        schemaVersion: 2,
+        schemaVersion: 3,
         documentCount: this.docs.length,
       },
       security: {
@@ -369,6 +388,16 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
     throw new Error(
       "Local Python/Ollama inference requires the native Tauri desktop runtime (zero mock results).",
     );
+  }
+
+  async runAiDetection(_input: AiDetectionInput): Promise<AiDetectionResult> {
+    throw new Error(
+      "Local AI detector pipeline requires the native Tauri desktop runtime (zero mock scores).",
+    );
+  }
+
+  async listAnalysisRuns(_documentId: string): Promise<AnalysisRunRecord[]> {
+    return [];
   }
 
   async cancelAiJob(_jobId?: string): Promise<boolean> {

@@ -1,7 +1,7 @@
 # Bilinen Sorunlar, Ortam Eksikleri ve Açık Riskler (`KNOWN_ISSUES.md`)
 
 **Proje:** Ant Academic Studio (`apps/ant-academic-studio`)  
-**Son Güncelleme:** 2026-12-09 (Aşama 4)  
+**Son Güncelleme:** 2026-12-09 (Aşama 5)  
 
 Bu dosya, gizlenmeden kayıt altına alınan tüm teknik eksikleri, ortam bulgularını ve kullanıcı onayı gerektiren karar noktalarını listeler.
 
@@ -25,8 +25,8 @@ Bu dosya, gizlenmeden kayıt altına alınan tüm teknik eksikleri, ortam bulgul
 
 | ID | Risk / Sınırlama | Önem | Planlanan Azaltma |
 | :--- | :--- | :---: | :--- |
-| **KI-04** | **`BERTurk v2` `norm_v2` (`tr_v2_norm_1`) Python fonksiyonu yerel HF snapshot içinde yok** ve açık arama dizinlerinden ham koduna erişilemedi. | **Yüksek** | Aşama 5'te modelin upstream deposu/Space'i kontrol edilecek; ham kod yoksa standart Türkçe Unicode/boşluk/noktalama normalizasyonu ile hassasiyet testi ve bağımsız yeniden kalibrasyon zorunlu tutulacak. |
-| **KI-05** | **`ertoluk/ai-metin-dedektor` haber/ansiklopedi metinleriyle eğitilmiştir ve `< 60` kelimede güvenilmezdir.** | **Yüksek** | Akademik metinlerde alan kayması kaynaklı yanlış pozitif riski vardır; minimum uzunluk kapısı, belirsiz bant ve Aşama 11 pilot veri seti doğrulaması uygulanacaktır. |
+| **KI-04** | **`BERTurk v2` `norm_v2` (`tr_v2_norm_1`) Python fonksiyonu yerel HF snapshot içinde veya açık depoda yayımlanmamıştır.** | **Yüksek** | Aşama 5'te kayıpsız Türkçe NFC/noktalama uyumlu `norm_v2_turkish_compat` uygulandı, duyarlılık testi kaydedildi (`0,0056` ham olasılık farkı) ve her çıktıda `norm_v2_upstream_verified: false` şeffaf biçimde bildiriliyor; Aşama 11'de bağımsız kalibrasyon yapılacaktır. |
+| **KI-05** | **`ertoluk/ai-metin-dedektor` haber/ansiklopedi metinleriyle eğitilmiştir ve `< 60` kelimede güvenilmezdir.** | **Yüksek** | Aşama 5 gerçek testinde 156 kelimelik Türkçe akademik metinde `0,9965 AI` alan kayması doğrulandı; `< 60` kelime kapısı, uyuşmazlık → `Uncertain` kuralı ve zorunlu `xlmr_domain_shift` uyarısı etkinleştirildi. |
 | **KI-06** | **Önceki ön testte `BERTurk` (%0,88) vs `XLM-R` (%99,47) aşırı uyuşmazlığı görüldü.** | **Yüksek** | İki modelin ham skorları asla ortalanmaz; uyuşmazlık eşiği aşıldığında sonuç `Uncertain` olarak işaretlenir ve modeller ayrı raporlanır. |
 | **KI-07** | **Mevcut dedektörler ikili sınıflandırıcıdır (`HUMAN` vs `AI`).** | **Orta** | Doğrulanmış üç sınıflı model veya Aşama 11'de kanıtlanmış bölüm-birleştirme kalibrasyonu olmadan sahte `Mixed %` olasılığı üretilmez. |
 | **KI-08** | **`qwen3.5:4b` bilimsel anlam kayması ve hayali yazım hatası üretebilmektedir.** | **Yüksek** | Katı alt-dize varlık denetimi + `Scientific Integrity Guard` (Aşama 8) olmadan LLM önerileri kullanıcıya ham sunulmaz. |

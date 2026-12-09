@@ -34,7 +34,9 @@ from adapters.ollama_adapter import (  # noqa: E402
     probe_ollama_status,
 )
 from memory_manager import ModelMemoryManager  # noqa: E402
+from pipeline.detector import run_ai_detection_pipeline  # noqa: E402
 from protocol import (  # noqa: E402
+    DetectAiPayload,
     HfModelKey,
     OllamaGeneratePayload,
     PerformanceProfile,
@@ -323,6 +325,17 @@ class NdjsonWorkerServer:
                 return result
 
             raise ValueError(f"Unsupported probe target: '{target}'")
+
+        if action == "detect_ai":
+            payload = DetectAiPayload.model_validate(req.payload)
+            return run_ai_detection_pipeline(
+                text=payload.text,
+                memory=self.memory,
+                language_hint=payload.language,
+                include_sentences=payload.include_sentences,
+                cancel_event=cancel_event,
+                on_progress=on_progress,
+            )
 
         if action == "ollama_generate":
             policy = self.memory.policy()

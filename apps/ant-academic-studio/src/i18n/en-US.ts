@@ -2,7 +2,7 @@ import type { TranslationCatalog } from "./types";
 
 export const enUS: TranslationCatalog = {
   appTagline: "Local Academic Writing & Analysis Studio",
-  phaseBadge: "Phase 4 — Local AI Engines",
+  phaseBadge: "Phase 5 — AI Detector",
   skipToMain: "Skip to main editor",
   closeLabel: "Close",
   languageSwitchLabel: "Interface language",

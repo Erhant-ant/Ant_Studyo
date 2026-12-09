@@ -58,6 +58,16 @@ pub struct AiProbeInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AiDetectionInput {
+    pub text: String,
+    pub language: Option<String>,
+    pub document_id: Option<String>,
+    pub include_sentences: Option<bool>,
+    pub job_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AiProbeResult {
     pub job_id: String,
     pub target: String,
@@ -418,6 +428,122 @@ impl AiRuntimeService {
                     };
                     cb(AiJobEvent {
                         job_id: job_id.clone(),
+                        state: state.to_string(),
+                        message: err.to_string(),
+                        percent: 0,
+                    });
+                }
+                Err(err)
+            }
+        }
+    }
+
+    pub async fn run_ai_detection(
+        &self,
+        input: AiDetectionInput,
+        on_event: Option<Arc<dyn Fn(AiJobEvent) + Send + Sync>>,
+    ) -> Result<Value, AppError> {
+        if let Some(lang) = &input.language {
+            if !matches!(lang.as_str(), "tr-TR" | "en-US") {
+                return Err(AppError::Validation(format!(
+                    "Unsupported language hint: '{lang}'. Allowed: tr-TR, en-US."
+                )));
+            }
+        }
+        if input.text.len() > 250_000 {
+            return Err(AppError::Validation(
+                "Input text exceeds 250,000 byte limit for single detection pass.".to_string(),
+            ));
+        }
+
+        let job_id = input
+            .job_id
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| format!("detect-{}", Uuid::new_v4()));
+
+        if let Some(cb) = &on_event {
+            cb(AiJobEvent {
+                job_id: job_id.clone(),
+                state: "queued".to_string(),
+                message: "Queued local AI signal detection...".to_string(),
+                percent: 5,
+            });
+        }
+
+        let _permit = self
+            .heavy_queue
+            .acquire()
+            .await
+            .map_err(|_| AppError::LockPoisoned)?;
+
+        {
+            let mut active = self.active_job_id.lock().await;
+            *active = Some(job_id.clone());
+        }
+
+        let profile = self.profile.lock().await.clone();
+        let _ = self
+            .supervisor
+            .send_request(
+                format!("sync-prof-{}", Uuid::new_v4()),
+                "set_profile",
+                json!({ "profile": profile }),
+                10,
+                None,
+            )
+            .await;
+
+        let progress_sink: Option<ProgressSink> = on_event.as_ref().map(|cb| {
+            let cb_clone = Arc::clone(cb);
+            Arc::new(move |payload: WorkerProgressPayload| {
+                cb_clone(AiJobEvent {
+                    job_id: payload.job_id,
+                    state: "running".to_string(),
+                    message: payload.message,
+                    percent: payload.percent,
+                });
+            }) as ProgressSink
+        });
+
+        let payload = json!({
+            "text": input.text,
+            "language": input.language,
+            "include_sentences": input.include_sentences.unwrap_or(true),
+        });
+
+        let outcome = self
+            .supervisor
+            .send_request(job_id.clone(), "detect_ai", payload, 300, progress_sink)
+            .await;
+
+        {
+            let mut active = self.active_job_id.lock().await;
+            if active.as_deref() == Some(job_id.as_str()) {
+                *active = None;
+            }
+        }
+
+        match outcome {
+            Ok(val) => {
+                if let Some(cb) = &on_event {
+                    cb(AiJobEvent {
+                        job_id,
+                        state: "completed".to_string(),
+                        message: "AI signal analysis complete.".to_string(),
+                        percent: 100,
+                    });
+                }
+                Ok(val)
+            }
+            Err(err) => {
+                if let Some(cb) = &on_event {
+                    let state = if matches!(err, AppError::Cancelled(_)) {
+                        "cancelled"
+                    } else {
+                        "error"
+                    };
+                    cb(AiJobEvent {
+                        job_id,
                         state: state.to_string(),
                         message: err.to_string(),
                         percent: 0,

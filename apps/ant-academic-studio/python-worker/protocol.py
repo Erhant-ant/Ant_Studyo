@@ -45,6 +45,7 @@ class WorkerRequest(BaseModel):
         "unload_model",
         "unload_all",
         "probe_model",
+        "detect_ai",
         "ollama_generate",
         "cancel",
         "shutdown",
@@ -107,3 +108,11 @@ class OllamaGeneratePayload(BaseModel):
     num_predict: int = Field(default=256, ge=16, le=2048)
     json_schema: dict[str, Any] | None = None
     keep_alive: str | None = None
+
+
+class DetectAiPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(max_length=250_000)
+    language: Literal["tr-TR", "en-US"] | None = None
+    include_sentences: bool = True

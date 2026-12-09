@@ -54,6 +54,8 @@ pub fn run() {
             commands::run_ai_model_probe,
             commands::cancel_ai_job,
             commands::unload_ai_models,
+            commands::run_ai_detection,
+            commands::list_analysis_runs,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Ant Academic Studio");

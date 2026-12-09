@@ -2,6 +2,17 @@
 
 Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimini ve [Semantic Versioning](https://semver.org/) ilkelerini izler.
 
+## [Unreleased] — Aşama 5 (2026-12-09)
+
+### Eklendi
+- **AI Dedektörü Çekirdeği (`python-worker/pipeline/`):**
+  - `segmentation.py`: Akademik düz yazı ayıklama (`Kaynakça`/References bölümü, doğrudan alıntılar, tablolar/kod/formüller, DOI/atıf satırları ve başlıklar `excluded` olarak ayrılır), Türkçe/İngilizce akademik kısaltma ve ondalık korumalı cümle bölme, kesin karakter ofsetleri (`start_char`/`end_char`), deterministik TR/EN dil yönlendirme ve `max_length = 256` uyumlu örtüşen pencereleme.
+  - `calibration.py`: Türkçe büyük/küçük harf koruyucu `norm_v2_turkish_compat`, `esikler.json` 3-bant `XLM-R` kuralları (`<0,48` insan, `0,48–0,95` belirsiz, `>0,95` AI, `<60` kelime güvenilmezlik koruması), konservatif sıcaklık ölçekleme, çelişen modelleri asla ortalamayan uyuşmazlık → `uncertain` kuralı ve kesin olarak ayrılmış **Ölçüm A** (`document_classification`, `mixed_signal: null`) / **Ölçüm B** (`segment_distribution`).
+  - `detector.py` & batch `BerturkAdapter`/`XlmrAdapter`: 16 GB RAM için sıralı model çalıştırma (`BERTurk → XLM-R`), `< 60` nitelikli kelimede sıfır model yükleyerek `insufficient_text` döndürme, cümle bazlı `lower_reliability: true` işaretlemesi ve `detect_ai` NDJSON eylemi.
+- **SQLite `v3` & Rust/Frontend IPC (`src-tauri/src/db/`, `queue/`, `commands/`, `src/lib/ipc/`):**
+  - `v2 → v3` kimlik koruyan SQLite göçü (`analysis_runs.model_versions_json` ve `idx_analysis_runs_doc_created` indeksi), `save_analysis_run` / `list_analysis_runs`, `run_ai_detection` Tauri IPC komutu ve çalışma zamanında `mixed_signal: null` zorunluluğunu denetleyen Zod şemaları.
+- **Bilimsel Ölçüm ve Testler:** `test_detector_unit.py`, `test_detector_real.py` ve `docs/benchmarks/phase-05-detector-calibration.md`.
+
 ## [Unreleased] — Aşama 4 (2026-12-09)
 
 ### Eklendi

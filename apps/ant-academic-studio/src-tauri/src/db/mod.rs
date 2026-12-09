@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 2;
+pub const CURRENT_SCHEMA_VERSION: i64 = 3;
 
 #[derive(Clone)]
 pub struct Database {
@@ -82,6 +82,29 @@ pub struct SaveVersionInput {
     #[serde(default)]
     pub content_html: String,
     pub trigger_reason: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnalysisRunRecord {
+    pub id: String,
+    pub document_id: String,
+    pub engine: String,
+    pub model_versions_json: String,
+    pub calibration_state: String,
+    pub result_json: String,
+    pub duration_ms: i64,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct SaveAnalysisRunInput {
+    pub document_id: String,
+    pub engine: String,
+    pub model_versions_json: String,
+    pub calibration_state: String,
+    pub result_json: String,
+    pub duration_ms: i64,
 }
 
 fn validate_metadata(title: &str, language: &str, profile: &str) -> Result<String, AppError> {
@@ -266,6 +289,34 @@ impl Database {
                 ALTER TABLE document_versions ADD COLUMN content_html TEXT NOT NULL DEFAULT '';
                 CREATE INDEX IF NOT EXISTS idx_document_versions_doc_created
                     ON document_versions(document_id, created_at DESC);
+                COMMIT;
+                ",
+            )?;
+
+            let now = Utc::now().to_rfc3339();
+            conn.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+                params![2_i64, now],
+            )?;
+        }
+
+        if existing_version < 3 {
+            conn.execute_batch(
+                "
+                BEGIN IMMEDIATE;
+                CREATE TABLE IF NOT EXISTS analysis_runs (
+                    id TEXT PRIMARY KEY,
+                    document_id TEXT NOT NULL,
+                    engine TEXT NOT NULL,
+                    calibration_state TEXT NOT NULL,
+                    result_json TEXT NOT NULL,
+                    duration_ms INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY(document_id) REFERENCES documents(id) ON DELETE CASCADE
+                );
+                ALTER TABLE analysis_runs ADD COLUMN model_versions_json TEXT NOT NULL DEFAULT '{}';
+                CREATE INDEX IF NOT EXISTS idx_analysis_runs_doc_created
+                    ON analysis_runs(document_id, created_at DESC);
                 COMMIT;
                 ",
             )?;
@@ -618,6 +669,80 @@ impl Database {
             updated_at: now,
         })
     }
+
+    pub fn save_analysis_run(
+        &self,
+        input: SaveAnalysisRunInput,
+    ) -> Result<AnalysisRunRecord, AppError> {
+        let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        let exists: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM documents WHERE id = ?1",
+            params![input.document_id],
+            |row| row.get(0),
+        )?;
+        if exists == 0 {
+            return Err(AppError::NotFound(format!(
+                "Document not found: {}",
+                input.document_id
+            )));
+        }
+
+        let id = Uuid::new_v4().to_string();
+        let now = Utc::now().to_rfc3339();
+        conn.execute(
+            "INSERT INTO analysis_runs (id, document_id, engine, model_versions_json, calibration_state, result_json, duration_ms, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                id,
+                input.document_id,
+                input.engine,
+                input.model_versions_json,
+                input.calibration_state,
+                input.result_json,
+                input.duration_ms,
+                now
+            ],
+        )?;
+
+        Ok(AnalysisRunRecord {
+            id,
+            document_id: input.document_id,
+            engine: input.engine,
+            model_versions_json: input.model_versions_json,
+            calibration_state: input.calibration_state,
+            result_json: input.result_json,
+            duration_ms: input.duration_ms,
+            created_at: now,
+        })
+    }
+
+    pub fn list_analysis_runs(&self, document_id: &str) -> Result<Vec<AnalysisRunRecord>, AppError> {
+        let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        let mut stmt = conn.prepare(
+            "SELECT id, document_id, engine, model_versions_json, calibration_state, result_json, duration_ms, created_at
+             FROM analysis_runs
+             WHERE document_id = ?1
+             ORDER BY created_at DESC
+             LIMIT 50",
+        )?;
+
+        let rows = stmt
+            .query_map(params![document_id], |row| {
+                Ok(AnalysisRunRecord {
+                    id: row.get(0)?,
+                    document_id: row.get(1)?,
+                    engine: row.get(2)?,
+                    model_versions_json: row.get(3)?,
+                    calibration_state: row.get(4)?,
+                    result_json: row.get(5)?,
+                    duration_ms: row.get(6)?,
+                    created_at: row.get(7)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        Ok(rows)
+    }
 }
 
 #[cfg(test)]
@@ -741,13 +866,28 @@ mod tests {
             .expect("seed v1");
         }
 
-        let migrated = Database::open_file(&db_path).expect("migrate v1 -> v2");
+        let migrated = Database::open_file(&db_path).expect("migrate v1 -> v3");
         let health = migrated.health_check().expect("health");
-        assert_eq!(health.schema_version, 2);
+        assert_eq!(health.schema_version, 3);
         let docs = migrated.list_documents().expect("docs");
         assert_eq!(docs.len(), 1);
         assert_eq!(docs[0].title, "Eski Tez Taslağı");
         assert_eq!(docs[0].content_html, "");
+
+        let run = migrated
+            .save_analysis_run(SaveAnalysisRunInput {
+                document_id: "doc-v1".to_string(),
+                engine: "ant-ai-detector-v1".to_string(),
+                model_versions_json: "{\"berturk\":\"v2\"}".to_string(),
+                calibration_state: "uncalibrated_heuristic_temperature".to_string(),
+                result_json: "{\"label\":\"insufficient_text\"}".to_string(),
+                duration_ms: 42,
+            })
+            .expect("save analysis run");
+        assert_eq!(run.engine, "ant-ai-detector-v1");
+        let runs = migrated.list_analysis_runs("doc-v1").expect("list runs");
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].duration_ms, 42);
     }
 
     #[test]

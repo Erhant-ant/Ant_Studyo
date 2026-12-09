@@ -1,13 +1,16 @@
 use crate::db::{
-    CreateDocumentInput, DatabaseHealth, DocumentSummary, DocumentVersion, SaveVersionInput,
-    UpdateDocumentInput,
+    AnalysisRunRecord, CreateDocumentInput, DatabaseHealth, DocumentSummary, DocumentVersion,
+    SaveAnalysisRunInput, SaveVersionInput, UpdateDocumentInput,
 };
 use crate::error::SerializableError;
-use crate::queue::{AiJobEvent, AiProbeInput, AiProbeResult, AiRuntimeStatus, AiUnloadResult};
+use crate::queue::{
+    AiDetectionInput, AiJobEvent, AiProbeInput, AiProbeResult, AiRuntimeStatus, AiUnloadResult,
+};
 use crate::security::validate_loopback_ollama_url;
 use crate::text::{analyze_metrics, TextMetrics};
 use crate::AppState;
 use serde::Serialize;
+use serde_json::Value;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
 
@@ -42,7 +45,7 @@ pub fn get_app_diagnostics(state: State<'_, AppState>) -> Result<AppDiagnostics,
     Ok(AppDiagnostics {
         app_name: "Ant Academic Studio".to_string(),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
-        phase: "Phase 4 — Local AI Engines".to_string(),
+        phase: "Phase 5 — AI Detector Engine".to_string(),
         runtime: "tauri-desktop".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
@@ -184,4 +187,56 @@ pub async fn unload_ai_models(
         .ai
         .unload_all_models(include_ollama.unwrap_or(true))
         .await?)
+}
+
+#[tauri::command]
+pub async fn run_ai_detection(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: AiDetectionInput,
+) -> Result<Value, SerializableError> {
+    let doc_id_to_save = input.document_id.clone();
+    let sink: Arc<dyn Fn(AiJobEvent) + Send + Sync> = Arc::new(move |ev| {
+        let _ = app.emit("ai://job-event", ev);
+    });
+    let result = state.ai.run_ai_detection(input, Some(sink)).await?;
+
+    if let Some(doc_id) = doc_id_to_save.filter(|s| !s.trim().is_empty()) {
+        let engine = result
+            .get("engine")
+            .and_then(|v| v.as_str())
+            .unwrap_or("ant-ai-detector-v1")
+            .to_string();
+        let calibration_state = result
+            .get("calibration_status")
+            .and_then(|v| v.as_str())
+            .unwrap_or("uncalibrated_heuristic_temperature")
+            .to_string();
+        let model_versions_json = result
+            .get("model_versions")
+            .map(|v| v.to_string())
+            .unwrap_or_else(|| "{}".to_string());
+        let duration_ms = result
+            .get("duration_ms")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0);
+        let _ = state.db.save_analysis_run(SaveAnalysisRunInput {
+            document_id: doc_id,
+            engine,
+            model_versions_json,
+            calibration_state,
+            result_json: result.to_string(),
+            duration_ms,
+        });
+    }
+
+    Ok(result)
+}
+
+#[tauri::command]
+pub fn list_analysis_runs(
+    state: State<'_, AppState>,
+    document_id: String,
+) -> Result<Vec<AnalysisRunRecord>, SerializableError> {
+    Ok(state.db.list_analysis_runs(&document_id)?)
 }

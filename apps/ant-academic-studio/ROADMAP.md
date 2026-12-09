@@ -1,7 +1,7 @@
 # Geliştirme Yol Haritası ve MVP / Gelişmiş Sürüm Kapsamı (`ROADMAP.md`)
 
 **Proje:** Ant Academic Studio (`apps/ant-academic-studio`)  
-**Aşama:** Aşama 4 Tamamlandı (Kullanıcı Onayı Bekleniyor)  
+**Aşama:** Aşama 5 Tamamlandı (Kullanıcı Onayı Bekleniyor)  
 **Tarih:** 2026-12-09  
 
 ---
@@ -38,8 +38,8 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 | **Aşama 1** | Proje Temeli (Tauri 2, React, TS, SQLite, Test & Build) | 5 (`WP-1.1`..`WP-1.5`) | **5** | **%100** | Tamamlandı (Onaylandı) |
 | **Aşama 2** | Profesyonel Tasarım Sistemi (3 Tema, Bileşenler, Görsel Test) | 5 (`WP-2.1`..`WP-2.5`) | **5** | **%100** | Tamamlandı (Onaylandı) |
 | **Aşama 3** | Akademik Editör (Tiptap, Sekmeler, Sürüm, DOCX/MD) | 6 (`WP-3.1`..`WP-3.6`) | **6** | **%100** | Tamamlandı (Onaylandı) |
-| **Aşama 4** | Yerel AI Motorları (Python Worker, Kuyruk, İptal, Ollama) | 5 (`WP-4.1`..`WP-4.5`) | **5** | **%100** | Tamamlandı (Onay bekliyor) |
-| **Aşama 5** | AI Dedektörü (`BERTurk`, `XLM-R`, Segmentasyon, Kalibrasyon) | 6 (`WP-5.1`..`WP-5.6`) | 0 | %0 | Beklemede |
+| **Aşama 4** | Yerel AI Motorları (Python Worker, Kuyruk, İptal, Ollama) | 5 (`WP-4.1`..`WP-4.5`) | **5** | **%100** | Tamamlandı (Onaylandı) |
+| **Aşama 5** | AI Dedektörü (`BERTurk`, `XLM-R`, Segmentasyon, Kalibrasyon) | 6 (`WP-5.1`..`WP-5.6`) | **6** | **%100** | Tamamlandı (Onay bekliyor) |
 | **Aşama 6** | GPTZero Tarzı Analiz Arayüzü (Vurgular, Filtreler, Rapor) | 5 (`WP-6.1`..`WP-6.5`) | 0 | %0 | Beklemede |
 | **Aşama 7** | Grammarly Tarzı Akademik Düzenleme ve Kelime Önerici | 6 (`WP-7.1`..`WP-7.6`) | 0 | %0 | Beklemede |
 | **Aşama 8** | Scientific Integrity Guard (Deterministik + MiniLM Koruma) | 4 (`WP-8.1`..`WP-8.4`) | 0 | %0 | Beklemede |
@@ -47,7 +47,7 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 | **Aşama 10** | Optimizasyon, ONNX Kıyaslaması ve Güvenlik Denetimi | 4 (`WP-10.1`..`WP-10.4`) | 0 | %0 | Beklemede |
 | **Aşama 11** | Bilimsel AI Dedektörü Doğrulaması (Pilot Veri Seti & Metrikler) | 4 (`WP-11.1`..`WP-11.4`) | 0 | %0 | Beklemede |
 | **Aşama 12** | Yayına Hazırlık (Windows Installer, Temiz Kurulum, Release) | 4 (`WP-12.1`..`WP-12.4`) | 0 | %0 | Beklemede |
-| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **27** | **%41,54** (`27/65`) | **Aşama 4 Tamamlandı** |
+| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **33** | **%50,77** (`33/65`) | **Aşama 5 Tamamlandı** |
 
 ### Aşama 0 İş Paketleri (`WP-0.1` – `WP-0.6`)
 - `WP-0.1` — Monorepo & yerel donanım/ortam salt okunur denetimi ✅
@@ -85,3 +85,11 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 - `WP-4.3` — Rust alt süreç denetleyicisi (`src-tauri/src/worker/`), tek ağır AI görev kuyruğu (`src-tauri/src/queue/`), `ai://job-event` ilerleme akışı, `RunEvent::Exit` yetim süreç temizliği ve 7 Tauri IPC komutu ✅
 - `WP-4.4` — Tip güvenli Zod AI IPC istemcisi ve sağ inceleme panelinde dürüst **Yerel AI Motoru** denetimleri (sıfır sahte çıkarım, profil seçimi, yaşam döngüsü ve gerçek yerel doğrulama) ✅
 - `WP-4.5` — Gerçek yerel model inference testleri (`11/11` Pytest + Ruff), Rust (`12/12`, `-D warnings`), Vitest (`17/17`), 3 DPI Playwright E2E (`3/3`), görsel denetim, gerçek Tauri `.exe` tembel açılış testi (`0` Python süreci) ve `phase-04-runtime-baseline.md` benchmark kaydı ✅
+
+### Aşama 5 İş Paketleri (`WP-5.1` – `WP-5.6`)
+- `WP-5.1` — Yerel `BERTurk v2` (`sentinel_meta.json`, `tr_v2_norm_1`) ve `XLM-R` (`esikler.json` 3 bant) denetimi; şeffaf `norm_v2_turkish_compat` ön işleme ve duyarlılık testi (`norm_v2_upstream_verified: false` bildirimiyle) ✅
+- `WP-5.2` — Akademik düz yazı ayıklama (`Kaynakça`/References, doğrudan alıntı, tablo/formül, DOI/atıf satırları, başlık hariç tutma), kısaltma-korumalı Türkçe/İngilizce cümle bölme ve kesin karakter ofsetleri (`start_char`/`end_char`) ✅
+- `WP-5.3` — Deterministik TR/EN dil yönlendirme (Türkçe: `BERTurk + XLM-R` sıralı; İngilizce: yalnız `XLM-R`), token-duyarlı (`<= 256`) örtüşen pencereleme ve `< 60` nitelikli kelime `insufficient_text` kapısı ✅
+- `WP-5.4` — Sıcaklık ölçeklemeli kalibrasyon katmanı, `XLM-R` `esikler.json` 3-bant uygulaması ve çelişen dedektörleri asla ortalamayan uyuşmazlık → `uncertain` birleştirme motoru ✅
+- `WP-5.5` — Belge sınıflandırması (Ölçüm A, `mixed_signal: null`) ile metin bölümü dağılımının (Ölçüm B) kesin ayrımı, cümle bazlı `lower_reliability: true` etiketi ve `detect_ai` NDJSON eylemi ✅
+- `WP-5.6` — SQLite `v2 → v3` göçü (`analysis_runs.model_versions_json`), Rust `run_ai_detection`/`list_analysis_runs` IPC, Zod sözleşmeleri (`mixed_signal: z.null()`), `20/20` Python (gerçek TR/EN inference dahil), `12/12` Rust, `17/17` Vitest, `3/3` E2E ve `phase-05-detector-calibration.md` kaydı ✅

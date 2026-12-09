@@ -64,11 +64,17 @@ Bu klasör, Aşama 4, 5, 10 ve 11 boyunca gerçek referans donanımda gerçekle�
 - **Gerçek yerel çıkarım (`balanced`):** `MiniLM` `48 ms`, `BERTurk v2` `49 ms` (`load 675 ms`), `XLM-R` `81 ms` (`load 3.335 ms`), Ollama `qwen3.5:4b` `11,92 tok/sn` (`json_valid=true`, `2.581 MB` VRAM).
 - **İptal ve boşaltma:** Canlı akış iptali `820 ms` (`+220 ms` tepki); `unload_all` ile `1.313,02 MB` RAM ve `2.581 MB → 0 MB` VRAM anında serbest bırakıldı.
 
+### 3.4 Aşama 5 AI Dedektörü Ön İşleme & Uyuşmazlık Ölçümleri (2026-12-09)
+- **Ayrıntılı rapor:** [phase-05-detector-calibration.md](phase-05-detector-calibration.md)
+- **Türkçe akademik örnek (`156` nitelikli kelime, `BERTurk + XLM-R` sıralı):** `5.663 ms` — `BERTurk` (`0,0011 AI`) vs `XLM-R` (`0,9965 AI`) alan kayması çelişkisi yakalandı → `uncertain` (`disagreement_detected=true`, `mixed_signal=null`).
+- **İngilizce akademik örnek (`167` nitelikli kelime, yalnız `XLM-R`):** `3.941 ms` — dil yönlendirme Türkçe `BERTurk`'ü çağırmadı; `esl_false_positive_caution` ve `xlmr_domain_shift` uyarıları eklendi.
+- **Gerçek Tauri 2 Debug EXE başlatma (SQLite `v3`):** Pencere açılışı `3.216 ms`, Rust Private RAM `4,23 MB`, `NEW_PYTHON_SPAWNED=0`, yerel SQLite otomatik `v2 → v3` (`analysis_runs.model_versions_json`) göçü başarılı.
+
 ---
 
 ## 4. Gelecek Benchmark Dosya Şeması
 
 - [phase-04-runtime-baseline.md](phase-04-runtime-baseline.md) — ✅ Aşama 4 Python worker soğuk/sıcak açılış, RAM, VRAM, canlı iptal ve boşaltma ölçümleri kaydedildi.
-- `docs/benchmarks/phase-05-detector-calibration.md` — `BERTurk (norm_v2)` + `XLM-R` uzunluk ve uyuşmazlık testleri.
+- [phase-05-detector-calibration.md](phase-05-detector-calibration.md) — ✅ Aşama 5 `BERTurk (norm_v2 compat)` + `XLM-R` duyarlılık, dil yönlendirme, uzunluk kapısı ve uyuşmazlık ölçümleri kaydedildi.
 - `docs/benchmarks/phase-10-onnx-vs-pytorch.md` — PyTorch FP32 vs ONNX FP32/INT8 hız, RAM ve doğruluk/ECE karşılaştırması.
 - `docs/benchmarks/phase-11-scientific-validation.md` — ≥200 örneklik pilot veri seti 16 metrik raporu (belge bazlı ayrım, ESL & Türkçe FPR analizi, izinli ücretsiz rakip kıyası).

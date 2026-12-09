@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BrowserPreviewWorkspaceClient } from "../../src/lib/ipc/client";
 import {
+  AiDetectionResultSchema,
   AiPerformanceProfileSchema,
   AiProbeInputSchema,
   AiRuntimeStatusSchema,
@@ -38,7 +39,7 @@ describe("IPC Zod schemas and BrowserPreviewWorkspaceClient", () => {
     const diag = await client.getAppDiagnostics();
 
     expect(diag.runtime).toBe("browser-preview");
-    expect(diag.database.schemaVersion).toBe(2);
+    expect(diag.database.schemaVersion).toBe(3);
     expect(diag.security.localOnly).toBe(true);
     expect(diag.security.telemetryEnabled).toBe(false);
 
@@ -50,6 +51,51 @@ describe("IPC Zod schemas and BrowserPreviewWorkspaceClient", () => {
     await expect(client.runAiModelProbe({ target: "minilm" })).rejects.toThrow(
       /native Tauri desktop runtime/i,
     );
+    await expect(client.runAiDetection({ text: "Örnek akademik metin." })).rejects.toThrow(
+      /native Tauri desktop runtime/i,
+    );
+
+    // Zod schema MUST reject fabricated non-null 3-class mixed_signal from binary classifiers
+    const fabricatedMixed = AiDetectionResultSchema.safeParse({
+      engine: "ant-ai-detector-v1",
+      detected_language: "tr",
+      models_used: ["berturk", "xlmr"],
+      model_versions: {},
+      norm_v2_mode: "canonical_turkish_unicode_compat",
+      norm_v2_upstream_verified: false,
+      calibration_status: "uncalibrated_heuristic_temperature",
+      duration_ms: 100,
+      ram_rss_mb: 500,
+      document_classification: {
+        label: "mixed",
+        confidence_band: "moderate",
+        calibration_status: "uncalibrated_heuristic_temperature",
+        low_context_warning: false,
+        disagreement_detected: false,
+        mixed_derivation: "segment_composition_only",
+        signal_scores: { human_signal: 0.4, ai_signal: 0.4, mixed_signal: 0.2 },
+        detector_summaries: [],
+      },
+      segment_distribution: {
+        total_segments: 1,
+        analyzed_segments: 1,
+        excluded_segments: 0,
+        insufficient_segments: 0,
+        qualified_words: 150,
+        excluded_words: 0,
+        human_aligned_words: 75,
+        ai_aligned_words: 75,
+        mixed_or_uncertain_words: 0,
+        unscored_or_excluded_words: 0,
+        human_aligned_pct: 50,
+        ai_aligned_pct: 50,
+        mixed_or_uncertain_pct: 0,
+        unscored_or_excluded_pct: 0,
+      },
+      segments: [],
+      warnings: ["not_authorship_proof"],
+    });
+    expect(fabricatedMixed.success).toBe(false);
 
     const created = await client.createDocument({
       title: "İstatistiksel Yöntem Bölümü",

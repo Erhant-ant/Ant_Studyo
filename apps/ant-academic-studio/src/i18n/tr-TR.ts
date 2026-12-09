@@ -2,7 +2,7 @@ import type { TranslationCatalog } from "./types";
 
 export const trTR: TranslationCatalog = {
   appTagline: "Yerel Akademik Yazım ve Analiz Stüdyosu",
-  phaseBadge: "Aşama 4 — Yerel AI Motorları",
+  phaseBadge: "Aşama 5 — AI Dedektörü",
   skipToMain: "Ana editöre geç",
   closeLabel: "Kapat",
   languageSwitchLabel: "Arayüz dili",

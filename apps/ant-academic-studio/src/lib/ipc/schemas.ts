@@ -186,3 +186,149 @@ export const AiJobEventSchema = z.object({
   percent: z.number().int().min(0).max(100),
 });
 export type AiJobEvent = z.infer<typeof AiJobEventSchema>;
+
+export const DetectionLabelSchema = z.enum([
+  "human",
+  "ai",
+  "mixed",
+  "uncertain",
+  "insufficient_text",
+  "excluded",
+]);
+export type DetectionLabel = z.infer<typeof DetectionLabelSchema>;
+
+export const ConfidenceBandSchema = z.enum(["high", "moderate", "low", "none"]);
+export type ConfidenceBand = z.infer<typeof ConfidenceBandSchema>;
+
+export const DetectorVoteSchema = z.object({
+  model_key: z.enum(["berturk", "xlmr"]),
+  raw_logits: z.array(z.number()).length(2),
+  raw_ai_prob: z.number().min(0).max(1),
+  scaled_ai_prob: z.number().min(0).max(1),
+  band: z.enum(["human", "ai", "uncertain"]),
+  below_min_words: z.boolean(),
+});
+export type DetectorVote = z.infer<typeof DetectorVoteSchema>;
+
+export const SentenceDetectionSchema = z.object({
+  index: z.number().int().nonnegative(),
+  text: z.string(),
+  start_char: z.number().int().nonnegative(),
+  end_char: z.number().int().nonnegative(),
+  word_count: z.number().int().nonnegative(),
+  label: DetectionLabelSchema,
+  confidence_band: ConfidenceBandSchema,
+  signal_strength: z.number().min(0).max(1),
+  disagreement: z.boolean(),
+  disagreement_delta: z.number().nullable(),
+  lower_reliability: z.literal(true),
+  detector_votes: z.array(DetectorVoteSchema),
+});
+export type SentenceDetection = z.infer<typeof SentenceDetectionSchema>;
+
+export const SegmentDetectionSchema = z.object({
+  index: z.number().int().nonnegative(),
+  text: z.string(),
+  start_char: z.number().int().nonnegative(),
+  end_char: z.number().int().nonnegative(),
+  word_count: z.number().int().nonnegative(),
+  language: z.enum(["tr", "en", "unknown"]),
+  excluded: z.boolean(),
+  exclusion_reason: z.string().nullable(),
+  window_count: z.number().int().nonnegative(),
+  label: DetectionLabelSchema,
+  confidence_band: ConfidenceBandSchema,
+  signal_strength: z.number().min(0).max(1),
+  disagreement: z.boolean(),
+  disagreement_delta: z.number().nullable(),
+  short_segment_warning: z.boolean(),
+  detector_votes: z.array(DetectorVoteSchema),
+  sentences: z.array(SentenceDetectionSchema),
+});
+export type SegmentDetection = z.infer<typeof SegmentDetectionSchema>;
+
+export const DetectorSummarySchema = z.object({
+  model_key: z.enum(["berturk", "xlmr"]),
+  segments_evaluated: z.number().int().nonnegative(),
+  mean_raw_ai_prob: z.number().min(0).max(1),
+  mean_scaled_ai_prob: z.number().min(0).max(1),
+  verdict_counts: z.object({
+    human: z.number().int().nonnegative(),
+    ai: z.number().int().nonnegative(),
+    uncertain: z.number().int().nonnegative(),
+  }),
+});
+export type DetectorSummary = z.infer<typeof DetectorSummarySchema>;
+
+export const DocumentClassificationSchema = z.object({
+  label: z.enum(["human", "ai", "mixed", "uncertain", "insufficient_text"]),
+  confidence_band: ConfidenceBandSchema,
+  calibration_status: z.enum(["uncalibrated_heuristic_temperature", "calibrated_holdout"]),
+  low_context_warning: z.boolean(),
+  disagreement_detected: z.boolean(),
+  mixed_derivation: z.string().nullable(),
+  signal_scores: z.object({
+    human_signal: z.number().min(0).max(1).nullable(),
+    ai_signal: z.number().min(0).max(1).nullable(),
+    mixed_signal: z.null(),
+  }),
+  detector_summaries: z.array(DetectorSummarySchema),
+});
+export type DocumentClassification = z.infer<typeof DocumentClassificationSchema>;
+
+export const SegmentDistributionSchema = z.object({
+  total_segments: z.number().int().nonnegative(),
+  analyzed_segments: z.number().int().nonnegative(),
+  excluded_segments: z.number().int().nonnegative(),
+  insufficient_segments: z.number().int().nonnegative(),
+  qualified_words: z.number().int().nonnegative(),
+  excluded_words: z.number().int().nonnegative(),
+  human_aligned_words: z.number().int().nonnegative(),
+  ai_aligned_words: z.number().int().nonnegative(),
+  mixed_or_uncertain_words: z.number().int().nonnegative(),
+  unscored_or_excluded_words: z.number().int().nonnegative(),
+  human_aligned_pct: z.number().min(0).max(100),
+  ai_aligned_pct: z.number().min(0).max(100),
+  mixed_or_uncertain_pct: z.number().min(0).max(100),
+  unscored_or_excluded_pct: z.number().min(0).max(100),
+});
+export type SegmentDistribution = z.infer<typeof SegmentDistributionSchema>;
+
+export const AiDetectionInputSchema = z.object({
+  text: z.string().max(250_000),
+  language: LocaleSchema.optional(),
+  documentId: z.string().optional(),
+  includeSentences: z.boolean().optional(),
+  jobId: z.string().optional(),
+});
+export type AiDetectionInput = z.input<typeof AiDetectionInputSchema>;
+
+export const AiDetectionResultSchema = z.object({
+  engine: z.string(),
+  detected_language: z.enum(["tr", "en", "mixed", "unknown"]),
+  models_used: z.array(z.string()),
+  model_versions: z.record(z.string(), z.string()),
+  norm_v2_mode: z.string(),
+  norm_v2_upstream_verified: z.boolean(),
+  calibration_status: z.enum(["uncalibrated_heuristic_temperature", "calibrated_holdout"]),
+  duration_ms: z.number().int().nonnegative(),
+  ram_rss_mb: z.number().nonnegative(),
+  document_classification: DocumentClassificationSchema,
+  segment_distribution: SegmentDistributionSchema,
+  segments: z.array(SegmentDetectionSchema),
+  warnings: z.array(z.string()),
+});
+export type AiDetectionResult = z.infer<typeof AiDetectionResultSchema>;
+
+export const AnalysisRunRecordSchema = z.object({
+  id: z.string(),
+  documentId: z.string(),
+  engine: z.string(),
+  modelVersionsJson: z.string(),
+  calibrationState: z.string(),
+  resultJson: z.string(),
+  durationMs: z.number().int().nonnegative(),
+  createdAt: z.string(),
+});
+export type AnalysisRunRecord = z.infer<typeof AnalysisRunRecordSchema>;
+export const AnalysisRunListSchema = z.array(AnalysisRunRecordSchema);
