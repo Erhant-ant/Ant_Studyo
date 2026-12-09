@@ -3,7 +3,7 @@
 **Yerel, ücretsiz, gizlilik öncelikli ve bilimsel bütünlük korumalı akademik yazım, metin analizi ve yapay zekâ sinyal inceleme masaüstü uygulaması.**
 
 - **Monorepo Konumu:** `apps/ant-academic-studio` (`Ant_Studyo`)
-- **Mevcut Durum:** **Aşama 0 Tamamlandı** — Kapsamlı rakip araştırması, kullanıcı şikâyet analizi, bilimsel literatür taraması, 3 özgün arayüz konsepti, sadeleştirilmiş teknoloji yığını, mimari/güvenlik/performans/test dokümantasyonu hazır. *(Kodlama Aşama 1 onayı ile başlayacaktır.)*
+- **Mevcut Durum:** **Aşama 1 Tamamlandı** (`v0.1.0-alpha.0`) — Tauri 2 + Rust + SQLite FTS5 + React 19 + TypeScript + Vite 7 + Tailwind v4 + Biome + Vitest + Playwright temeli kuruldu, derlendi ve doğrulandı. *(Aşama 2 — Tam Tasarım Sistemi kullanıcı onayıyla başlayacaktır.)*
 - **Lisans:** MIT License (bkz. [LICENSES.md](LICENSES.md))
 - **Geliştirme Dalı:** `feat/ant-academic-studio`
 

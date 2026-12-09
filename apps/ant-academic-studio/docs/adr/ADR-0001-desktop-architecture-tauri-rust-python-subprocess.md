@@ -1,6 +1,6 @@
 # ADR-0001: Tauri 2 + Rust Çekirdeği ve Python `stdin/stdout` NDJSON Alt Süreç Mimarisi
 
-- **Durum:** Önerildi (Aşama 0 — Kullanıcı Onayına Sunuluyor)
+- **Durum:** Kabul Edildi (Kullanıcı Onayı: 2026-12-09)
 - **Tarih:** 2026-12-09
 - **İlgili Belgeler:** `ARCHITECTURE.md`, `SECURITY.md`, `PERFORMANCE.md`
 

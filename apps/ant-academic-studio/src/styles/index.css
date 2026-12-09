@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --bg-app: #f7f9f8;
+  --bg-surface: #ffffff;
+  --bg-subtle: #fbfdfc;
+  --bg-accent-soft: #d1fae5;
+  --text-primary: #182522;
+  --text-secondary: #475569;
+  --text-accent: #065f46;
+  --brand-primary: #087f5b;
+  --brand-primary-hover: #065f46;
+  --brand-on-primary: #ffffff;
+  --border-subtle: #e2e8e6;
+  --error-text: #b91c1c;
+  --error-bg: #fef2f2;
+  --focus-ring: #087f5b;
+  --font-ui: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+}
+
+:root[data-theme="obsidian-slate"] {
+  color-scheme: dark;
+  --bg-app: #111816;
+  --bg-surface: #16201d;
+  --bg-subtle: #1d2a26;
+  --bg-accent-soft: #11382d;
+  --text-primary: #e8f0ed;
+  --text-secondary: #9caea7;
+  --text-accent: #34d399;
+  --brand-primary: #059669;
+  --brand-primary-hover: #087f5b;
+  --brand-on-primary: #ffffff;
+  --border-subtle: #2a3a35;
+  --error-text: #fca5a5;
+  --error-bg: #3b1518;
+  --focus-ring: #34d399;
+}
+
+:root[data-theme="scholarly-paper"] {
+  color-scheme: light;
+  --bg-app: #f2efe9;
+  --bg-surface: #faf8f3;
+  --bg-subtle: #f5f2eb;
+  --bg-accent-soft: #dcefe6;
+  --text-primary: #1e2421;
+  --text-secondary: #525e58;
+  --text-accent: #0a6b4e;
+  --brand-primary: #0a6b4e;
+  --brand-primary-hover: #06523b;
+  --brand-on-primary: #ffffff;
+  --border-subtle: #dfd9ce;
+  --error-text: #b91c1c;
+  --error-bg: #fef2f2;
+  --focus-ring: #0a6b4e;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

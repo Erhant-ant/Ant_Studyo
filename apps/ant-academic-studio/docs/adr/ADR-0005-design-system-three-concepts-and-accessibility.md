@@ -1,6 +1,6 @@
 # ADR-0005: Üç Özgün Tema Konsepti, WCAG 2.2 AA/AAA ve Yerel Font Lisans Politikası
 
-- **Durum:** Önerildi (Aşama 0 — Kullanıcı Onayına Sunuluyor)
+- **Durum:** Kabul Edildi (Kullanıcı Onayı: 2026-12-09)
 - **Tarih:** 2026-12-09
 - **İlgili Belgeler:** `DESIGN_SYSTEM.md`, `LICENSES.md`, `TEST_PLAN.md`
 

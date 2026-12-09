@@ -1,7 +1,7 @@
 # Geliştirme Yol Haritası ve MVP / Gelişmiş Sürüm Kapsamı (`ROADMAP.md`)
 
 **Proje:** Ant Academic Studio (`apps/ant-academic-studio`)  
-**Aşama:** Aşama 0 Tamamlandı (Kullanıcı Onayı Bekleniyor)  
+**Aşama:** Aşama 1 Tamamlandı (Kullanıcı Onayı Bekleniyor)  
 **Tarih:** 2026-12-09  
 
 ---
@@ -34,8 +34,8 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 
 | Aşama | Başlık | İş Paketi Sayısı | Tamamlanan | Aşama İlerlemesi | Durum |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **Aşama 0** | Araştırma, Rakip/Literatür Analizi, Tasarım Konseptleri ve Mimari | 6 (`WP-0.1`..`WP-0.6`) | **6** | **%100** | Tamamlandı (Onay bekliyor) |
-| **Aşama 1** | Proje Temeli (Tauri 2, React, TS, SQLite, Test & Build) | 5 (`WP-1.1`..`WP-1.5`) | 0 | %0 | Beklemede |
+| **Aşama 0** | Araştırma, Rakip/Literatür Analizi, Tasarım Konseptleri ve Mimari | 6 (`WP-0.1`..`WP-0.6`) | **6** | **%100** | Tamamlandı (Onaylandı) |
+| **Aşama 1** | Proje Temeli (Tauri 2, React, TS, SQLite, Test & Build) | 5 (`WP-1.1`..`WP-1.5`) | **5** | **%100** | Tamamlandı (Onay bekliyor) |
 | **Aşama 2** | Profesyonel Tasarım Sistemi (3 Tema, Bileşenler, Görsel Test) | 5 (`WP-2.1`..`WP-2.5`) | 0 | %0 | Beklemede |
 | **Aşama 3** | Akademik Editör (Tiptap, Sekmeler, Sürüm, DOCX/MD) | 6 (`WP-3.1`..`WP-3.6`) | 0 | %0 | Beklemede |
 | **Aşama 4** | Yerel AI Motorları (Python Worker, Kuyruk, İptal, Ollama) | 5 (`WP-4.1`..`WP-4.5`) | 0 | %0 | Beklemede |
@@ -47,7 +47,7 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 | **Aşama 10** | Optimizasyon, ONNX Kıyaslaması ve Güvenlik Denetimi | 4 (`WP-10.1`..`WP-10.4`) | 0 | %0 | Beklemede |
 | **Aşama 11** | Bilimsel AI Dedektörü Doğrulaması (Pilot Veri Seti & Metrikler) | 4 (`WP-11.1`..`WP-11.4`) | 0 | %0 | Beklemede |
 | **Aşama 12** | Yayına Hazırlık (Windows Installer, Temiz Kurulum, Release) | 4 (`WP-12.1`..`WP-12.4`) | 0 | %0 | Beklemede |
-| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **6** | **%9,23** (`6/65`) | **Aşama 0 Tamamlandı** |
+| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **11** | **%16,92** (`11/65`) | **Aşama 1 Tamamlandı** |
 
 ### Aşama 0 İş Paketleri (`WP-0.1` – `WP-0.6`)
 - `WP-0.1` — Monorepo & yerel donanım/ortam salt okunur denetimi ✅
@@ -56,3 +56,10 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 - `WP-0.4` — Özellik karşılaştırma, benimseme matrisi ve teknoloji arındırma ✅
 - `WP-0.5` — Üç özgün arayüz konsepti ve WCAG kontrast doğrulamalı tasarım sistemi ✅
 - `WP-0.6` — Mimari, güvenlik, performans, test planı, ADR'ler, kalıcı dokümanlar ve Git hijyen doğrulaması ✅
+
+### Aşama 1 İş Paketleri (`WP-1.1` – `WP-1.5`)
+- `WP-1.1` — MSVC Build Tools (`14.51.36231`), Windows SDK (`10.0.26100.0`) ve WebView2 (`158.0.4370.61`) derleme doğrulaması ✅
+- `WP-1.2` — React 19, TypeScript, Vite 7, Tailwind CSS v4, Zod, Vitest, Playwright (Edge) ve Biome 2.6.10 kurulumu ✅
+- `WP-1.3` — Tauri 2, Rust çekirdeği, gömülü SQLite + FTS5 göçleri (`v1`), path/loopback/FTS5 güvenlik korumaları ve uygulama simgeleri ✅
+- `WP-1.4` — Tip güvenli Zod Tauri IPC istemcisi, `tr-TR`/`en-US` i18n, Türkçe `I/İ/ı/i` yardımcıları, erişilebilir Aşama 1 kabuğu ve birim/entegrasyon/E2E testleri ✅
+- `WP-1.5` — `tsc`, Biome, Vitest (`7/7`), Rust (`8/8`), `RUSTFLAGS="-D warnings"`, Playwright E2E (`2/2`), gerçek Tauri `.exe` derlemesi ve açılış/RAM/SQLite doğrulaması ✅

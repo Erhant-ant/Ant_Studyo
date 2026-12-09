@@ -1,6 +1,6 @@
 # ADR-0003: Scientific Integrity Guard ve AI Atlatma (Humanizer) Yasağı
 
-- **Durum:** Önerildi (Aşama 0 — Kullanıcı Onayına Sunuluyor)
+- **Durum:** Kabul Edildi (Kullanıcı Onayı: 2026-12-09)
 - **Tarih:** 2026-12-09
 - **İlgili Belgeler:** `ARCHITECTURE.md`, `docs/research/user-feedback-analysis.md`, `MODEL_REGISTRY.md`
 

@@ -1,0 +1,76 @@
+import type { TranslationCatalog } from "./types";
+
+export const trTR: TranslationCatalog = {
+  appTagline: "Yerel, Gizlilik Öncelikli Akademik Yazım ve Analiz Stüdyosu",
+  phaseBadge: "Aşama 1 — Proje Temeli",
+  skipToMain: "Ana içeriğe geç",
+  languageSwitchLabel: "Arayüz dili",
+  themeLabel: "Tema",
+  themes: {
+    emeraldDesk: "Emerald Desk (Açık)",
+    obsidianSlate: "Obsidian Slate (Koyu)",
+    scholarlyPaper: "Scholarly Paper (Kâğıt)",
+  },
+  runtimeLabels: {
+    tauriDesktop: "Tauri 2 Masaüstü (Yerel SQLite + FTS5)",
+    browserPreview: "Tarayıcı Önizleme Modu (Geçici Bellek)",
+  },
+  diagnostics: {
+    heading: "Yerel Sistem ve Güvenlik Durumu",
+    refresh: "Yenile",
+    runtime: "Çalışma Ortamı",
+    database: "Yerel Veri Tabanı",
+    fts5: "Tam Metin Arama (FTS5)",
+    schema: "Şema Sürümü",
+    privacy: "Gizlilik Politikası",
+    ollamaEndpoint: "Ollama Hedefi",
+    ready: "Hazır",
+    enabled: "Etkin",
+    disabled: "Devre Dışı",
+    localOnlyValue: "%100 Yerel • Sıfır Bulut • Sıfır Telemetri",
+    loading: "Sistem durumu doğrulanıyor...",
+    errorPrefix: "Doğrulama hatası:",
+  },
+  workspace: {
+    heading: "Yerel Belge Deposu Doğrulaması",
+    description:
+      "Bu Aşama 1 ekranı yalnızca tamamlanmış çekirdek işlevleri sunar: yerel SQLite + FTS5 kayıt, Türkçe Unicode metin ölçümü ve güvenli arama.",
+    newDocumentHeading: "Yeni Taslak Kaydı",
+    titleLabel: "Belge Başlığı",
+    titlePlaceholder: "Örn. Yüksek Lisans Yöntem Taslağı",
+    languageLabel: "Belge Dili",
+    profileLabel: "Akademik Profil",
+    profiles: {
+      article: "Makale",
+      thesis: "Tez",
+      proposal: "Araştırma Önerisi",
+    },
+    contentLabel: "Örnek Akademik Metin",
+    contentPlaceholder:
+      "Türkçe (İ/ı/ş/ğ/ü/ö/ç) veya İngilizce akademik metninizi yazın; kelime, cümle ve paragraf metrikleri anlık hesaplanır.",
+    saveButton: "Yerel Depoya Kaydet",
+    savingButton: "Kaydediliyor...",
+    searchLabel: "FTS5 Yerel Arama",
+    searchPlaceholder: "Başlık veya metin içinde ara...",
+    clearSearch: "Temizle",
+    documentsHeading: "Kayıtlı Yerel Belgeler",
+    emptyList: "Henüz kayıtlı yerel belge yok. Yukarıdan ilk taslağınızı ekleyebilirsiniz.",
+    emptySearch: "Arama sorgusuyla eşleşen belge bulunamadı.",
+    deleteDocument: "Sil",
+    wordsUnit: "kelime",
+    statusSaved: "Belge yerel depoya kaydedildi.",
+    statusDeleted: "Belge yerel depodan silindi.",
+    validationTitleRequired: "Lütfen boş olmayan bir belge başlığı girin.",
+  },
+  metrics: {
+    words: "Kelime",
+    characters: "Karakter",
+    sentences: "Cümle",
+    paragraphs: "Paragraf",
+  },
+  footer: {
+    privacyNotice:
+      "Tüm veriler bilgisayarınızda kalır. Harici CDN, hesap veya bulut yüklemesi yoktur.",
+    nextPhaseNote: "Sıradaki aşama: Aşama 2 — Tam Tasarım Sistemi ve 3 Panelli Çalışma Alanı.",
+  },
+};

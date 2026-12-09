@@ -1,0 +1,76 @@
+import type { TranslationCatalog } from "./types";
+
+export const enUS: TranslationCatalog = {
+  appTagline: "Local-First, Privacy-Preserving Academic Writing & Analysis Studio",
+  phaseBadge: "Phase 1 — Foundation",
+  skipToMain: "Skip to main content",
+  languageSwitchLabel: "Interface language",
+  themeLabel: "Theme",
+  themes: {
+    emeraldDesk: "Emerald Desk (Light)",
+    obsidianSlate: "Obsidian Slate (Dark)",
+    scholarlyPaper: "Scholarly Paper",
+  },
+  runtimeLabels: {
+    tauriDesktop: "Tauri 2 Desktop (Local SQLite + FTS5)",
+    browserPreview: "Browser Preview Mode (In-Memory)",
+  },
+  diagnostics: {
+    heading: "Local Runtime & Security Posture",
+    refresh: "Refresh",
+    runtime: "Runtime",
+    database: "Local Database",
+    fts5: "Full-Text Search (FTS5)",
+    schema: "Schema Version",
+    privacy: "Privacy Policy",
+    ollamaEndpoint: "Ollama Endpoint",
+    ready: "Ready",
+    enabled: "Enabled",
+    disabled: "Disabled",
+    localOnlyValue: "100% Local • Zero Cloud • Zero Telemetry",
+    loading: "Verifying local runtime...",
+    errorPrefix: "Verification error:",
+  },
+  workspace: {
+    heading: "Local Document Store Verification",
+    description:
+      "This Phase 1 shell exposes only verified core capabilities: local SQLite + FTS5 persistence, Unicode-safe Turkish/English metrics, and sanitized search.",
+    newDocumentHeading: "New Draft Record",
+    titleLabel: "Document Title",
+    titlePlaceholder: "e.g., Methodology Draft Chapter",
+    languageLabel: "Document Language",
+    profileLabel: "Academic Profile",
+    profiles: {
+      article: "Article",
+      thesis: "Thesis",
+      proposal: "Research Proposal",
+    },
+    contentLabel: "Sample Academic Text",
+    contentPlaceholder:
+      "Enter Turkish or English academic text to measure live Unicode word, sentence, and paragraph metrics.",
+    saveButton: "Save to Local Store",
+    savingButton: "Saving...",
+    searchLabel: "FTS5 Local Search",
+    searchPlaceholder: "Search document titles and content...",
+    clearSearch: "Clear",
+    documentsHeading: "Stored Local Documents",
+    emptyList: "No local documents saved yet. Create your first draft above.",
+    emptySearch: "No documents matched your search query.",
+    deleteDocument: "Delete",
+    wordsUnit: "words",
+    statusSaved: "Document saved to local store.",
+    statusDeleted: "Document deleted from local store.",
+    validationTitleRequired: "Please provide a non-empty document title.",
+  },
+  metrics: {
+    words: "Words",
+    characters: "Characters",
+    sentences: "Sentences",
+    paragraphs: "Paragraphs",
+  },
+  footer: {
+    privacyNotice:
+      "All data remains on your machine. Zero external CDNs, accounts, or cloud uploads.",
+    nextPhaseNote: "Next phase: Phase 2 — Full Design System and 3-Panel Workspace.",
+  },
+};

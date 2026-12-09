@@ -1,6 +1,6 @@
 # ADR-0002: AI Dedektörü Kalibrasyonu, İki Ölçüm Ayrımı ve Sahte `Mixed` Yasağı
 
-- **Durum:** Önerildi (Aşama 0 — Kullanıcı Onayına Sunuluyor)
+- **Durum:** Kabul Edildi (Kullanıcı Onayı: 2026-12-09)
 - **Tarih:** 2026-12-09
 - **İlgili Belgeler:** `docs/research/academic-literature-review.md`, `MODEL_REGISTRY.md`, `DESIGN_SYSTEM.md`
 

@@ -33,7 +33,22 @@ Bu klasör, Aşama 4, 5, 10 ve 11 boyunca gerçek referans donanımda gerçekle�
 
 ---
 
-## 3. Gelecek Benchmark Dosya Şeması
+## 3. Aşama 1 Gerçek Masaüstü Ölçümleri (2026-12-09 — Debug Derleme)
+
+| Ölçüm | Değer | Not |
+| :--- | :---: | :--- |
+| Vite üretim ön yüz paketi (`dist/`) | `337,11 kB` JS (`102,24 kB` gzip) • `12,63 kB` CSS (`3,64 kB` gzip) | 2,34 sn derleme süresi |
+| Tauri 2 Debug EXE boyutu | `14,51 MB` | `src-tauri/target/debug/ant-academic-studio.exe` |
+| İlk soğuk pencere açılışı (yeni WebView2 profili) | `3.016 ms` | İlk WebView2 kullanıcı veri dizini oluşturma dahil |
+| Sıcak pencere açılışı (2. başlatma) | `293 ms` | Hedef `< 2.000 ms` içinde |
+| Boşta Rust ana süreç RAM (Private / WorkingSet) | `5,67 MB` / `32,80 MB` | Python AI worker başlatılmadan |
+| Boşta WebView2 alt süreçleri RAM (Private / WorkingSet) | `253,50 MB` / `463,56 MB` | Debug derleme, WebView2 `158.0.4370.61` |
+| Birleşik boşta Özel RAM (Private) | `259,17 MB` | Release derlemede Aşama 10'da yeniden ölçülecek |
+| Yerel SQLite FTS5 ilk açılış veritabanı | Oluşturuldu (`4.096 bayt`) | `%LOCALAPPDATA%\com.antstudyo.academic-studio\ant-academic-studio.sqlite3` |
+
+---
+
+## 4. Gelecek Benchmark Dosya Şeması
 
 - `docs/benchmarks/phase-04-runtime-baseline.md` — Python worker soğuk/sıcak açılış, RAM, idle unload ve iptal süreleri.
 - `docs/benchmarks/phase-05-detector-calibration.md` — `BERTurk (norm_v2)` + `XLM-R` uzunluk ve uyuşmazlık testleri.

@@ -2,6 +2,16 @@
 
 Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimini ve [Semantic Versioning](https://semver.org/) ilkelerini izler.
 
+## [Unreleased] — Aşama 1 (2026-12-09)
+
+### Eklendi
+- **Proje Temeli (`WP-1.1`–`WP-1.5`):**
+  - Frontend iskeleti: React 19, TypeScript (katı mod), Vite 7, Tailwind CSS v4, Zod 4, Lucide React, Biome 2.6.10, Vitest 4 + Testing Library ve Microsoft Edge tabanlı Playwright E2E yapılandırması.
+  - Native masaüstü çekirdeği (`src-tauri/`): Tauri 2 + Rust + Tokio + Serde + gömülü SQLite FTS5 (`rusqlite 0.32`) + `unicode-segmentation`, en az ayrıcalıklı Tauri 2 capability (`core:default`), katı CSP ve özgün zümrüt geometrik simgeler.
+  - Güvenlik ve yerel metin çekirdeği: Path traversal / Windows yasaklı aygıt adı koruması (`validate_confined_path`), yalnız loopback Ollama koruması (`validate_loopback_ollama_url`), FTS5 sorgu arındırması (`sanitize_fts5_query`) ve Türkçe `I/İ/ı/i` koruyucu metin yardımcıları.
+  - Dürüst Aşama 1 doğrulama kabuğu: `tr-TR` / `en-US` dil değişimi, 3 tema önizlemesi (`Emerald Desk`, `Obsidian Slate`, `Scholarly Paper`), yerel sistem/güvenlik tanılama ve yerel belge ekleme/FTS5 arama/silme akışı.
+  - ADR-0001..0005 durumları kullanıcı onayıyla `Kabul Edildi` olarak güncellendi.
+
 ## [Unreleased] — Aşama 0 (2026-12-09)
 
 ### Eklendi

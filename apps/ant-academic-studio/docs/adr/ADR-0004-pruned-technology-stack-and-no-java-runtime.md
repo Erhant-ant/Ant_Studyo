@@ -1,6 +1,6 @@
 # ADR-0004: Sadeleştirilmiş Bağımlılık Yığını ve Java Çalışma Zamanının Reddi
 
-- **Durum:** Önerildi (Aşama 0 — Kullanıcı Onayına Sunuluyor)
+- **Durum:** Kabul Edildi (Kullanıcı Onayı: 2026-12-09)
 - **Tarih:** 2026-12-09
 - **İlgili Belgeler:** `docs/research/technology-evaluation.md`, `LICENSES.md`
 
