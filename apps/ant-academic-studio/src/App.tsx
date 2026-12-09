@@ -76,6 +76,7 @@ import type {
   AiHighlightGranularity,
 } from "./editor/aiSignalDecorations";
 import type { WritingHighlightConfig } from "./editor/writingDecorations";
+import { MAX_REFERENCE_FILE_BYTES, parseReferenceFile } from "./features/citations/zoteroParsers";
 import {
   evaluateIntegrityDeterministicClient,
   extractManuscriptProtectedEntities,
@@ -103,8 +104,11 @@ import type {
   DocumentSummary,
   DocumentVersion,
   IgnoredRuleEntry,
+  LocalSimilarityResult,
   PersonalDictionaryEntry,
+  ReferenceRecord,
   ThemeId,
+  VerifyDoiResult,
   VerifyIntegrityResponse,
   WordSynonymsResult,
 } from "./lib/ipc/schemas";
@@ -239,6 +243,17 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
   const [integrityVerifierRunning, setIntegrityVerifierRunning] = useState(false);
   const [integrityVerifierError, setIntegrityVerifierError] = useState<string | null>(null);
 
+  const [references, setReferences] = useState<ReferenceRecord[]>([]);
+  const [referenceImportError, setReferenceImportError] = useState<string | null>(null);
+  const [doiResultsByRefId, setDoiResultsByRefId] = useState<Record<string, VerifyDoiResult>>({});
+  const [doiVerifyingRefId, setDoiVerifyingRefId] = useState<string | null>(null);
+  const [doiError, setDoiError] = useState<string | null>(null);
+  const [localSimilarityByTab, setLocalSimilarityByTab] = useState<
+    Record<string, LocalSimilarityResult>
+  >({});
+  const [localSimilarityRunning, setLocalSimilarityRunning] = useState(false);
+  const [localSimilarityError, setLocalSimilarityError] = useState<string | null>(null);
+
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [tabs, setTabs] = useState<OpenTab[]>(() => [createBlankTab(prefs.locale)]);
   const [activeTabId, setActiveTabId] = useState<string>(() => tabs[0]?.tabId ?? "tab-1");
@@ -305,16 +320,18 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
       setLoadingDiag(true);
       setDiagError(null);
       try {
-        const [diag, docs, ai, dict] = await Promise.all([
+        const [diag, docs, ai, dict, refs] = await Promise.all([
           client.getAppDiagnostics(),
           activeQuery.trim() ? client.searchDocuments(activeQuery) : client.listDocuments(),
           client.getAiRuntimeStatus(false),
           client.listPersonalDictionary(),
+          client.listReferences(),
         ]);
         setDiagnostics(diag);
         setDocuments(docs);
         setAiStatus(ai);
         setPersonalDictionary(dict);
+        setReferences(refs);
       } catch (err) {
         setDiagError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -1065,6 +1082,142 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
     [activeTab.language, client, t.integrityGuard.heading],
   );
 
+  const handleImportReferencesFile = useCallback(
+    async (file: File) => {
+      setReferenceImportError(null);
+      try {
+        if (file.size > MAX_REFERENCE_FILE_BYTES) {
+          throw new Error("Reference file exceeds 5 MB security limit.");
+        }
+        const raw =
+          typeof file.text === "function"
+            ? await file.text()
+            : await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result ?? ""));
+                reader.onerror = () => reject(reader.error ?? new Error("Failed to read file."));
+                reader.readAsText(file, "utf-8");
+              });
+        const parsed = parseReferenceFile(file.name, raw);
+        if (parsed.length === 0) {
+          throw new Error("No valid references found in the selected file.");
+        }
+        await client.upsertReferencesBatch(parsed);
+        const refreshed = await client.listReferences();
+        setReferences(refreshed);
+        setLiveStatus(`${parsed.length} ${t.citations.importSuccessSuffix}`);
+      } catch (err) {
+        setReferenceImportError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [client, t.citations.importSuccessSuffix],
+  );
+
+  const handleDeleteReference = useCallback(
+    async (id: string) => {
+      setReferenceImportError(null);
+      try {
+        await client.deleteReference(id);
+        const refreshed = await client.listReferences();
+        setReferences(refreshed);
+      } catch (err) {
+        setReferenceImportError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [client],
+  );
+
+  const handleVerifyDoi = useCallback(
+    async (ref: ReferenceRecord, explicitConsent: boolean) => {
+      if (!explicitConsent || !ref.doi) return;
+      const jobId = `doi-${Date.now()}`;
+      activeAiJobIdRef.current = jobId;
+      setDoiVerifyingRefId(ref.id);
+      setDoiError(null);
+      try {
+        const res = await client.verifyDoiMetadata({
+          doi: ref.doi,
+          referenceId: ref.id,
+          explicitUserConsent: true,
+          provider: "auto",
+          jobId,
+        });
+        setDoiResultsByRefId((prev) => ({ ...prev, [ref.id]: res }));
+        const refreshed = await client.listReferences();
+        setReferences(refreshed);
+      } catch (err) {
+        setDoiError(err instanceof Error ? err.message : String(err));
+      } finally {
+        activeAiJobIdRef.current = null;
+        setDoiVerifyingRefId(null);
+      }
+    },
+    [client],
+  );
+
+  const handleRunLocalSimilarity = useCallback(async () => {
+    const text = activeTab.contentText;
+    if (!text.trim()) return;
+    const jobId = `sim-${Date.now()}`;
+    activeAiJobIdRef.current = jobId;
+    setLocalSimilarityRunning(true);
+    setLocalSimilarityError(null);
+    setAiJobEvent({
+      jobId,
+      state: "queued",
+      message: t.citations.similarityHeading,
+      percent: 10,
+    });
+    try {
+      const res = await client.runLocalSimilarity({
+        activeText: text,
+        activeTitle: activeTab.title || t.tabsBar.untitledTab,
+        ...(activeTab.docId ? { activeDocumentId: activeTab.docId } : {}),
+        jobId,
+      });
+      setLocalSimilarityByTab((prev) => ({ ...prev, [activeTab.tabId]: res }));
+      if (client.isDesktopRuntime()) {
+        const updatedAi = await client.getAiRuntimeStatus(false);
+        setAiStatus(updatedAi);
+      }
+    } catch (err) {
+      setLocalSimilarityError(err instanceof Error ? err.message : String(err));
+    } finally {
+      activeAiJobIdRef.current = null;
+      setLocalSimilarityRunning(false);
+    }
+  }, [
+    activeTab.contentText,
+    activeTab.docId,
+    activeTab.tabId,
+    activeTab.title,
+    client,
+    t.citations.similarityHeading,
+    t.tabsBar.untitledTab,
+  ]);
+
+  const handleInsertTextAtCursor = useCallback(
+    (text: string) => {
+      if (editorHandleRef.current?.insertTextAtCursor(text)) {
+        setLiveStatus(t.citations.insertedToast);
+      }
+    },
+    [t.citations.insertedToast],
+  );
+
+  const handleAppendBibliographyEntry = useCallback(
+    (entryText: string, headingIfMissing: string | null) => {
+      if (editorHandleRef.current?.appendBibliographyEntry(entryText, headingIfMissing)) {
+        setLiveStatus(t.citations.insertedToast);
+      }
+    },
+    [t.citations.insertedToast],
+  );
+
+  const handleFocusPlainRange = useCallback((startChar: number, endChar: number) => {
+    editorHandleRef.current?.focusPlainRange(startChar, endChar);
+  }, []);
+
   const openNewTab = useCallback(() => {
     const fresh = createBlankTab(prefs.locale);
     setTabs((prev) => [...prev, fresh]);
@@ -1493,6 +1646,17 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
         keywords: "integrity bütünlük bilimsel minilm koruma",
         onSelect: () => {
           setInspectorTab("integrity");
+          setFocusMode(false);
+          updatePrefs((p) => (p.rightCollapsed ? { ...p, rightCollapsed: false } : p));
+        },
+      },
+      {
+        id: "open-sources",
+        label: t.commandPalette.commands.openSources,
+        keywords:
+          "sources kaynakça apa zotero bibtex ris doi similarity benzerlik ifade phrasebank",
+        onSelect: () => {
+          setInspectorTab("sources");
           setFocusMode(false);
           updatePrefs((p) => (p.rightCollapsed ? { ...p, rightCollapsed: false } : p));
         },
@@ -2308,7 +2472,9 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                   aiDetectionRunning ||
                   llmReviewRunning ||
                   wordSynonymsRunning ||
-                  integrityVerifierRunning
+                  integrityVerifierRunning ||
+                  localSimilarityRunning ||
+                  doiVerifyingRefId !== null
                 }
                 aiJobEvent={aiJobEvent}
                 aiError={aiError}
@@ -2370,6 +2536,21 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                 integrityVerifierRunning={integrityVerifierRunning}
                 integrityVerifierError={integrityVerifierError}
                 onVerifyCandidateEdit={(orig, sugg) => void handleVerifyCandidateEdit(orig, sugg)}
+                references={references}
+                doiResultsByRefId={doiResultsByRefId}
+                doiVerifyingRefId={doiVerifyingRefId}
+                doiError={doiError}
+                referenceImportError={referenceImportError}
+                localSimilarityResult={localSimilarityByTab[activeTab.tabId] ?? null}
+                localSimilarityRunning={localSimilarityRunning}
+                localSimilarityError={localSimilarityError}
+                onImportReferencesFile={(file) => void handleImportReferencesFile(file)}
+                onDeleteReference={(id) => void handleDeleteReference(id)}
+                onVerifyDoi={(ref, consent) => void handleVerifyDoi(ref, consent)}
+                onInsertTextAtCursor={handleInsertTextAtCursor}
+                onAppendBibliographyEntry={handleAppendBibliographyEntry}
+                onFocusPlainRange={handleFocusPlainRange}
+                onRunLocalSimilarity={() => void handleRunLocalSimilarity()}
                 theme={prefs.theme}
                 onThemeChange={(nextTheme) => updatePrefs((p) => ({ ...p, theme: nextTheme }))}
                 t={t}

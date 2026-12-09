@@ -591,4 +591,61 @@ describe("App Phase 3 Academic Editor & Multi-Tab Integration", () => {
       ),
     ).toBeInTheDocument();
   }, 15_000);
+
+  it("supports APA 7 cross-checking, Zotero BibTeX import, phrasebank insert, opt-in DOI lock, and local similarity in Kaynaklar tab", async () => {
+    const user = userEvent.setup();
+    const client = new BrowserPreviewWorkspaceClient();
+
+    const dupPara =
+      "Bu çalışmada üniversite öğrencilerinin akademik yazım öz-yeterlik düzeyleri ile eleştirel düşünme becerileri arasındaki ilişki incelenmiştir (Yılmaz, 2024).";
+    const manuscript = `Giriş\n\n${dupPara}\n\n${dupPara}`;
+
+    await client.createDocument({
+      title: "Kaynakça ve Benzerlik Testi",
+      language: "tr-TR",
+      profile: "article",
+      contentText: manuscript,
+      contentHtml: `<h2>Giriş</h2><p>${dupPara}</p><p>${dupPara}</p>`,
+    });
+
+    render(<App client={client} />);
+
+    // Open saved document
+    const docBtn = await screen.findByRole("button", { name: /^Kaynakça ve Benzerlik Testi/i });
+    await user.click(docBtn);
+
+    // Open Kaynaklar tab -> verify missing citation (Yılmaz, 2024)
+    await user.click(screen.getByRole("tab", { name: "Kaynaklar" }));
+    expect(await screen.findByText("Kaynakçada Bulunmayan Atıflar")).toBeInTheDocument();
+    expect(screen.getByText("(Yılmaz, 2024)")).toBeInTheDocument();
+
+    // Switch to Zotero & İfade sub-tab and import a BibTeX file
+    await user.click(screen.getByRole("button", { name: "Zotero & İfade" }));
+    const bibFile = new File(
+      [
+        `@article{yilmaz2024,\n  author = {Yılmaz, Ahmet},\n  title = {Akademik Yazım Öz-Yeterliği},\n  journal = {Eğitim Dergisi},\n  year = {2024},\n  doi = {10.1000/tr.2024.01}\n}`,
+      ],
+      "zotero-export.bib",
+      { type: "application/x-bibtex" },
+    );
+    const refInput = screen.getByLabelText("Zotero İçe Aktar");
+    await user.upload(refInput, bibFile);
+
+    expect(await screen.findByText("Akademik Yazım Öz-Yeterliği")).toBeInTheDocument();
+    // Privacy lock: DOI verify button stays disabled when opt-in checkbox is unchecked
+    expect(screen.getByRole("button", { name: "DOI Doğrula" })).toBeDisabled();
+
+    // Return to APA 7 & Yapı -> matched Zotero ref now offers 1-click "Kaynakçaya Ekle"
+    await user.click(screen.getByRole("button", { name: "APA 7 & Yapı" }));
+    await user.click(await screen.findByRole("button", { name: "Kaynakçaya Ekle" }));
+    expect(
+      await screen.findByText("Tüm metin içi atıflar kaynakça kayıtlarıyla eşleşiyor."),
+    ).toBeInTheDocument();
+
+    // Switch to Benzerlik sub-tab -> verify scope boundary notice & duplicate paragraph match
+    await user.click(screen.getByRole("button", { name: "Benzerlik" }));
+    expect(screen.getByText(/Küresel İntihal Taraması Değildir/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Yerel Benzerlik Tara" }));
+    expect(await screen.findByText("Yinelenen Paragraf")).toBeInTheDocument();
+  }, 15_000);
 });

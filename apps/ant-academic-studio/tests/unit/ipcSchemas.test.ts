@@ -39,7 +39,7 @@ describe("IPC Zod schemas and BrowserPreviewWorkspaceClient", () => {
     const diag = await client.getAppDiagnostics();
 
     expect(diag.runtime).toBe("browser-preview");
-    expect(diag.database.schemaVersion).toBe(3);
+    expect(diag.database.schemaVersion).toBe(4);
     expect(diag.security.localOnly).toBe(true);
     expect(diag.security.telemetryEnabled).toBe(false);
 
@@ -54,6 +54,18 @@ describe("IPC Zod schemas and BrowserPreviewWorkspaceClient", () => {
     await expect(client.runAiDetection({ text: "Örnek akademik metin." })).rejects.toThrow(
       /native Tauri desktop runtime/i,
     );
+    await expect(
+      client.verifyDoiMetadata({
+        doi: "10.1007/s40979-026-00226-w",
+        explicitUserConsent: false,
+      }),
+    ).rejects.toThrow(/explicitUserConsent/i);
+    await expect(
+      client.verifyDoiMetadata({
+        doi: "10.1007/s40979-026-00226-w",
+        explicitUserConsent: true,
+      }),
+    ).rejects.toThrow(/native Tauri desktop runtime/i);
 
     // Zod schema MUST reject fabricated non-null 3-class mixed_signal from binary classifiers
     const fabricatedMixed = AiDetectionResultSchema.safeParse({

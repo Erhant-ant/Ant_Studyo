@@ -32,6 +32,7 @@ import type {
   AiHighlightGranularity,
 } from "../editor/aiSignalDecorations";
 import { AiDetectorPanel } from "../features/ai-detector/AiDetectorPanel";
+import { CitationsAndSimilarityPanel } from "../features/citations/CitationsAndSimilarityPanel";
 import type { ManuscriptProtectedEntities } from "../features/integrity-guard/deterministicIntegrityGuard";
 import { IntegrityGuardPanel } from "../features/integrity-guard/IntegrityGuardPanel";
 import type {
@@ -58,9 +59,12 @@ import type {
   DocumentVersion,
   IgnoredRuleEntry,
   LlmAcademicSuggestion,
+  LocalSimilarityResult,
   PersonalDictionaryEntry,
+  ReferenceRecord,
   TextMetrics,
   ThemeId,
+  VerifyDoiResult,
   VerifyIntegrityResponse,
   WordSynonymsResult,
 } from "../lib/ipc/schemas";
@@ -68,6 +72,7 @@ import type {
 export type InspectorTabId =
   | "writing"
   | "integrity"
+  | "sources"
   | "ai"
   | "stats"
   | "history"
@@ -153,6 +158,21 @@ export interface RightInspectorPanelProps {
   integrityVerifierRunning: boolean;
   integrityVerifierError: string | null;
   onVerifyCandidateEdit: (original: string, suggested: string) => void;
+  references: ReferenceRecord[];
+  doiResultsByRefId: Record<string, VerifyDoiResult>;
+  doiVerifyingRefId: string | null;
+  doiError: string | null;
+  referenceImportError: string | null;
+  localSimilarityResult: LocalSimilarityResult | null;
+  localSimilarityRunning: boolean;
+  localSimilarityError: string | null;
+  onImportReferencesFile: (file: File) => void;
+  onDeleteReference: (id: string) => void;
+  onVerifyDoi: (ref: ReferenceRecord, explicitConsent: boolean) => void;
+  onInsertTextAtCursor: (text: string) => void;
+  onAppendBibliographyEntry: (entryText: string, headingIfMissing: string | null) => void;
+  onFocusPlainRange: (startChar: number, endChar: number) => void;
+  onRunLocalSimilarity: () => void;
   theme: ThemeId;
   onThemeChange: (theme: ThemeId) => void;
   t: TranslationCatalog;
@@ -248,6 +268,21 @@ export function RightInspectorPanel({
   integrityVerifierRunning,
   integrityVerifierError,
   onVerifyCandidateEdit,
+  references,
+  doiResultsByRefId,
+  doiVerifyingRefId,
+  doiError,
+  referenceImportError,
+  localSimilarityResult,
+  localSimilarityRunning,
+  localSimilarityError,
+  onImportReferencesFile,
+  onDeleteReference,
+  onVerifyDoi,
+  onInsertTextAtCursor,
+  onAppendBibliographyEntry,
+  onFocusPlainRange,
+  onRunLocalSimilarity,
   theme,
   onThemeChange,
   t,
@@ -275,6 +310,7 @@ export function RightInspectorPanel({
         <TabsList>
           <TabsTrigger value="writing">{t.inspector.tabs.writing}</TabsTrigger>
           <TabsTrigger value="integrity">{t.inspector.tabs.integrity}</TabsTrigger>
+          <TabsTrigger value="sources">{t.inspector.tabs.sources}</TabsTrigger>
           <TabsTrigger value="ai">{t.inspector.tabs.ai}</TabsTrigger>
           <TabsTrigger value="stats">{t.inspector.tabs.stats}</TabsTrigger>
           <TabsTrigger value="history">{t.inspector.tabs.history}</TabsTrigger>
@@ -338,6 +374,35 @@ export function RightInspectorPanel({
             aiJobEvent={aiJobEvent}
             aiBusy={aiBusy}
             onVerifyCandidateEdit={onVerifyCandidateEdit}
+            onCancelAiJob={onCancelAiJob}
+            t={t}
+          />
+        </TabsContent>
+
+        {/* Phase 9 Citations, APA 7, Zotero, Phrasebank & Local Similarity Tab */}
+        <TabsContent value="sources">
+          <CitationsAndSimilarityPanel
+            isDesktopRuntime={isDesktopRuntime}
+            docLanguage={docLanguage}
+            docProfile={docProfile}
+            contentText={contentText}
+            references={references}
+            doiResultsByRefId={doiResultsByRefId}
+            doiVerifyingRefId={doiVerifyingRefId}
+            doiError={doiError}
+            importError={referenceImportError}
+            similarityResult={localSimilarityResult}
+            similarityRunning={localSimilarityRunning}
+            similarityError={localSimilarityError}
+            aiJobEvent={aiJobEvent}
+            aiBusy={aiBusy}
+            onImportReferencesFile={onImportReferencesFile}
+            onDeleteReference={onDeleteReference}
+            onVerifyDoi={onVerifyDoi}
+            onInsertTextAtCursor={onInsertTextAtCursor}
+            onAppendBibliographyEntry={onAppendBibliographyEntry}
+            onFocusPlainRange={onFocusPlainRange}
+            onRunLocalSimilarity={onRunLocalSimilarity}
             onCancelAiJob={onCancelAiJob}
             t={t}
           />

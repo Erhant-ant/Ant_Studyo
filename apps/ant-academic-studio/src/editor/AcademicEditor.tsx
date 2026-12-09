@@ -81,6 +81,8 @@ export interface AcademicEditorHandle {
     expectedOriginal: string,
     replacement: string,
   ) => boolean;
+  insertTextAtCursor: (text: string) => boolean;
+  appendBibliographyEntry: (entryText: string, headingIfMissing: string | null) => boolean;
   undo: () => boolean;
 }
 
@@ -283,6 +285,29 @@ export function AcademicEditor({
         if (current !== expectedOriginal.trim()) return false;
         editor.view.dispatch(closeHistory(editor.state.tr));
         return editor.chain().focus().insertContentAt({ from, to }, replacement).run();
+      },
+      insertTextAtCursor(text: string) {
+        if (!editor || !text) return false;
+        editor.view.dispatch(closeHistory(editor.state.tr));
+        return editor.chain().focus().insertContent(text).run();
+      },
+      appendBibliographyEntry(entryText: string, headingIfMissing: string | null) {
+        if (!editor || !entryText.trim()) return false;
+        editor.view.dispatch(closeHistory(editor.state.tr));
+        const endPos = editor.state.doc.content.size;
+        const nodes: Array<Record<string, unknown>> = [];
+        if (headingIfMissing) {
+          nodes.push({
+            type: "heading",
+            attrs: { level: 2 },
+            content: [{ type: "text", text: headingIfMissing }],
+          });
+        }
+        nodes.push({
+          type: "paragraph",
+          content: [{ type: "text", text: entryText.trim() }],
+        });
+        return editor.chain().focus().insertContentAt(endPos, nodes).run();
       },
       undo() {
         if (!editor?.can().undo()) return false;

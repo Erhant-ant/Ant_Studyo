@@ -2,6 +2,25 @@
 
 Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimini ve [Semantic Versioning](https://semver.org/) ilkelerini izler.
 
+## [Unreleased] — Aşama 9 (2026-12-09)
+
+### Eklendi
+- **SQLite `v4` Yerel Kaynak Kütüphanesi & Rust IPC (`src-tauri/src/db/mod.rs`, `queue/mod.rs`, `commands/mod.rs`, `lib.rs`):**
+  - Kayıpsız `v3 → v4` şema göçü ile `references_library` tablosu (DOI/citekey tekilleştirme indeksleri) ve 5 yeni Tauri IPC komutu: `list_references`, `upsert_references_batch`, `delete_reference`, `run_local_similarity` (yerel SQLite belgelerini otomatik tarar) ve `verify_doi_metadata` (`explicit_user_consent == true` ve katı DOI sözdizimi kilidiyle).
+- **Çevrim Dışı Hibrit Yerel Benzerlik & Katı Opt-in DOI Doğrulayıcı (`python-worker/pipeline/similarity.py`, `doi_lookup.py`):**
+  - `MiniLM-L12-v2` 384-boyutlu kosinüs benzerliği + `4-gram` Jaccard çakışması + `Kaynakça` ayıklama + doğrudan alıntı (`"..."`/`“...”`) ve metin içi atıf ayrımı (`duplicate_paragraph`, `direct_quote_overlap`, `uncited_high_similarity`, `semantic_overlap`); Turnitin/iThenticate eşdeğeri olmadığı açık kapsam bildirimiyle sunulur.
+  - `doi_lookup.py`: Varsayılan olarak kapalı; açık onay olmadan `SecurityPolicyError` fırlatır; yalnız `api.crossref.org` ve `api.openalex.org` adreslerine tek DOI sorgusu atar (`follow_redirects=False`), belge metnini asla iletmez ve eşleşmeyen sorgularda sahte kaynak iddiasında bulunmaz.
+- **Zotero Uyumluluğu, APA 7 Çapraz Denetleyici ve Özgün TR/EN İfade Kütüphanesi (`src/features/citations/`):**
+  - Sıfır ek bağımlılıkla DoS korumalı (`<= 5 MB`, `<= 500` kayıt) `.bib` (BibTeX), `.ris` (RIS) ve `.json` (CSL-JSON) ayrıştırıcıları + APA 7 metin içi/kaynakça biçimlendiricileri (`zoteroParsers.ts`).
+  - Gerçek zamanlı APA 7 metin içi ↔ kaynakça eşleştirme, eksik kaynakça (Zotero kütüphanesiyle eşleşirse 1 tıkla `Kaynakçaya Ekle`), metinde kullanılmayan kayıt, yinelenen kayıt, hatalı DOI, belge profiline (`Makale`/`Tez`/`Öneri`) göre yapısal bölüm kontrolü ve `Özet ↔ Abstract` sayı/uzunluk tutarlılığı (`apa7Checker.ts`).
+  - 9 akademik retorik işlevde (`Amaç`, `Literatür`, `Hipotez`, `Yöntem`, `Bulgular`, `Tartışma`, `Sınırlılık`, `Sonuç`, `Geçişler`) 54 özgün MIT lisanslı TR/EN ifade kalıbı (`academicPhrasebank.ts`).
+- **Sağ Panelde `Kaynaklar` (`Sources`) Sekmesi (`CitationsAndSimilarityPanel.tsx`, `AcademicEditor.tsx`, `App.tsx`):**
+  - `APA 7 & Yapı`, `Zotero & İfade` ve `Benzerlik` alt sekmeleri, atomik geri alınabilir `insertTextAtCursor` / `appendBibliographyEntry` editör yardımcıları ve `Ctrl+K` Komut Paleti kısayolu.
+
+### Düzeltildi
+- `apa7Checker.ts` içinde kısa hatalı DOI öneklerinin (`10.12/...`) de hatalı DOI adayı olarak yakalanması için aday desen kapsamı genişletildi.
+- `CitationsAndSimilarityPanel.tsx` görsel denetiminde saptanan `--signal-mixed-border` / `--signal-mixed-text` tema token eşlemesi ve benzerlik alıntı kutusundaki `line-clamp-2` alt dolgu taşması giderildi.
+
 ## [Unreleased] — Aşama 8 (2026-12-09) — MVP (`v0.1.0`) Çekirdeği Tamamlandı
 
 ### Eklendi

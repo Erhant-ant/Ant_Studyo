@@ -49,6 +49,8 @@ class WorkerRequest(BaseModel):
         "academic_review",
         "word_synonyms",
         "verify_integrity",
+        "local_similarity",
+        "verify_doi",
         "ollama_generate",
         "cancel",
         "shutdown",
@@ -151,3 +153,28 @@ class VerifyIntegrityPayload(BaseModel):
     source_text: str | None = Field(default=None, max_length=250_000)
     language: Literal["tr-TR", "en-US"] = "tr-TR"
     use_minilm: bool = True
+
+
+class LocalCorpusDocument(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=128)
+    title: str = Field(max_length=300)
+    text: str = Field(max_length=65_000)
+
+
+class LocalSimilarityPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    active_text: str = Field(min_length=1, max_length=250_000)
+    active_title: str = Field(default="Active Draft", max_length=300)
+    corpus_documents: list[LocalCorpusDocument] = Field(default_factory=list, max_length=50)
+    use_minilm: bool = True
+
+
+class VerifyDoiPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    doi: str = Field(min_length=5, max_length=200)
+    explicit_user_consent: bool = False
+    provider: Literal["auto", "crossref", "openalex"] = "auto"

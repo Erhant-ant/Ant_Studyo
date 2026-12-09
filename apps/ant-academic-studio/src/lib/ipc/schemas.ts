@@ -492,3 +492,116 @@ export const WordSynonymsResultSchema = z.object({
   ram_rss_mb: z.number().nonnegative(),
 });
 export type WordSynonymsResult = z.infer<typeof WordSynonymsResultSchema>;
+
+export const ReferenceRecordSchema = z.object({
+  id: z.string(),
+  citekey: z.string(),
+  title: z.string(),
+  authorsJson: z.string(),
+  year: z.string(),
+  venue: z.string(),
+  doi: z.string(),
+  cslJson: z.string(),
+  sourceFormat: z.string(),
+  verifiedStatus: z.string(),
+  createdAt: z.string(),
+});
+export type ReferenceRecord = z.infer<typeof ReferenceRecordSchema>;
+export const ReferenceListSchema = z.array(ReferenceRecordSchema);
+
+export const UpsertReferenceInputSchema = z.object({
+  citekey: z.string().trim().min(1).max(120),
+  title: z.string().trim().min(1).max(600),
+  authorsJson: z.string().default("[]"),
+  year: z.string().max(16).default(""),
+  venue: z.string().max(240).default(""),
+  doi: z.string().max(200).default(""),
+  cslJson: z.string().default("{}"),
+  sourceFormat: z.enum(["bibtex", "ris", "csl_json", "manual"]).default("manual"),
+});
+export type UpsertReferenceInput = z.input<typeof UpsertReferenceInputSchema>;
+
+export const LocalCorpusDocInputSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  text: z.string().max(250_000),
+});
+export type LocalCorpusDocInput = z.input<typeof LocalCorpusDocInputSchema>;
+
+export const LocalSimilarityInputSchema = z.object({
+  activeText: z.string().max(250_000),
+  activeTitle: z.string().optional(),
+  activeDocumentId: z.string().optional(),
+  corpusDocuments: z.array(LocalCorpusDocInputSchema).max(40).optional(),
+  jobId: z.string().optional(),
+});
+export type LocalSimilarityInput = z.input<typeof LocalSimilarityInputSchema>;
+
+export const LocalSimilarityMatchSchema = z.object({
+  id: z.string(),
+  scope: z.enum(["self_duplicate", "local_library"]),
+  match_type: z.enum([
+    "duplicate_paragraph",
+    "direct_quote_overlap",
+    "uncited_high_similarity",
+    "semantic_overlap",
+  ]),
+  source_paragraph_index: z.number().int().nonnegative(),
+  source_start_char: z.number().int().nonnegative(),
+  source_end_char: z.number().int().nonnegative(),
+  source_excerpt: z.string(),
+  target_document_id: z.string().nullable(),
+  target_document_title: z.string(),
+  target_paragraph_index: z.number().int().nonnegative(),
+  target_excerpt: z.string(),
+  semantic_similarity: z.number().min(-1).max(1).nullable(),
+  lexical_overlap: z.number().min(0).max(1),
+  is_direct_quote: z.boolean(),
+  has_citation: z.boolean(),
+});
+export type LocalSimilarityMatch = z.infer<typeof LocalSimilarityMatchSchema>;
+
+export const LocalSimilarityResultSchema = z.object({
+  engine: z.string(),
+  minilm_used: z.boolean(),
+  active_paragraphs: z.number().int().nonnegative(),
+  corpus_documents_scanned: z.number().int().nonnegative(),
+  corpus_paragraphs_scanned: z.number().int().nonnegative(),
+  direct_quote_paragraphs: z.number().int().nonnegative(),
+  matches: z.array(LocalSimilarityMatchSchema),
+  duration_ms: z.number().int().nonnegative(),
+  ram_rss_mb: z.number().nonnegative(),
+  scope_notice: z.string(),
+});
+export type LocalSimilarityResult = z.infer<typeof LocalSimilarityResultSchema>;
+
+export const VerifyDoiInputSchema = z.object({
+  doi: z.string().trim().min(5).max(200),
+  referenceId: z.string().optional(),
+  explicitUserConsent: z.boolean(),
+  provider: z.enum(["auto", "crossref", "openalex"]).optional(),
+  jobId: z.string().optional(),
+});
+export type VerifyDoiInput = z.input<typeof VerifyDoiInputSchema>;
+
+export const DoiMetadataSchema = z.object({
+  doi: z.string(),
+  title: z.string(),
+  authors: z.array(z.string()),
+  year: z.string(),
+  venue: z.string(),
+  url: z.string(),
+});
+export type DoiMetadata = z.infer<typeof DoiMetadataSchema>;
+
+export const VerifyDoiResultSchema = z.object({
+  engine: z.string(),
+  doi: z.string(),
+  status: z.enum(["verified_crossref", "verified_openalex", "not_found", "network_error"]),
+  provider_used: z.enum(["crossref", "openalex"]).nullable(),
+  metadata: DoiMetadataSchema.nullable(),
+  honesty_note: z.string(),
+  duration_ms: z.number().int().nonnegative(),
+  error: z.string().nullable(),
+});
+export type VerifyDoiResult = z.infer<typeof VerifyDoiResultSchema>;

@@ -14,9 +14,10 @@ test("Phase 4 Local AI Engine UI + Phase 3 Tiptap academic editor render cleanly
   await page.goto("/");
 
   await expect(page.getByRole("heading", { level: 1, name: "Ant Academic Studio" })).toBeVisible();
-  await expect(page.getByText("Aşama 8 — Bilimsel Bütünlük")).toBeVisible();
+  await expect(page.getByText("Aşama 9 — Kaynakça ve Benzerlik")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Dil & Anlatım", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Bütünlük", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Kaynaklar", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "AI Tespiti", exact: true })).toBeVisible();
   await expect(
     page.getByRole("toolbar", { name: "Akademik biçimlendirme araç çubuğu" }),
@@ -66,7 +67,7 @@ test("Phase 4 Local AI Engine UI + Phase 3 Tiptap academic editor render cleanly
   await expect(page.getByText("Geri Yükleme Öncesi")).toBeVisible();
 
   // Import a local Markdown file with XSS payload and verify sanitization
-  const fileInput = page.locator('input[type="file"]');
+  const fileInput = page.locator('input[type="file"][accept*=".docx"]');
   await fileInput.setInputFiles({
     name: "ornek-makale.md",
     mimeType: "text/markdown",
@@ -109,6 +110,18 @@ test("Phase 4 Local AI Engine UI + Phase 3 Tiptap academic editor render cleanly
     .fill("Birinci değişken ikinci değişkeni etkilemektedir.");
   await page.getByRole("button", { name: "Bütünlüğü Doğrula" }).click();
   await expect(page.getByText(/Korelasyon\/ilişki ifadesi nedensellik iddiasına/i)).toBeVisible();
+
+  // Phase 9: Verify Kaynaklar tab (APA 7, Academic Phrasebank insert, Local Similarity scope notice)
+  await page.getByRole("tab", { name: "Kaynaklar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Kaynakça, İfade & Benzerlik" })).toBeVisible();
+  await page.getByRole("button", { name: "Zotero & İfade", exact: true }).click();
+  await expect(page.getByText("Yerel Akademik İfade Kütüphanesi (TR/EN)")).toBeVisible();
+  await page.getByRole("button", { name: "Editöre Ekle" }).first().click();
+  await expect(editor).toContainText("Bu araştırmanın temel amacı");
+  await page.getByRole("button", { name: "Benzerlik", exact: true }).click();
+  await expect(page.getByText(/Küresel İntihal Taraması Değildir/i)).toBeVisible();
+  await page.getByRole("button", { name: "Yerel Benzerlik Tara" }).click();
+  await expect(page.getByText("Yüksek yerel benzerlik bulunmadı")).toBeVisible();
 
   // Verify Command Palette & theme switching
   await page.keyboard.press("Control+k");

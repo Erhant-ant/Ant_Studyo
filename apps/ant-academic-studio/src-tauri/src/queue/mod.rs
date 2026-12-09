@@ -99,6 +99,35 @@ pub struct VerifyIntegrityInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct LocalCorpusDocInput {
+    pub id: String,
+    pub title: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalSimilarityInput {
+    pub active_text: String,
+    pub active_title: Option<String>,
+    pub active_document_id: Option<String>,
+    #[serde(default)]
+    pub corpus_documents: Vec<LocalCorpusDocInput>,
+    pub job_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VerifyDoiInput {
+    pub doi: String,
+    pub reference_id: Option<String>,
+    pub explicit_user_consent: bool,
+    pub provider: Option<String>,
+    pub job_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AiProbeResult {
     pub job_id: String,
     pub target: String,
@@ -741,6 +770,110 @@ impl AiRuntimeService {
         .await
     }
 
+    pub async fn run_local_similarity(
+        &self,
+        input: LocalSimilarityInput,
+        on_event: Option<Arc<dyn Fn(AiJobEvent) + Send + Sync>>,
+    ) -> Result<Value, AppError> {
+        if input.active_text.trim().is_empty() {
+            return Err(AppError::Validation(
+                "Active manuscript text cannot be empty for local similarity analysis.".to_string(),
+            ));
+        }
+        if input.active_text.len() > 250_000 {
+            return Err(AppError::Validation(
+                "Active manuscript exceeds 250,000 byte limit for local similarity.".to_string(),
+            ));
+        }
+        if input.corpus_documents.len() > 50 {
+            return Err(AppError::Validation(
+                "Local similarity supports up to 50 comparison documents per run.".to_string(),
+            ));
+        }
+        let job_id = input
+            .job_id
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| format!("sim-{}", Uuid::new_v4()));
+
+        let corpus_payload: Vec<Value> = input
+            .corpus_documents
+            .into_iter()
+            .take(50)
+            .map(|doc| {
+                let bounded: String = doc.text.chars().take(60_000).collect();
+                json!({
+                    "id": doc.id,
+                    "title": doc.title,
+                    "text": bounded,
+                })
+            })
+            .collect();
+
+        self.run_serialized_worker_job(
+            job_id,
+            "local_similarity",
+            "Running offline MiniLM local similarity analysis...",
+            "Local similarity analysis complete.",
+            json!({
+                "active_text": input.active_text,
+                "active_title": input.active_title.unwrap_or_else(|| "Active Draft".to_string()),
+                "corpus_documents": corpus_payload,
+            }),
+            150,
+            on_event,
+        )
+        .await
+    }
+
+    pub async fn verify_doi_metadata(
+        &self,
+        input: VerifyDoiInput,
+        on_event: Option<Arc<dyn Fn(AiJobEvent) + Send + Sync>>,
+    ) -> Result<Value, AppError> {
+        if !input.explicit_user_consent {
+            return Err(AppError::Security(
+                "Opt-in DOI verification requires explicit user consent (local-first default)."
+                    .to_string(),
+            ));
+        }
+        let doi = input.doi.trim();
+        if doi.len() < 7 || doi.len() > 200 || !doi.starts_with("10.") || !doi.contains('/') {
+            return Err(AppError::Validation(format!(
+                "Invalid DOI syntax: '{doi}'. Expected format '10.xxxx/...'."
+            )));
+        }
+        if doi.chars().any(|c| c.is_whitespace()) || doi.contains("..") {
+            return Err(AppError::Security(
+                "DOI contains disallowed whitespace or path traversal characters.".to_string(),
+            ));
+        }
+        let provider = input.provider.unwrap_or_else(|| "auto".to_string());
+        if !matches!(provider.as_str(), "auto" | "crossref" | "openalex") {
+            return Err(AppError::Validation(format!(
+                "Unsupported DOI provider: '{provider}'. Allowed: auto, crossref, openalex."
+            )));
+        }
+        let job_id = input
+            .job_id
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| format!("doi-{}", Uuid::new_v4()));
+
+        self.run_serialized_worker_job(
+            job_id,
+            "verify_doi",
+            "Checking opt-in DOI metadata (Crossref / OpenAlex)...",
+            "Opt-in DOI verification finished.",
+            json!({
+                "doi": doi,
+                "explicit_user_consent": true,
+                "provider": provider,
+            }),
+            30,
+            on_event,
+        )
+        .await
+    }
+
     #[allow(clippy::too_many_arguments)]
     async fn run_serialized_worker_job(
         &self,
@@ -1032,6 +1165,20 @@ mod tests {
                         source_text: None,
                         language: "tr-TR".to_string(),
                         use_minilm: Some(true),
+                        job_id: None,
+                    },
+                    None
+                )
+                .await
+                .is_err());
+
+            assert!(svc
+                .verify_doi_metadata(
+                    VerifyDoiInput {
+                        doi: "10.1007/s40979-026-00226-w".to_string(),
+                        reference_id: None,
+                        explicit_user_consent: false,
+                        provider: Some("auto".to_string()),
                         job_id: None,
                     },
                     None

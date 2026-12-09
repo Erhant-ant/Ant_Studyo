@@ -1,7 +1,7 @@
 # Bilinen Sorunlar, Ortam Eksikleri ve Açık Riskler (`KNOWN_ISSUES.md`)
 
 **Proje:** Ant Academic Studio (`apps/ant-academic-studio`)  
-**Son Güncelleme:** 2026-12-09 (Aşama 8)  
+**Son Güncelleme:** 2026-12-09 (Aşama 9)  
 
 Bu dosya, gizlenmeden kayıt altına alınan tüm teknik eksikleri, ortam bulgularını ve kullanıcı onayı gerektiren karar noktalarını listeler.
 
@@ -16,7 +16,7 @@ Bu dosya, gizlenmeden kayıt altına alınan tüm teknik eksikleri, ortam bulgul
 | **KI-03** | **`pytest` ve `ruff` mevcut AI sanal ortamında (`%LOCALAPPDATA%\AntAcademicAI\.venv`) kurulu değil.** | **Çözüldü (Aşama 4):** Kullanıcı onayıyla paylaşılan `.venv` değiştirilmeden `uv run --no-project --python ... --with pytest --with ruff` kullanılıyor. | Paylaşılan AI ortamına dokunulmaz. |
 | **KI-11** | **Yerel Rust kurulumunda `clippy` bileşeni (ve `rustup`) yüklü değil.** | `cargo clippy` doğrudan çalıştırılamıyor (sistem Rust ortamına dokunulmaz). | Her aşamada `RUSTFLAGS="-D warnings" cargo check --all-targets` ile tüm Rust derleyici uyarıları hata sayılır; CI'da `clippy` çalıştırılır. |
 | **KI-12** | **Aşama 1 Debug Tauri derlemesinde WebView2 boşta özel RAM `259,17 MB`** (`Rust: 5,67 MB` + `WebView2 158: 253,5 MB`). | Aşama 0 hedefi olan `< 220 MB` değerinin debug derlemede ~39 MB üzerinde. | Aşama 10'da release derleme (`--release`) ve WebView2 bellek optimizasyonları ile yeniden ölçülecektir. |
-| **KI-13** | **Aşama 3 ana giriş JS paketi `967,50 kB` (`305,13 kB` gzip)** (`Tiptap`/`ProseMirror` + `React` + `Radix` + `DOMPurify`; Rollup 500 kB bilgi uyarısı). | DOCX kodekleri (`~485 kB`) tembel yüklemeyle ayrıldı; ana editör paketi açılışta tek parça yüklenmektedir. | Aşama 10'da `rollupOptions.output.manualChunks` parçalama ve 50.000+ kelimelik büyük belge stres testleri uygulanacaktır. |
+| **KI-13** | **Ana giriş JS paketi `1.187,89 kB` (`366,17 kB` gzip)** (`Tiptap`/`ProseMirror` + `React` + `Radix` + `DOMPurify` + Aşama 6–9 özellikleri; Rollup 500 kB bilgi uyarısı). | DOCX kodekleri (`~485 kB`) tembel yüklemeyle ayrıldı; ana çalışma alanı paketi açılışta tek parça yüklenmektedir. | Aşama 10'da `rollupOptions.output.manualChunks` parçalama ve 50.000+ kelimelik büyük belge stres testleri uygulanacaktır. |
 | **KI-14** | **Python worker içinde ilk HF model yüklemesi (`torch` + `transformers` ilk import dahil) `~11 sn` sürmektedir** (sonraki model yüklemeleri `0,7–3,3 sn`). | Uygulama açılışını etkilemez (tembel başlatma); ancak ilk analizde kullanıcıya canlı ilerleme göstergesi (`ai://job-event`) sunulur. | Aşama 10'da ONNX Runtime karşılaştırması ile PyTorch import yükü olmadan alternatif çıkarım ölçülecektir. |
 
 ---
@@ -32,3 +32,4 @@ Bu dosya, gizlenmeden kayıt altına alınan tüm teknik eksikleri, ortam bulgul
 | **KI-08** | **`qwen3.5:4b` bilimsel anlam kayması ve hayali yazım hatası üretebilmektedir.** | **Azaltıldı (Aşama 8)** | Çok katmanlı **Scientific Integrity Guard** (birebir alt-dize + 10 deterministik bilimsel değişmez kilidi + tek-toplu çevrim dışı `MiniLM-L12-v2` anlamsal koruma + uygulama kilidi + `Bütünlük` denetim sekmesi) etkinleştirildi; LLM önerileri asla korumasız uygulanmaz. |
 | **KI-09** | **Ekşi Sözlük (`eksisozluk.com`) doğrudan erişimde anti-bot/Cloudflare koruması altındadır.** | **Düşük** | Anti-bot mekanizmaları asla aşılmaz; kaynak sicilinde (`docs/research/source-register.md`) kısmi erişim açıkça belirtilmiştir. |
 | **KI-10** | **Sistemde Java Runtime (`java`) kurulu değildir.** | **Bilgi** | LanguageTool ve Java Zemberek reddedildiği için engel oluşturmaz (ADR-0004). |
+| **KI-15** | **Yerel benzerlik motoru yalnızca aktif belge ile yerel SQLite kütüphanesini karşılaştırır; opt-in Crossref/OpenAlex DOI sorgusu çevrim dışı ortamda ağ hatası döndürebilir.** | **Bilgi (Tasarım Kararı)** | Turnitin/iThenticate kapalı veri tabanlarının eşdeğeri olmadığı arayüzde ve raporlarda açıkça belirtilir; başarısız DOI sorgusu asla kaynağın sahte olduğunu iddia etmez. |

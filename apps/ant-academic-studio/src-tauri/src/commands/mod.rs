@@ -1,12 +1,14 @@
 use crate::db::{
     AddDictionaryTermInput, AddIgnoredRuleInput, AnalysisRunRecord, CreateDocumentInput,
     DatabaseHealth, DocumentSummary, DocumentVersion, IgnoredRuleEntry, PersonalDictionaryEntry,
-    SaveAnalysisRunInput, SaveVersionInput, UpdateDocumentInput,
+    ReferenceRecord, SaveAnalysisRunInput, SaveVersionInput, UpdateDocumentInput,
+    UpsertReferenceInput,
 };
 use crate::error::SerializableError;
 use crate::queue::{
     AcademicReviewInput, AiDetectionInput, AiJobEvent, AiProbeInput, AiProbeResult,
-    AiRuntimeStatus, AiUnloadResult, VerifyIntegrityInput, WordSynonymsInput,
+    AiRuntimeStatus, AiUnloadResult, LocalCorpusDocInput, LocalSimilarityInput, VerifyDoiInput,
+    VerifyIntegrityInput, WordSynonymsInput,
 };
 use crate::security::validate_loopback_ollama_url;
 use crate::text::{analyze_metrics, TextMetrics};
@@ -47,7 +49,7 @@ pub fn get_app_diagnostics(state: State<'_, AppState>) -> Result<AppDiagnostics,
     Ok(AppDiagnostics {
         app_name: "Ant Academic Studio".to_string(),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
-        phase: "Phase 8 — Scientific Integrity Guard".to_string(),
+        phase: "Phase 9 — Citations, Phrasebank & Local Similarity".to_string(),
         runtime: "tauri-desktop".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
@@ -327,4 +329,72 @@ pub async fn verify_scientific_integrity(
         .ai
         .verify_scientific_integrity(input, Some(sink))
         .await?)
+}
+
+#[tauri::command]
+pub fn list_references(state: State<'_, AppState>) -> Result<Vec<ReferenceRecord>, SerializableError> {
+    Ok(state.db.list_references()?)
+}
+
+#[tauri::command]
+pub fn upsert_references_batch(
+    state: State<'_, AppState>,
+    items: Vec<UpsertReferenceInput>,
+) -> Result<Vec<ReferenceRecord>, SerializableError> {
+    Ok(state.db.upsert_references_batch(items)?)
+}
+
+#[tauri::command]
+pub fn delete_reference(state: State<'_, AppState>, id: String) -> Result<bool, SerializableError> {
+    Ok(state.db.delete_reference(&id)?)
+}
+
+#[tauri::command]
+pub async fn run_local_similarity(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    mut input: LocalSimilarityInput,
+) -> Result<Value, SerializableError> {
+    // Automatically compare against other local SQLite manuscripts when caller did not override corpus
+    if input.corpus_documents.is_empty() {
+        let active_id = input.active_document_id.clone();
+        if let Ok(all_docs) = state.db.list_documents() {
+            input.corpus_documents = all_docs
+                .into_iter()
+                .filter(|d| Some(d.id.as_str()) != active_id.as_deref() && !d.content_text.trim().is_empty())
+                .take(40)
+                .map(|d| LocalCorpusDocInput {
+                    id: d.id,
+                    title: d.title,
+                    text: d.content_text,
+                })
+                .collect();
+        }
+    }
+    let sink: Arc<dyn Fn(AiJobEvent) + Send + Sync> = Arc::new(move |ev| {
+        let _ = app.emit("ai://job-event", ev);
+    });
+    Ok(state.ai.run_local_similarity(input, Some(sink)).await?)
+}
+
+#[tauri::command]
+pub async fn verify_doi_metadata(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: VerifyDoiInput,
+) -> Result<Value, SerializableError> {
+    let ref_id = input.reference_id.clone();
+    let sink: Arc<dyn Fn(AiJobEvent) + Send + Sync> = Arc::new(move |ev| {
+        let _ = app.emit("ai://job-event", ev);
+    });
+    let result = state.ai.verify_doi_metadata(input, Some(sink)).await?;
+
+    if let (Some(id), Some(status)) = (
+        ref_id.filter(|s| !s.trim().is_empty()),
+        result.get("status").and_then(|v| v.as_str()),
+    ) {
+        let _ = state.db.update_reference_verification(&id, status);
+    }
+
+    Ok(result)
 }

@@ -124,6 +124,7 @@ export interface TranslationCatalog {
       toggleWritingHighlights: string;
       runLocalAcademicReview: string;
       openIntegrityGuard: string;
+      openSources: string;
     };
   };
   settings: {
@@ -149,6 +150,7 @@ export interface TranslationCatalog {
     tabs: {
       writing: string;
       integrity: string;
+      sources: string;
       ai: string;
       stats: string;
       history: string;
@@ -448,6 +450,100 @@ export interface TranslationCatalog {
     verifierUseSelection: string;
     antiEvasionNotice: string;
     blockedApplyToast: string;
+  };
+  citations: {
+    heading: string;
+    subtabs: {
+      apa7: string;
+      library: string;
+      similarity: string;
+    };
+    inTextCount: string;
+    bibCount: string;
+    missingCount: string;
+    uncitedCount: string;
+    duplicateCount: string;
+    doiValidCount: string;
+    missingHeading: string;
+    missingClean: string;
+    addMatchedToBib: string;
+    jumpToCitation: string;
+    uncitedHeading: string;
+    duplicatesHeading: string;
+    invalidDoiHeading: string;
+    formatHintsHeading: string;
+    structureHeading: string;
+    requiredBadge: string;
+    optionalBadge: string;
+    presentBadge: string;
+    missingBadge: string;
+    abstractHeading: string;
+    abstractMatchOk: string;
+    abstractRatioWarn: string;
+    abstractNumericWarn: string;
+    zoteroHeading: string;
+    importButton: string;
+    importFormatsHint: string;
+    searchRefPlaceholder: string;
+    emptyLibrary: string;
+    insertCiteAction: string;
+    insertBibAction: string;
+    verifyDoiAction: string;
+    deleteRefAction: string;
+    doiOptInToggleLabel: string;
+    doiOptInRequiredNote: string;
+    doiHonestyNote: string;
+    doiStatuses: {
+      unverified: string;
+      verified_crossref: string;
+      verified_openalex: string;
+      not_found: string;
+      network_error: string;
+    };
+    importSuccessSuffix: string;
+    insertedToast: string;
+    phrasebankHeading: string;
+    phraseSearchPlaceholder: string;
+    phraseAllCategories: string;
+    insertPhraseAction: string;
+    phraseEmpty: string;
+    phraseCategories: {
+      purpose: string;
+      literature: string;
+      hypothesis: string;
+      methodology: string;
+      results: string;
+      discussion: string;
+      limitations: string;
+      conclusion: string;
+      transitions: string;
+    };
+    similarityHeading: string;
+    scopeNoticeTitle: string;
+    scopeNoticeBody: string;
+    scanButton: string;
+    rescanButton: string;
+    desktopMinilmHint: string;
+    statsActiveParas: string;
+    statsCorpusDocs: string;
+    statsDirectQuotes: string;
+    statsMatches: string;
+    matchTypes: {
+      duplicate_paragraph: string;
+      direct_quote_overlap: string;
+      uncited_high_similarity: string;
+      semantic_overlap: string;
+    };
+    semanticLabel: string;
+    lexicalLabel: string;
+    directQuoteBadge: string;
+    citedBadge: string;
+    uncitedBadge: string;
+    targetDocLabel: string;
+    jumpToPassage: string;
+    cleanResultTitle: string;
+    cleanResultDesc: string;
+    emptyPromptDesc: string;
   };
   metrics: {
     words: string;

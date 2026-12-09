@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 3;
+pub const CURRENT_SCHEMA_VERSION: i64 = 4;
 
 #[derive(Clone)]
 pub struct Database {
@@ -142,6 +142,53 @@ pub struct AddIgnoredRuleInput {
     pub document_id: String,
     pub rule_code: String,
     pub span_hash: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReferenceRecord {
+    pub id: String,
+    pub citekey: String,
+    pub title: String,
+    pub authors_json: String,
+    pub year: String,
+    pub venue: String,
+    pub doi: String,
+    pub csl_json: String,
+    pub source_format: String,
+    pub verified_status: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpsertReferenceInput {
+    pub citekey: String,
+    pub title: String,
+    #[serde(default = "default_empty_array_json")]
+    pub authors_json: String,
+    #[serde(default)]
+    pub year: String,
+    #[serde(default)]
+    pub venue: String,
+    #[serde(default)]
+    pub doi: String,
+    #[serde(default = "default_empty_object_json")]
+    pub csl_json: String,
+    #[serde(default = "default_manual_format")]
+    pub source_format: String,
+}
+
+fn default_empty_array_json() -> String {
+    "[]".to_string()
+}
+
+fn default_empty_object_json() -> String {
+    "{}".to_string()
+}
+
+fn default_manual_format() -> String {
+    "manual".to_string()
 }
 
 fn validate_metadata(title: &str, language: &str, profile: &str) -> Result<String, AppError> {
@@ -354,6 +401,38 @@ impl Database {
                 ALTER TABLE analysis_runs ADD COLUMN model_versions_json TEXT NOT NULL DEFAULT '{}';
                 CREATE INDEX IF NOT EXISTS idx_analysis_runs_doc_created
                     ON analysis_runs(document_id, created_at DESC);
+                COMMIT;
+                ",
+            )?;
+
+            let now = Utc::now().to_rfc3339();
+            conn.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+                params![3_i64, now],
+            )?;
+        }
+
+        if existing_version < 4 {
+            conn.execute_batch(
+                "
+                BEGIN IMMEDIATE;
+                CREATE TABLE IF NOT EXISTS references_library (
+                    id TEXT PRIMARY KEY,
+                    citekey TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    authors_json TEXT NOT NULL DEFAULT '[]',
+                    year TEXT NOT NULL DEFAULT '',
+                    venue TEXT NOT NULL DEFAULT '',
+                    doi TEXT NOT NULL DEFAULT '',
+                    csl_json TEXT NOT NULL DEFAULT '{}',
+                    source_format TEXT NOT NULL DEFAULT 'manual',
+                    verified_status TEXT NOT NULL DEFAULT 'unverified',
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_references_library_doi
+                    ON references_library(doi);
+                CREATE INDEX IF NOT EXISTS idx_references_library_citekey
+                    ON references_library(citekey);
                 COMMIT;
                 ",
             )?;
@@ -970,6 +1049,197 @@ impl Database {
         let affected = conn.execute("DELETE FROM ignored_rules WHERE id = ?1", params![id])?;
         Ok(affected > 0)
     }
+
+    pub fn list_references(&self) -> Result<Vec<ReferenceRecord>, AppError> {
+        let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        let mut stmt = conn.prepare(
+            "SELECT id, citekey, title, authors_json, year, venue, doi, csl_json, source_format, verified_status, created_at
+             FROM references_library
+             ORDER BY created_at DESC, year DESC, title ASC
+             LIMIT 2000",
+        )?;
+
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(ReferenceRecord {
+                    id: row.get(0)?,
+                    citekey: row.get(1)?,
+                    title: row.get(2)?,
+                    authors_json: row.get(3)?,
+                    year: row.get(4)?,
+                    venue: row.get(5)?,
+                    doi: row.get(6)?,
+                    csl_json: row.get(7)?,
+                    source_format: row.get(8)?,
+                    verified_status: row.get(9)?,
+                    created_at: row.get(10)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        Ok(rows)
+    }
+
+    pub fn upsert_references_batch(
+        &self,
+        items: Vec<UpsertReferenceInput>,
+    ) -> Result<Vec<ReferenceRecord>, AppError> {
+        if items.is_empty() {
+            return Ok(vec![]);
+        }
+        if items.len() > 500 {
+            return Err(AppError::Validation(
+                "Batch import exceeds 500 references per request.".to_string(),
+            ));
+        }
+
+        let mut conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        let tx = conn.transaction()?;
+        let mut saved: Vec<ReferenceRecord> = Vec::with_capacity(items.len());
+
+        for item in items {
+            let title = item.title.trim();
+            if title.is_empty() || title.chars().count() > 600 {
+                return Err(AppError::Validation(
+                    "Reference title must be between 1 and 600 characters.".to_string(),
+                ));
+            }
+            let citekey = item.citekey.trim();
+            if citekey.is_empty() || citekey.chars().count() > 160 {
+                return Err(AppError::Validation(
+                    "Reference citekey must be between 1 and 160 characters.".to_string(),
+                ));
+            }
+            let source_format = item.source_format.trim();
+            if !matches!(
+                source_format,
+                "bibtex" | "ris" | "csl_json" | "manual" | "zotero"
+            ) {
+                return Err(AppError::Validation(format!(
+                    "Unsupported reference source format: '{source_format}'."
+                )));
+            }
+            let doi = item.doi.trim().to_lowercase();
+            let year = item.year.trim().to_string();
+            let venue = item.venue.trim().to_string();
+
+            let existing_id: Option<String> = if !doi.is_empty() {
+                tx.query_row(
+                    "SELECT id FROM references_library WHERE LOWER(doi) = ?1 LIMIT 1",
+                    params![doi],
+                    |row| row.get(0),
+                )
+                .ok()
+            } else {
+                tx.query_row(
+                    "SELECT id FROM references_library WHERE citekey = ?1 AND year = ?2 AND title = ?3 LIMIT 1",
+                    params![citekey, year, title],
+                    |row| row.get(0),
+                )
+                .ok()
+            };
+
+            let now = Utc::now().to_rfc3339();
+            if let Some(id) = existing_id {
+                tx.execute(
+                    "UPDATE references_library
+                     SET citekey = ?1, title = ?2, authors_json = ?3, year = ?4, venue = ?5, doi = ?6, csl_json = ?7, source_format = ?8
+                     WHERE id = ?9",
+                    params![
+                        citekey,
+                        title,
+                        item.authors_json,
+                        year,
+                        venue,
+                        doi,
+                        item.csl_json,
+                        source_format,
+                        id
+                    ],
+                )?;
+                let (verified_status, created_at): (String, String) = tx.query_row(
+                    "SELECT verified_status, created_at FROM references_library WHERE id = ?1",
+                    params![id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )?;
+                saved.push(ReferenceRecord {
+                    id,
+                    citekey: citekey.to_string(),
+                    title: title.to_string(),
+                    authors_json: item.authors_json,
+                    year,
+                    venue,
+                    doi,
+                    csl_json: item.csl_json,
+                    source_format: source_format.to_string(),
+                    verified_status,
+                    created_at,
+                });
+            } else {
+                let id = Uuid::new_v4().to_string();
+                tx.execute(
+                    "INSERT INTO references_library
+                     (id, citekey, title, authors_json, year, venue, doi, csl_json, source_format, verified_status, created_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'unverified', ?10)",
+                    params![
+                        id,
+                        citekey,
+                        title,
+                        item.authors_json,
+                        year,
+                        venue,
+                        doi,
+                        item.csl_json,
+                        source_format,
+                        now
+                    ],
+                )?;
+                saved.push(ReferenceRecord {
+                    id,
+                    citekey: citekey.to_string(),
+                    title: title.to_string(),
+                    authors_json: item.authors_json,
+                    year,
+                    venue,
+                    doi,
+                    csl_json: item.csl_json,
+                    source_format: source_format.to_string(),
+                    verified_status: "unverified".to_string(),
+                    created_at: now,
+                });
+            }
+        }
+
+        tx.commit()?;
+        Ok(saved)
+    }
+
+    pub fn update_reference_verification(
+        &self,
+        id: &str,
+        verified_status: &str,
+    ) -> Result<bool, AppError> {
+        if !matches!(
+            verified_status,
+            "unverified" | "verified_crossref" | "verified_openalex" | "not_found" | "network_error"
+        ) {
+            return Err(AppError::Validation(format!(
+                "Unsupported verification status: '{verified_status}'."
+            )));
+        }
+        let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        let affected = conn.execute(
+            "UPDATE references_library SET verified_status = ?1 WHERE id = ?2",
+            params![verified_status, id],
+        )?;
+        Ok(affected > 0)
+    }
+
+    pub fn delete_reference(&self, id: &str) -> Result<bool, AppError> {
+        let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        let affected = conn.execute("DELETE FROM references_library WHERE id = ?1", params![id])?;
+        Ok(affected > 0)
+    }
 }
 
 #[cfg(test)]
@@ -1093,9 +1363,9 @@ mod tests {
             .expect("seed v1");
         }
 
-        let migrated = Database::open_file(&db_path).expect("migrate v1 -> v3");
+        let migrated = Database::open_file(&db_path).expect("migrate v1 -> v4");
         let health = migrated.health_check().expect("health");
-        assert_eq!(health.schema_version, 3);
+        assert_eq!(health.schema_version, 4);
         let docs = migrated.list_documents().expect("docs");
         assert_eq!(docs.len(), 1);
         assert_eq!(docs[0].title, "Eski Tez Taslağı");
@@ -1195,5 +1465,50 @@ mod tests {
             .remove_personal_dictionary_term(&term1.id)
             .expect("remove term"));
         assert!(db.list_personal_dictionary().expect("empty dict").is_empty());
+    }
+
+    #[test]
+    fn upserts_deduplicates_and_verifies_local_references_library() {
+        let db = Database::open_in_memory().expect("in-memory db");
+        let first = db
+            .upsert_references_batch(vec![UpsertReferenceInput {
+                citekey: "yilmaz2024".to_string(),
+                title: "Akademik Yazım ve Ölçme".to_string(),
+                authors_json: "[\"Yılmaz, Ahmet\"]".to_string(),
+                year: "2024".to_string(),
+                venue: "Eğitim Dergisi".to_string(),
+                doi: "10.1007/s40979-026-00226-w".to_string(),
+                csl_json: "{}".to_string(),
+                source_format: "bibtex".to_string(),
+            }])
+            .expect("upsert");
+        assert_eq!(first.len(), 1);
+        assert_eq!(first[0].verified_status, "unverified");
+
+        // Re-importing same DOI deduplicates cleanly
+        let second = db
+            .upsert_references_batch(vec![UpsertReferenceInput {
+                citekey: "yilmaz2024b".to_string(),
+                title: "Akademik Yazım ve Ölçme (Güncel)".to_string(),
+                authors_json: "[\"Yılmaz, Ahmet\"]".to_string(),
+                year: "2024".to_string(),
+                venue: "Eğitim Dergisi".to_string(),
+                doi: "10.1007/S40979-026-00226-W".to_string(),
+                csl_json: "{}".to_string(),
+                source_format: "ris".to_string(),
+            }])
+            .expect("dedup upsert");
+        assert_eq!(second[0].id, first[0].id);
+        assert_eq!(db.list_references().expect("list refs").len(), 1);
+
+        assert!(db
+            .update_reference_verification(&first[0].id, "verified_crossref")
+            .expect("update status"));
+        assert_eq!(
+            db.list_references().expect("list")[0].verified_status,
+            "verified_crossref"
+        );
+        assert!(db.delete_reference(&first[0].id).expect("delete ref"));
+        assert!(db.list_references().expect("empty").is_empty());
     }
 }

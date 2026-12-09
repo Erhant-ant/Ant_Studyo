@@ -65,6 +65,11 @@ pub fn run() {
             commands::run_academic_review,
             commands::run_word_synonyms,
             commands::verify_scientific_integrity,
+            commands::list_references,
+            commands::upsert_references_batch,
+            commands::delete_reference,
+            commands::run_local_similarity,
+            commands::verify_doi_metadata,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Ant Academic Studio");

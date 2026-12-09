@@ -44,15 +44,29 @@ import {
   type IgnoredRuleEntry,
   IgnoredRuleEntrySchema,
   IgnoredRuleListSchema,
+  type LocalSimilarityInput,
+  LocalSimilarityInputSchema,
+  type LocalSimilarityMatch,
+  type LocalSimilarityResult,
+  LocalSimilarityResultSchema,
   type PersonalDictionaryEntry,
   PersonalDictionaryEntrySchema,
   PersonalDictionaryListSchema,
+  ReferenceListSchema,
+  type ReferenceRecord,
+  ReferenceRecordSchema,
   type SaveVersionInput,
   SaveVersionInputSchema,
   type TextMetrics,
   TextMetricsSchema,
   type UpdateDocumentInput,
   UpdateDocumentInputSchema,
+  type UpsertReferenceInput,
+  UpsertReferenceInputSchema,
+  type VerifyDoiInput,
+  VerifyDoiInputSchema,
+  type VerifyDoiResult,
+  VerifyDoiResultSchema,
   type VerifyIntegrityInput,
   VerifyIntegrityInputSchema,
   type VerifyIntegrityResponse,
@@ -91,6 +105,11 @@ export interface WorkspaceClient {
   runAcademicReview(input: AcademicReviewInput): Promise<AcademicReviewResult>;
   runWordSynonyms(input: WordSynonymsInput): Promise<WordSynonymsResult>;
   verifyScientificIntegrity(input: VerifyIntegrityInput): Promise<VerifyIntegrityResponse>;
+  listReferences(): Promise<ReferenceRecord[]>;
+  upsertReferencesBatch(items: UpsertReferenceInput[]): Promise<ReferenceRecord[]>;
+  deleteReference(id: string): Promise<boolean>;
+  runLocalSimilarity(input: LocalSimilarityInput): Promise<LocalSimilarityResult>;
+  verifyDoiMetadata(input: VerifyDoiInput): Promise<VerifyDoiResult>;
   cancelAiJob(jobId?: string): Promise<boolean>;
   unloadAiModels(includeOllama?: boolean): Promise<AiUnloadResult>;
   onAiJobEvent(listener: (event: AiJobEvent) => void): Promise<() => void>;
@@ -252,6 +271,34 @@ class TauriWorkspaceClient implements WorkspaceClient {
     return VerifyIntegrityResponseSchema.parse(raw);
   }
 
+  async listReferences(): Promise<ReferenceRecord[]> {
+    const raw = await invoke<unknown>("list_references");
+    return ReferenceListSchema.parse(raw);
+  }
+
+  async upsertReferencesBatch(items: UpsertReferenceInput[]): Promise<ReferenceRecord[]> {
+    const validated = items.map((item) => UpsertReferenceInputSchema.parse(item));
+    const raw = await invoke<unknown>("upsert_references_batch", { items: validated });
+    return ReferenceListSchema.parse(raw);
+  }
+
+  async deleteReference(id: string): Promise<boolean> {
+    const raw = await invoke<unknown>("delete_reference", { id });
+    return Boolean(raw);
+  }
+
+  async runLocalSimilarity(input: LocalSimilarityInput): Promise<LocalSimilarityResult> {
+    const validated = LocalSimilarityInputSchema.parse(input);
+    const raw = await invoke<unknown>("run_local_similarity", { input: validated });
+    return LocalSimilarityResultSchema.parse(raw);
+  }
+
+  async verifyDoiMetadata(input: VerifyDoiInput): Promise<VerifyDoiResult> {
+    const validated = VerifyDoiInputSchema.parse(input);
+    const raw = await invoke<unknown>("verify_doi_metadata", { input: validated });
+    return VerifyDoiResultSchema.parse(raw);
+  }
+
   async cancelAiJob(jobId?: string): Promise<boolean> {
     const raw = await invoke<unknown>("cancel_ai_job", { jobId: jobId ?? null });
     return Boolean(raw);
@@ -278,6 +325,7 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
   private versions = new Map<string, DocumentVersion[]>();
   private dictionary: PersonalDictionaryEntry[] = [];
   private ignoredRules = new Map<string, IgnoredRuleEntry[]>();
+  private references: ReferenceRecord[] = [];
   private aiProfile: AiPerformanceProfile = "balanced";
 
   isDesktopRuntime(): boolean {
@@ -288,7 +336,7 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
     return AppDiagnosticsSchema.parse({
       appName: BRAND.name,
       appVersion: BRAND.version,
-      phase: "Phase 8 — Scientific Integrity Guard",
+      phase: "Phase 9 — Citations, Phrasebank & Local Similarity",
       runtime: "browser-preview",
       platform: "web",
       arch: "browser",
@@ -296,7 +344,7 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
         ready: true,
         sqliteVersion: "in-memory-preview",
         fts5Enabled: true,
-        schemaVersion: 3,
+        schemaVersion: 4,
         documentCount: this.docs.length,
       },
       security: {
@@ -579,6 +627,239 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
       ram_rss_mb: 0,
       ...det,
     });
+  }
+
+  async listReferences(): Promise<ReferenceRecord[]> {
+    return ReferenceListSchema.parse([...this.references]);
+  }
+
+  async upsertReferencesBatch(items: UpsertReferenceInput[]): Promise<ReferenceRecord[]> {
+    const now = new Date().toISOString();
+    const out: ReferenceRecord[] = [];
+    for (const raw of items.slice(0, 500)) {
+      const validated = UpsertReferenceInputSchema.parse(raw);
+      const existingIdx = this.references.findIndex((r) =>
+        validated.doi
+          ? r.doi.toLowerCase() === validated.doi.toLowerCase()
+          : r.citekey === validated.citekey &&
+            r.year === validated.year &&
+            r.title === validated.title,
+      );
+      if (existingIdx >= 0) {
+        const existing = this.references[existingIdx];
+        if (existing) {
+          const updated = ReferenceRecordSchema.parse({
+            ...existing,
+            title: validated.title,
+            authorsJson: validated.authorsJson,
+            year: validated.year,
+            venue: validated.venue,
+            doi: validated.doi,
+            cslJson: validated.cslJson,
+            sourceFormat: validated.sourceFormat,
+          });
+          this.references[existingIdx] = updated;
+          out.push(updated);
+        }
+      } else {
+        const created = ReferenceRecordSchema.parse({
+          id: makeUuid(),
+          citekey: validated.citekey,
+          title: validated.title,
+          authorsJson: validated.authorsJson,
+          year: validated.year,
+          venue: validated.venue,
+          doi: validated.doi,
+          cslJson: validated.cslJson,
+          sourceFormat: validated.sourceFormat,
+          verifiedStatus: "unverified",
+          createdAt: now,
+        });
+        this.references = [created, ...this.references];
+        out.push(created);
+      }
+    }
+    return ReferenceListSchema.parse(out);
+  }
+
+  async deleteReference(id: string): Promise<boolean> {
+    const before = this.references.length;
+    this.references = this.references.filter((r) => r.id !== id);
+    return this.references.length < before;
+  }
+
+  async runLocalSimilarity(input: LocalSimilarityInput): Promise<LocalSimilarityResult> {
+    const validated = LocalSimilarityInputSchema.parse(input);
+    const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+
+    const stripBib = (txt: string) => {
+      const lines = txt.split("\n");
+      const kept: string[] = [];
+      for (const line of lines) {
+        if (/^(?:kaynakça|kaynaklar|references|bibliography)\s*$/iu.test(line.trim())) break;
+        kept.push(line);
+      }
+      return kept.join("\n");
+    };
+
+    const wordNgrams = (txt: string): Set<string> => {
+      const tokens = normalizeTurkishForSearch(txt)
+        .split(/[^a-zçğıöşü0-9]+/u)
+        .filter(Boolean);
+      if (tokens.length < 4) return tokens.length > 0 ? new Set([tokens.join(" ")]) : new Set();
+      const set = new Set<string>();
+      for (let i = 0; i <= tokens.length - 4; i += 1) {
+        set.add(tokens.slice(i, i + 4).join(" "));
+      }
+      return set;
+    };
+
+    const jaccard = (a: Set<string>, b: Set<string>): number => {
+      if (a.size === 0 || b.size === 0) return 0;
+      let inter = 0;
+      for (const item of a) {
+        if (b.has(item)) inter += 1;
+      }
+      if (inter === 0) return 0;
+      return Number((inter / (a.size + b.size - inter)).toFixed(4));
+    };
+
+    const extractParas = (txt: string) => {
+      const body = stripBib(txt);
+      const rawParts = body.split(/\n\s*\n+/u);
+      const paras: Array<{
+        index: number;
+        text: string;
+        start: number;
+        end: number;
+        ngrams: Set<string>;
+        isDirectQuote: boolean;
+        hasCitation: boolean;
+      }> = [];
+      let cursor = 0;
+      for (const raw of rawParts) {
+        const cleaned = raw.trim();
+        if (!cleaned) continue;
+        const found = body.indexOf(cleaned, cursor);
+        const start = found >= 0 ? found : cursor;
+        cursor = start + cleaned.length;
+        const wc = cleaned.split(/\s+/u).filter(Boolean).length;
+        if (wc < 8) continue;
+        const quotes = cleaned.match(/("[^"\n]{20,}"|“[^”\n]{20,}”)/gu) ?? [];
+        const quoteLen = quotes.reduce((acc, q) => acc + q.length, 0);
+        const isDirectQuote =
+          quotes.length > 0 &&
+          (quoteLen / cleaned.length >= 0.45 || (quotes[0]?.length ?? 0) >= 40);
+        const hasCitation = /\([^()]{2,90}\b(?:19|20)\d{2}[a-z]?[^()]*\)/u.test(cleaned);
+        paras.push({
+          index: paras.length,
+          text: cleaned,
+          start,
+          end: start + cleaned.length,
+          ngrams: wordNgrams(cleaned),
+          isDirectQuote,
+          hasCitation,
+        });
+      }
+      return paras;
+    };
+
+    const activeParas = extractParas(validated.activeText);
+    const corpusDocs =
+      validated.corpusDocuments && validated.corpusDocuments.length > 0
+        ? validated.corpusDocuments
+        : this.docs
+            .filter((d) => d.id !== validated.activeDocumentId && d.contentText.trim().length > 0)
+            .map((d) => ({ id: d.id, title: d.title, text: d.contentText }));
+
+    const corpusParas = corpusDocs.flatMap((doc) =>
+      extractParas(doc.text).map((p) => ({ ...p, docId: doc.id, docTitle: doc.title })),
+    );
+
+    const matches: LocalSimilarityMatch[] = [];
+    for (let i = 0; i < activeParas.length; i += 1) {
+      const a = activeParas[i];
+      if (!a) continue;
+      for (let j = i + 1; j < activeParas.length; j += 1) {
+        const b = activeParas[j];
+        if (!b) continue;
+        const lex = jaccard(a.ngrams, b.ngrams);
+        if (lex >= 0.45) {
+          matches.push({
+            id: `self-${i}-${j}`,
+            scope: "self_duplicate",
+            match_type: "duplicate_paragraph",
+            source_paragraph_index: i,
+            source_start_char: a.start,
+            source_end_char: a.end,
+            source_excerpt: a.text.slice(0, 220),
+            target_document_id: null,
+            target_document_title: validated.activeTitle ?? "Active Draft",
+            target_paragraph_index: j,
+            target_excerpt: b.text.slice(0, 220),
+            semantic_similarity: null,
+            lexical_overlap: lex,
+            is_direct_quote: a.isDirectQuote,
+            has_citation: a.hasCitation,
+          });
+        }
+      }
+      for (const target of corpusParas) {
+        const lex = jaccard(a.ngrams, target.ngrams);
+        if (lex >= 0.45) {
+          matches.push({
+            id: `lib-${i}-${target.docId}-${target.index}`,
+            scope: "local_library",
+            match_type: a.isDirectQuote
+              ? "direct_quote_overlap"
+              : lex >= 0.5 && !a.hasCitation
+                ? "uncited_high_similarity"
+                : "semantic_overlap",
+            source_paragraph_index: i,
+            source_start_char: a.start,
+            source_end_char: a.end,
+            source_excerpt: a.text.slice(0, 220),
+            target_document_id: target.docId,
+            target_document_title: target.docTitle,
+            target_paragraph_index: target.index,
+            target_excerpt: target.text.slice(0, 220),
+            semantic_similarity: null,
+            lexical_overlap: lex,
+            is_direct_quote: a.isDirectQuote,
+            has_citation: a.hasCitation,
+          });
+        }
+      }
+    }
+
+    matches.sort((a, b) => b.lexical_overlap - a.lexical_overlap);
+    const elapsed = Math.max(
+      0,
+      Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0),
+    );
+    return LocalSimilarityResultSchema.parse({
+      engine: "ant-local-similarity-lexical-preview",
+      minilm_used: false,
+      active_paragraphs: activeParas.length,
+      corpus_documents_scanned: corpusDocs.length,
+      corpus_paragraphs_scanned: corpusParas.length,
+      direct_quote_paragraphs: activeParas.filter((p) => p.isDirectQuote).length,
+      matches: matches.slice(0, 40),
+      duration_ms: elapsed,
+      ram_rss_mb: 0,
+      scope_notice:
+        "Local similarity only compares paragraphs inside this manuscript and your local document library; it is not a global plagiarism database.",
+    });
+  }
+
+  async verifyDoiMetadata(input: VerifyDoiInput): Promise<VerifyDoiResult> {
+    const validated = VerifyDoiInputSchema.parse(input);
+    if (!validated.explicitUserConsent) {
+      throw new Error("Opt-in DOI lookup blocked: explicitUserConsent must be true.");
+    }
+    throw new Error(
+      "Opt-in Crossref/OpenAlex DOI metadata lookup requires the native Tauri desktop runtime (zero mock responses).",
+    );
   }
 
   async cancelAiJob(_jobId?: string): Promise<boolean> {

@@ -1,7 +1,7 @@
 # Geliştirme Yol Haritası ve MVP / Gelişmiş Sürüm Kapsamı (`ROADMAP.md`)
 
 **Proje:** Ant Academic Studio (`apps/ant-academic-studio`)  
-**Aşama:** Aşama 8 Tamamlandı — **MVP (`v0.1.0`) Çekirdeği Tamamlandı** (Kullanıcı Onayı Bekleniyor)  
+**Aşama:** Aşama 9 Tamamlandı (Kullanıcı Onayı Bekleniyor)  
 **Tarih:** 2026-12-09  
 
 ---
@@ -42,12 +42,12 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 | **Aşama 5** | AI Dedektörü (`BERTurk`, `XLM-R`, Segmentasyon, Kalibrasyon) | 6 (`WP-5.1`..`WP-5.6`) | **6** | **%100** | Tamamlandı (Onaylandı) |
 | **Aşama 6** | GPTZero Tarzı Analiz Arayüzü (Vurgular, Filtreler, Rapor) | 5 (`WP-6.1`..`WP-6.5`) | **5** | **%100** | Tamamlandı (Onaylandı) |
 | **Aşama 7** | Grammarly Tarzı Akademik Düzenleme ve Kelime Önerici | 6 (`WP-7.1`..`WP-7.6`) | **6** | **%100** | Tamamlandı (Onaylandı) |
-| **Aşama 8** | Scientific Integrity Guard (Deterministik + MiniLM Koruma) | 4 (`WP-8.1`..`WP-8.4`) | **4** | **%100** | Tamamlandı (Onay bekliyor) |
-| **Aşama 9** | Akademik Kaynak, APA 7, Zotero, Corpus & Yerel Benzerlik | 5 (`WP-9.1`..`WP-9.5`) | 0 | %0 | Beklemede |
+| **Aşama 8** | Scientific Integrity Guard (Deterministik + MiniLM Koruma) | 4 (`WP-8.1`..`WP-8.4`) | **4** | **%100** | Tamamlandı (Onaylandı) |
+| **Aşama 9** | Akademik Kaynak, APA 7, Zotero, Corpus & Yerel Benzerlik | 5 (`WP-9.1`..`WP-9.5`) | **5** | **%100** | Tamamlandı (Onay bekliyor) |
 | **Aşama 10** | Optimizasyon, ONNX Kıyaslaması ve Güvenlik Denetimi | 4 (`WP-10.1`..`WP-10.4`) | 0 | %0 | Beklemede |
 | **Aşama 11** | Bilimsel AI Dedektörü Doğrulaması (Pilot Veri Seti & Metrikler) | 4 (`WP-11.1`..`WP-11.4`) | 0 | %0 | Beklemede |
 | **Aşama 12** | Yayına Hazırlık (Windows Installer, Temiz Kurulum, Release) | 4 (`WP-12.1`..`WP-12.4`) | 0 | %0 | Beklemede |
-| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **48** | **%73,85** (`48/65`) | **Aşama 8 / MVP Tamamlandı** |
+| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **53** | **%81,54** (`53/65`) | **Aşama 9 Tamamlandı** |
 
 ### Aşama 0 İş Paketleri (`WP-0.1` – `WP-0.6`)
 - `WP-0.1` — Monorepo & yerel donanım/ortam salt okunur denetimi ✅
@@ -114,3 +114,10 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 - `WP-8.2` — `academic_review` boru hattına zorunlu `MiniLM` + değişmez kapısı entegrasyonu (`blocked_suggestions`, `blocked_integrity_count`), bağımsız `verify_integrity` NDJSON eylemi, Rust `verify_scientific_integrity` IPC komutu ve Zod sözleşmeleri ✅
 - `WP-8.3` — İstemci deterministik ayna koruyucu (`deterministicIntegrityGuard.ts`), uygulama öncesi kilit (`Uygula` devre dışı + pre-apply lock), sağ inceleme panelinde özel **`Bütünlük`** sekmesi (`IntegrityGuardPanel.tsx`: canlı belge korunan öğe envanteri, engellenen/uyarılı öneri denetimi ve etkileşimli `Düzenleme Önizleme Denetleyicisi`) ve Komut Paleti kısayolu ✅
 - `WP-8.4` — Python birim (`22/22`) + gerçek çevrim dışı `MiniLM` ve `Qwen3.5 → MiniLM` testleri (`24/24` + `phase-08-integrity-guard.md`), Rust (`14/14`, `-D warnings`), Vitest (`31/31`), 3-DPI Playwright E2E (`3/3`), `Emerald Desk` & `Obsidian Slate` görsel denetimi, gerçek Tauri `.exe` açılışı (`1.927 ms`, `4,43 MB` Rust RAM) ve `verify-repo.ps1` `[OK]` ✅
+
+### Aşama 9 İş Paketleri (`WP-9.1` – `WP-9.5`)
+- `WP-9.1` — SQLite `v3 → v4` göçü (`references_library` + DOI/citekey indeksleri), idempotent kaynak kütüphanesi CRUD (`list_references`, `upsert_references_batch`, `delete_reference`) ve `run_local_similarity` / `verify_doi_metadata` (zorunlu `explicit_user_consent` kilidiyle) Rust IPC komutları ✅
+- `WP-9.2` — Çevrim dışı hibrit `MiniLM-L12-v2` + `4-gram` yerel belge benzerlik motoru (`similarity.py`: belge içi yineleme, yerel SQLite kütüphanesi, doğrudan alıntı/atıf ayrımı, Turnitin dışı kapsam uyarısı) ve katı opt-in Crossref/OpenAlex tek-DOI doğrulayıcı (`doi_lookup.py`: yalnız izinli hostlar, `follow_redirects=False`, sahte kaynak iddiası yasağı) ✅
+- `WP-9.3` — Sıfır yeni bağımlılıkla DoS korumalı (`<= 5 MB`, `<= 500` kayıt) Zotero BibTeX (`.bib`), RIS (`.ris`), CSL-JSON (`.json`) ayrıştırıcıları, APA 7 atıf ↔ kaynakça çapraz denetleyicisi, DOI sözdizimi/yapısal bölüm/`Özet ↔ Abstract` tutarlılık denetimi ve 9 retorik kategoride 54 özgün MIT lisanslı TR/EN yerel akademik ifade kütüphanesi ✅
+- `WP-9.4` — Zod şemaları/istemci katmanı, Tiptap atomik `insertTextAtCursor` / `appendBibliographyEntry` yardımcıları, sağ panelde **`Kaynaklar`** (`Sources`) sekmesi (`APA 7 & Yapı`, `Zotero & İfade`, `Benzerlik`), 1 tıkla `Kaynakçaya Ekle`, opt-in DOI onay kutusu ve Komut Paleti (`Ctrl+K`) kısayolu ✅
+- `WP-9.5` — Tam Python regresyonu (`39/39`, gerçek çevrim dışı `MiniLM-L12-v2` yerel benzerlik dahil + Ruff), Rust (`15/15`, `-D warnings`), Vitest (`37/37`), 3-DPI Playwright E2E (`3/3`), `Emerald Desk` & `Obsidian Slate` görsel denetimi, gerçek Tauri `.exe` açılışı (`2.063 ms`, `4,32 MB` Rust RAM, SQLite `v4` doğrulandı), `phase-09-citations-similarity.md` ve `verify-repo.ps1` `[OK]` ✅

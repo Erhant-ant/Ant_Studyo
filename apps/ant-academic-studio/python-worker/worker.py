@@ -35,7 +35,9 @@ from adapters.ollama_adapter import (  # noqa: E402
 )
 from memory_manager import ModelMemoryManager  # noqa: E402
 from pipeline.detector import run_ai_detection_pipeline  # noqa: E402
+from pipeline.doi_lookup import run_doi_lookup_pipeline  # noqa: E402
 from pipeline.integrity_guard import run_verify_integrity_pipeline  # noqa: E402
+from pipeline.similarity import run_local_similarity_pipeline  # noqa: E402
 from pipeline.writing_assistant import (  # noqa: E402
     run_academic_review_pipeline,
     run_word_synonyms_pipeline,
@@ -44,8 +46,10 @@ from protocol import (  # noqa: E402
     AcademicReviewPayload,
     DetectAiPayload,
     HfModelKey,
+    LocalSimilarityPayload,
     OllamaGeneratePayload,
     PerformanceProfile,
+    VerifyDoiPayload,
     VerifyIntegrityPayload,
     WordSynonymsPayload,
     WorkerEvent,
@@ -382,6 +386,28 @@ class NdjsonWorkerServer:
                 memory=self.memory,
                 source_text=payload.source_text,
                 use_minilm=payload.use_minilm,
+                cancel_event=cancel_event,
+                on_progress=on_progress,
+            )
+
+        if action == "local_similarity":
+            payload = LocalSimilarityPayload.model_validate(req.payload)
+            return run_local_similarity_pipeline(
+                active_text=payload.active_text,
+                active_title=payload.active_title,
+                corpus_documents=[doc.model_dump() for doc in payload.corpus_documents],
+                memory=self.memory,
+                use_minilm=payload.use_minilm,
+                cancel_event=cancel_event,
+                on_progress=on_progress,
+            )
+
+        if action == "verify_doi":
+            payload = VerifyDoiPayload.model_validate(req.payload)
+            return run_doi_lookup_pipeline(
+                doi=payload.doi,
+                explicit_user_consent=payload.explicit_user_consent,
+                provider=payload.provider,
                 cancel_event=cancel_event,
                 on_progress=on_progress,
             )

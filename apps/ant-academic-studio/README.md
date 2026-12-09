@@ -3,7 +3,7 @@
 **Yerel, ücretsiz, gizlilik öncelikli ve bilimsel bütünlük korumalı akademik yazım, metin analizi ve yapay zekâ sinyal inceleme masaüstü uygulaması.**
 
 - **Monorepo Konumu:** `apps/ant-academic-studio` (`Ant_Studyo`)
-- **Mevcut Durum:** **Aşama 8 Tamamlandı — MVP (`v0.1.0`) Çekirdeği Tamamlandı** (`48/65` iş paketi, `%73,85`) — Çok katmanlı **Scientific Integrity Guard** (sayı/yüzde, istatistik/`n`/`p`/`r`/`R²`/`α`/`β`, atıf/yazar/yıl, DOI/URL, olumsuzluk, korelasyon→nedensellik kilidi, eklenen yön/epistemik kesinlik uyarısı + çevrim dışı `MiniLM-L12-v2` anlamsal koruma), zorunlu uygulama kilidi ve sağ inceleme panelinde özel **Bütünlük** sekmesi tamamlandı. *(Aşama 9 — APA 7 Kaynakça, Zotero, Yerel Akademik İfade Kütüphanesi ve Yerel Benzerlik kullanıcı onayıyla başlayacaktır.)*
+- **Mevcut Durum:** **Aşama 9 Tamamlandı** (`53/65` iş paketi, `%81,54`) — APA 7 metin içi ↔ kaynakça çapraz denetimi, DOI biçim/yapısal bölüm/`Özet ↔ Abstract` tutarlılığı, SQLite `v4` Zotero kütüphanesi (`.bib`/`.ris`/`.json`), 54 özgün TR/EN yerel akademik ifade kalıbı, katı opt-in Crossref/OpenAlex tek-DOI doğrulaması ve çevrim dışı `MiniLM-L12-v2` + `4-gram` yerel belge benzerliği tamamlandı. *(Aşama 10 — Optimizasyon, ONNX Kıyaslaması ve Güvenlik Denetimi kullanıcı onayıyla başlayacaktır.)*
 - **Lisans:** MIT License (bkz. [LICENSES.md](LICENSES.md))
 - **Geliştirme Dalı:** `feat/ant-academic-studio`
 
