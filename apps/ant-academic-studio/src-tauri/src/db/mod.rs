@@ -1511,4 +1511,56 @@ mod tests {
         assert!(db.delete_reference(&first[0].id).expect("delete ref"));
         assert!(db.list_references().expect("empty").is_empty());
     }
+
+    #[test]
+    fn resists_sql_injection_across_documents_search_dictionary_and_references() {
+        let db = Database::open_in_memory().expect("open in-memory db");
+        let sqli = "'; DROP TABLE documents; DROP TABLE references_library; --";
+
+        let doc = db
+            .create_document(CreateDocumentInput {
+                title: sqli.to_string(),
+                language: "tr-TR".to_string(),
+                profile: "article".to_string(),
+                content_text: format!("Güvenli metin {sqli}"),
+                content_html: "<p>Güvenli metin</p>".to_string(),
+            })
+            .expect("create doc with sqli title");
+
+        let _ = db
+            .search_documents_fts(sqli)
+            .expect("fts5 search with sqli safely parameterized");
+        let literal_hits = db
+            .search_documents_fts("DROP TABLE")
+            .expect("fts5 search matches literal text");
+        assert_eq!(literal_hits.len(), 1);
+
+        let dict = db
+            .add_personal_dictionary_term(AddDictionaryTermInput {
+                term: sqli.to_string(),
+                language: "tr-TR".to_string(),
+                discipline: Some("article".to_string()),
+            })
+            .expect("add dict sqli");
+        assert_eq!(dict.term, sqli);
+
+        let refs = db
+            .upsert_references_batch(vec![UpsertReferenceInput {
+                citekey: "sqli2026".to_string(),
+                title: sqli.to_string(),
+                authors_json: "[\"Yılmaz, A.\"]".to_string(),
+                year: "2026".to_string(),
+                venue: sqli.to_string(),
+                doi: String::new(),
+                csl_json: "{}".to_string(),
+                source_format: "manual".to_string(),
+            }])
+            .expect("upsert ref sqli");
+        assert_eq!(refs.len(), 1);
+
+        // Verify all tables and rows remain completely intact
+        assert_eq!(db.list_documents().expect("docs intact").len(), 1);
+        assert_eq!(db.list_documents().expect("docs")[0].id, doc.id);
+        assert_eq!(db.list_references().expect("refs intact").len(), 1);
+    }
 }

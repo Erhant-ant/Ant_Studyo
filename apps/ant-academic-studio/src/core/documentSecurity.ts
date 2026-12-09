@@ -212,6 +212,7 @@ export function sanitizeExportFilename(
     .join("");
   const cleaned = withoutControl
     .replace(/[<>:"/\\|?*]/g, " ")
+    .replace(/\.{2,}/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/\.+$/, "");

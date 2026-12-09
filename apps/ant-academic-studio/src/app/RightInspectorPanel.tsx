@@ -14,6 +14,7 @@ import {
   Square,
   Trash2,
 } from "lucide-react";
+import { lazy, Suspense } from "react";
 import {
   Badge,
   Button,
@@ -31,10 +32,7 @@ import type {
   AiHighlightFilter,
   AiHighlightGranularity,
 } from "../editor/aiSignalDecorations";
-import { AiDetectorPanel } from "../features/ai-detector/AiDetectorPanel";
-import { CitationsAndSimilarityPanel } from "../features/citations/CitationsAndSimilarityPanel";
 import type { ManuscriptProtectedEntities } from "../features/integrity-guard/deterministicIntegrityGuard";
-import { IntegrityGuardPanel } from "../features/integrity-guard/IntegrityGuardPanel";
 import type {
   ReadabilityReport,
   WritingSuggestion,
@@ -43,6 +41,23 @@ import {
   type LastAppliedEdit,
   WritingAssistantPanel,
 } from "../features/writing-assistant/WritingAssistantPanel";
+
+const AiDetectorPanel = lazy(() =>
+  import("../features/ai-detector/AiDetectorPanel").then((m) => ({
+    default: m.AiDetectorPanel,
+  })),
+);
+const IntegrityGuardPanel = lazy(() =>
+  import("../features/integrity-guard/IntegrityGuardPanel").then((m) => ({
+    default: m.IntegrityGuardPanel,
+  })),
+);
+const CitationsAndSimilarityPanel = lazy(() =>
+  import("../features/citations/CitationsAndSimilarityPanel").then((m) => ({
+    default: m.CitationsAndSimilarityPanel,
+  })),
+);
+
 import type { TranslationCatalog } from "../i18n/types";
 import type {
   AcademicReviewResult,
@@ -361,78 +376,84 @@ export function RightInspectorPanel({
 
         {/* Phase 8 Scientific Integrity Guard Audit & Verifier Tab */}
         <TabsContent value="integrity">
-          <IntegrityGuardPanel
-            isDesktopRuntime={isDesktopRuntime}
-            protectedEntities={protectedEntities}
-            activeSuggestions={writingSuggestions}
-            blockedLlmSuggestions={blockedLlmSuggestions}
-            rejectedPhantomCount={rejectedPhantomCount}
-            selection={selection}
-            verifierResult={integrityVerifierResult}
-            verifierRunning={integrityVerifierRunning}
-            verifierError={integrityVerifierError}
-            aiJobEvent={aiJobEvent}
-            aiBusy={aiBusy}
-            onVerifyCandidateEdit={onVerifyCandidateEdit}
-            onCancelAiJob={onCancelAiJob}
-            t={t}
-          />
+          <Suspense fallback={<LoadingState label={t.diagnostics.loading} />}>
+            <IntegrityGuardPanel
+              isDesktopRuntime={isDesktopRuntime}
+              protectedEntities={protectedEntities}
+              activeSuggestions={writingSuggestions}
+              blockedLlmSuggestions={blockedLlmSuggestions}
+              rejectedPhantomCount={rejectedPhantomCount}
+              selection={selection}
+              verifierResult={integrityVerifierResult}
+              verifierRunning={integrityVerifierRunning}
+              verifierError={integrityVerifierError}
+              aiJobEvent={aiJobEvent}
+              aiBusy={aiBusy}
+              onVerifyCandidateEdit={onVerifyCandidateEdit}
+              onCancelAiJob={onCancelAiJob}
+              t={t}
+            />
+          </Suspense>
         </TabsContent>
 
         {/* Phase 9 Citations, APA 7, Zotero, Phrasebank & Local Similarity Tab */}
         <TabsContent value="sources">
-          <CitationsAndSimilarityPanel
-            isDesktopRuntime={isDesktopRuntime}
-            docLanguage={docLanguage}
-            docProfile={docProfile}
-            contentText={contentText}
-            references={references}
-            doiResultsByRefId={doiResultsByRefId}
-            doiVerifyingRefId={doiVerifyingRefId}
-            doiError={doiError}
-            importError={referenceImportError}
-            similarityResult={localSimilarityResult}
-            similarityRunning={localSimilarityRunning}
-            similarityError={localSimilarityError}
-            aiJobEvent={aiJobEvent}
-            aiBusy={aiBusy}
-            onImportReferencesFile={onImportReferencesFile}
-            onDeleteReference={onDeleteReference}
-            onVerifyDoi={onVerifyDoi}
-            onInsertTextAtCursor={onInsertTextAtCursor}
-            onAppendBibliographyEntry={onAppendBibliographyEntry}
-            onFocusPlainRange={onFocusPlainRange}
-            onRunLocalSimilarity={onRunLocalSimilarity}
-            onCancelAiJob={onCancelAiJob}
-            t={t}
-          />
+          <Suspense fallback={<LoadingState label={t.diagnostics.loading} />}>
+            <CitationsAndSimilarityPanel
+              isDesktopRuntime={isDesktopRuntime}
+              docLanguage={docLanguage}
+              docProfile={docProfile}
+              contentText={contentText}
+              references={references}
+              doiResultsByRefId={doiResultsByRefId}
+              doiVerifyingRefId={doiVerifyingRefId}
+              doiError={doiError}
+              importError={referenceImportError}
+              similarityResult={localSimilarityResult}
+              similarityRunning={localSimilarityRunning}
+              similarityError={localSimilarityError}
+              aiJobEvent={aiJobEvent}
+              aiBusy={aiBusy}
+              onImportReferencesFile={onImportReferencesFile}
+              onDeleteReference={onDeleteReference}
+              onVerifyDoi={onVerifyDoi}
+              onInsertTextAtCursor={onInsertTextAtCursor}
+              onAppendBibliographyEntry={onAppendBibliographyEntry}
+              onFocusPlainRange={onFocusPlainRange}
+              onRunLocalSimilarity={onRunLocalSimilarity}
+              onCancelAiJob={onCancelAiJob}
+              t={t}
+            />
+          </Suspense>
         </TabsContent>
 
         {/* Phase 6 GPTZero-Inspired AI Signal Detection Tab */}
         <TabsContent value="ai">
-          <AiDetectorPanel
-            isDesktopRuntime={isDesktopRuntime}
-            documentTitle={documentTitle}
-            wordCount={metrics.words}
-            result={aiDetectionResult}
-            stale={aiDetectionStale}
-            running={aiDetectionRunning}
-            jobEvent={aiJobEvent}
-            error={aiDetectionError}
-            highlightsEnabled={aiHighlightsEnabled}
-            granularity={aiGranularity}
-            filter={aiFilter}
-            activeFocus={activeSignalFocus}
-            analysisRuns={analysisRuns}
-            onRunDetection={onRunAiDetection}
-            onCancelDetection={onCancelAiJob}
-            onToggleHighlights={onToggleAiHighlights}
-            onGranularityChange={onAiGranularityChange}
-            onFilterChange={onAiFilterChange}
-            onFocusSignal={onFocusSignal}
-            onExportSuccess={onExportAiReportSuccess}
-            t={t}
-          />
+          <Suspense fallback={<LoadingState label={t.diagnostics.loading} />}>
+            <AiDetectorPanel
+              isDesktopRuntime={isDesktopRuntime}
+              documentTitle={documentTitle}
+              wordCount={metrics.words}
+              result={aiDetectionResult}
+              stale={aiDetectionStale}
+              running={aiDetectionRunning}
+              jobEvent={aiJobEvent}
+              error={aiDetectionError}
+              highlightsEnabled={aiHighlightsEnabled}
+              granularity={aiGranularity}
+              filter={aiFilter}
+              activeFocus={activeSignalFocus}
+              analysisRuns={analysisRuns}
+              onRunDetection={onRunAiDetection}
+              onCancelDetection={onCancelAiJob}
+              onToggleHighlights={onToggleAiHighlights}
+              onGranularityChange={onAiGranularityChange}
+              onFilterChange={onAiFilterChange}
+              onFocusSignal={onFocusSignal}
+              onExportSuccess={onExportAiReportSuccess}
+              t={t}
+            />
+          </Suspense>
         </TabsContent>
 
         {/* Live Statistics + Selection Info */}

@@ -2,6 +2,25 @@
 
 Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimini ve [Semantic Versioning](https://semver.org/) ilkelerini izler.
 
+## [Unreleased] — Aşama 10 (2026-12-09)
+
+### Eklendi
+- **ONNX Runtime FP32 `MiniLM-L12-v2` Motoru (`python-worker/adapters/minilm_adapter.py`, `docs/benchmarks/phase-10-onnx-vs-pytorch.md`):**
+  - Gerçek donanım PyTorch FP32 vs ONNX FP32/INT8 kıyaslaması sonucunda yerel önbellekte hazır bulunan FP32 `onnx/model.onnx` + `tokenizer.json` yolu varsayılan yapıldı (`0,000000` azami kosinüs farkı, `torch` yüklemeden `2.008 ms` soğuk başlangıç — `6,37×` hızlı, `-350 MB` RAM; dosya yoksa otomatik PyTorch yedeği).
+  - Doğruluk sapması gösteren INT8 varyantları (`MiniLM QUINT8` `0,0353` kosinüs sapması, `BERTurk INT8` `0,3051` logit sapması) bilimsel doğruluk politikası gereği otomatik olarak reddedildi.
+- **Artımlı SHA-256 Segment Önbelleği (`python-worker/pipeline/segment_cache.py`, `detector.py`, `memory_manager.py`):**
+  - Ham metin saklamayan sınırlı LRU (512 girdi) SHA-256 önbelleği ile düzenlenmiş belgede `1,94×`, değişmemiş belgede `99,8×` hızlanma; `unload_all()` sırasında anında bellek temizliği.
+- **Ön Yüz Kod Bölme, Uyarlamalı Debounce ve Gizlilik-Güvenli Hata Sınırı (`vite.config.ts`, `useDebouncedValue.ts`, `RightInspectorPanel.tsx`, `ErrorBoundary.tsx`):**
+  - `manualChunks` + `React.lazy` ile ana giriş JS paketi `1.187,89 kB` → `234,11 kB` (`-%80,3`, `0` boyut veya döngüsel uyarı) seviyesine indirildi (`KI-13` çözüldü).
+  - `>= 4.000` karakterlik uzun tezlerde `300 ms` uyarlamalı debounce ile 51.454 kelimelik belgede `14,9 ms` ortalama tuş gecikmesi (60 FPS) doğrulandı.
+  - Ham kullanıcı metnini ekrana/günlüklere sızdırmayan `WorkspaceErrorBoundary` eklendi.
+- **10 Sınıflı Otomatik Güvenlik Denetimi (`tests/unit/securityAndStress.test.tsx`, `python-worker/tests/test_security_audit.py`, `src-tauri/src/db/mod.rs`, `security/mod.rs`, `docs/benchmarks/phase-10-security-audit.md`):**
+  - XSS, prompt injection, path/UNC traversal, SQL/FTS5 enjeksiyonu, DOCX zip-bomb/XXE, bozuk Unicode/ReDoS, Python statik AST güvenlik taraması, SSRF/DOI kilitleri, Tauri `capabilities`/CSP ve 51.500 kelimelik tez stres testleri eklendi.
+
+### Düzeltildi
+- **Güvenlik Sertleştirmesi (`src/core/documentSecurity.ts`):** `sanitizeExportFilename` içindeki `..` kalıntıları `.replace(/\.{2,}/g, " ")` ile tamamen temizlendi.
+- **Release Boşta RAM Hedefi (`KI-12` Çözüldü):** Tauri 2 `--release` yerel EXE (`11,71 MB`) `164,87–167,10 MB` birleşik boşta Private RAM (`< 220 MB` hedefinin altında) ve `191 ms` sıcak açılış ile doğrulandı.
+
 ## [Unreleased] — Aşama 9 (2026-12-09)
 
 ### Eklendi

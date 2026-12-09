@@ -361,7 +361,7 @@ describe("App Phase 3 Academic Editor & Multi-Tab Integration", () => {
 
     // Switch to AI Detection tab and run detection on the active document
     await user.click(screen.getByRole("tab", { name: "AI Tespiti" }));
-    await user.click(screen.getByRole("button", { name: "Metni Analiz Et" }));
+    await user.click(await screen.findByRole("button", { name: "Metni Analiz Et" }));
 
     // Verify Measurement A, Measurement B, and Disagreement banner render
     expect(await screen.findByText("Ölçüm A — Belge Sınıflandırması")).toBeInTheDocument();

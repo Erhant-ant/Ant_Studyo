@@ -336,7 +336,7 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
     return AppDiagnosticsSchema.parse({
       appName: BRAND.name,
       appVersion: BRAND.version,
-      phase: "Phase 9 — Citations, Phrasebank & Local Similarity",
+      phase: "Phase 10 — Optimization, ONNX Comparison & Security Audit",
       runtime: "browser-preview",
       platform: "web",
       arch: "browser",

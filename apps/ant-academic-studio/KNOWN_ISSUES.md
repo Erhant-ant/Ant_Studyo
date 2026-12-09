@@ -1,7 +1,7 @@
 # Bilinen Sorunlar, Ortam Eksikleri ve Açık Riskler (`KNOWN_ISSUES.md`)
 
 **Proje:** Ant Academic Studio (`apps/ant-academic-studio`)  
-**Son Güncelleme:** 2026-12-09 (Aşama 9)  
+**Son Güncelleme:** 2026-12-09 (Aşama 10)  
 
 Bu dosya, gizlenmeden kayıt altına alınan tüm teknik eksikleri, ortam bulgularını ve kullanıcı onayı gerektiren karar noktalarını listeler.
 
@@ -15,9 +15,9 @@ Bu dosya, gizlenmeden kayıt altına alınan tüm teknik eksikleri, ortam bulgul
 | **KI-02** | **Visual Studio C++ Build Tools (`cl.exe` / `link.exe`)** | **Çözüldü (Aşama 1):** Visual Studio Community 2026 (`MSVC 14.51.36231`) ve Windows SDK `10.0.26100.0` `vswhere` ile doğrulandı; Tauri 2 derlemesi başarılı. | — |
 | **KI-03** | **`pytest` ve `ruff` mevcut AI sanal ortamında (`%LOCALAPPDATA%\AntAcademicAI\.venv`) kurulu değil.** | **Çözüldü (Aşama 4):** Kullanıcı onayıyla paylaşılan `.venv` değiştirilmeden `uv run --no-project --python ... --with pytest --with ruff` kullanılıyor. | Paylaşılan AI ortamına dokunulmaz. |
 | **KI-11** | **Yerel Rust kurulumunda `clippy` bileşeni (ve `rustup`) yüklü değil.** | `cargo clippy` doğrudan çalıştırılamıyor (sistem Rust ortamına dokunulmaz). | Her aşamada `RUSTFLAGS="-D warnings" cargo check --all-targets` ile tüm Rust derleyici uyarıları hata sayılır; CI'da `clippy` çalıştırılır. |
-| **KI-12** | **Aşama 1 Debug Tauri derlemesinde WebView2 boşta özel RAM `259,17 MB`** (`Rust: 5,67 MB` + `WebView2 158: 253,5 MB`). | Aşama 0 hedefi olan `< 220 MB` değerinin debug derlemede ~39 MB üzerinde. | Aşama 10'da release derleme (`--release`) ve WebView2 bellek optimizasyonları ile yeniden ölçülecektir. |
-| **KI-13** | **Ana giriş JS paketi `1.187,89 kB` (`366,17 kB` gzip)** (`Tiptap`/`ProseMirror` + `React` + `Radix` + `DOMPurify` + Aşama 6–9 özellikleri; Rollup 500 kB bilgi uyarısı). | DOCX kodekleri (`~485 kB`) tembel yüklemeyle ayrıldı; ana çalışma alanı paketi açılışta tek parça yüklenmektedir. | Aşama 10'da `rollupOptions.output.manualChunks` parçalama ve 50.000+ kelimelik büyük belge stres testleri uygulanacaktır. |
-| **KI-14** | **Python worker içinde ilk HF model yüklemesi (`torch` + `transformers` ilk import dahil) `~11 sn` sürmektedir** (sonraki model yüklemeleri `0,7–3,3 sn`). | Uygulama açılışını etkilemez (tembel başlatma); ancak ilk analizde kullanıcıya canlı ilerleme göstergesi (`ai://job-event`) sunulur. | Aşama 10'da ONNX Runtime karşılaştırması ile PyTorch import yükü olmadan alternatif çıkarım ölçülecektir. |
+| **KI-12** | **Aşama 1 Debug Tauri derlemesinde WebView2 boşta özel RAM `259,17 MB`** idi. | **Çözüldü (Aşama 10):** Tauri 2 `--release` derlemesinde (`11,71 MB` EXE) birleşik boşta Private RAM **`164,87–167,10 MB`** (`Rust 4,34 MB` + `WebView2 160,53 MB`) ve sıcak açılış **`191 ms`** ölçülerek `< 220 MB` / `< 2,0 sn` hedeflerinin tamamı karşılandı. | Release derleme standart olarak korunur. |
+| **KI-13** | **Aşama 3–9 ana giriş JS paketi `1.187,89 kB` (`366,17 kB` gzip)** idi. | **Çözüldü (Aşama 10):** `vite.config.ts` `manualChunks` + `React.lazy` ile ana giriş **`234,11 kB` (`67,66 kB` gzip, `-%80,3`)** oldu; `0` boyut/döngüsel uyarı; 51.454 kelimelik tezde `14,9 ms` ortalama tuş gecikmesi doğrulandı. | — |
+| **KI-14** | **Python worker içinde ilk HF model yüklemesi (`torch` + `transformers` ilk import dahil) `~11 sn` sürmektedir.** | **Kısmen Çözüldü (Aşama 10):** `MiniLmAdapter` (Bilimsel Bütünlük & Yerel Benzerlik) sıfır sapmalı yerel ONNX FP32 ile `torch` yüklemeden **`2.008 ms`** (`6,37×` hızlı, `-350 MB` RAM) açılmaktadır; `BERTurk`/`XLM-R` ise INT8 logit sapması (`0,3051`) nedeniyle bilimsel güvenlik gereği PyTorch FP32 korunmuştur. | Artımlı SHA-256 önbelleği tekrarlı dedektör analizlerini `1,94×–99,8×` hızlandırır; canlı ilerleme çubuğu korunur. |
 
 ---
 

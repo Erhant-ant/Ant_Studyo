@@ -94,6 +94,15 @@ Bu klasör, Aşama 4, 5, 10 ve 11 boyunca gerçek referans donanımda gerçekle�
 - **Gerçek Tauri 2 Debug EXE başlatma (`15,44 MB`, SQLite `v4`):** Pencere açılışı `2.063 ms`, boşta Rust Private RAM `4,32 MB`, `NEW_PYTHON_SPAWNED=0`, canlı SQLite `v3 → v4` (`references_library`) göçü doğrulandı.
 - **Vite üretim paketi (`dist/`, sıfır yeni paket):** Ana giriş paketi `1.187,89 kB` JS (`366,17 kB` gzip) • `36,31 kB` CSS (`7,85 kB` gzip) • `11,86 sn` derleme.
 
+### 3.9 Aşama 10 Optimizasyon, ONNX Kıyaslaması, Release RAM ve Güvenlik Ölçümleri (2026-12-09)
+- **Ayrıntılı raporlar:** [phase-10-onnx-vs-pytorch.md](phase-10-onnx-vs-pytorch.md) • [phase-10-security-audit.md](phase-10-security-audit.md)
+- **PyTorch FP32 vs ONNX Runtime FP32/INT8:**
+  - `MiniLM-L12-v2` ONNX FP32 (`onnx/model.onnx`): **`0,000000` azami kosinüs farkı**, `1,23×` sıcak hızlanma (`54,66 ms`), **`torch` yüklemeden `2.008 ms` soğuk başlangıç** (**`6,37×` hızlı**) ve **`769,47 MB` RAM** (`-350,3 MB`) → `MiniLmAdapter` varsayılanı olarak benimsendi.
+  - `MiniLM QUINT8` (`0,0353` kosinüs sapması) ve `BERTurk INT8` (`0,3051` logit sapması) bilimsel doğruluk ilkesi gereği reddedildi; `BERTurk`/`XLM-R` PyTorch FP32 korundu.
+- **Artımlı SHA-256 segment önbelleği:** 3 paragrafta 1 düzenleme `466,94 ms → 241,04 ms` (`1,94×`); değişmemiş belge `4,68 ms` (`99,8×`).
+- **Tauri 2 `--release` EXE (`11,71 MB`):** İlk pencere açılışı **`994 ms`**, sıcak açılış **`191 ms`**, birleşik boşta Private RAM **`164,87–167,10 MB`** (`Rust 4,34 MB` + `WebView2 160,53 MB` — `< 220 MB` hedefi aşıldı!), `0` Python süreci.
+- **Vite kod bölme (`4,49 sn`, `0` uyarı) & 51.454 kelimelik tez testi:** Ana giriş `234,11 kB` (`67,66 kB` gzip, `-%80,3`), 51.454 kelimelik belge içe aktarma `390 ms`, ortalama tuş gecikmesi **`14,9 ms`** (`< 16 ms` / 60 FPS).
+
 ---
 
 ## 4. Gelecek Benchmark Dosya Şeması
@@ -103,5 +112,5 @@ Bu klasör, Aşama 4, 5, 10 ve 11 boyunca gerçek referans donanımda gerçekle�
 - [phase-07-writing-assistant.md](phase-07-writing-assistant.md) — ✅ Aşama 7 gerçek yerel `qwen3.5:4b` akademik inceleme, bağlamsal kelime önerici, VRAM boşaltma ve masaüstü açılış ölçümleri kaydedildi.
 - [phase-08-integrity-guard.md](phase-08-integrity-guard.md) — ✅ Aşama 8 gerçek çevrim dışı `MiniLM-L12-v2` + deterministik Scientific Integrity Guard (korelasyon→nedensellik & sayısal tuzak kanıtları dahil) ölçümleri kaydedildi.
 - [phase-09-citations-similarity.md](phase-09-citations-similarity.md) — ✅ Aşama 9 gerçek çevrim dışı `MiniLM-L12-v2` yerel benzerlik (Türkçe yeniden ifade + tırnak içi alıntı + kontrol), SQLite `v4` ve Tauri açılış ölçümleri kaydedildi.
-- `docs/benchmarks/phase-10-onnx-vs-pytorch.md` — PyTorch FP32 vs ONNX FP32/INT8 hız, RAM ve doğruluk/ECE karşılaştırması.
+- [phase-10-onnx-vs-pytorch.md](phase-10-onnx-vs-pytorch.md) & [phase-10-security-audit.md](phase-10-security-audit.md) — ✅ Aşama 10 PyTorch FP32 vs ONNX FP32/INT8 gerçek donanım kıyaslaması, Release Tauri RAM/açılış (`164,87 MB` / `191 ms`), 51k-kelime tez akıcılığı ve 10 sınıflı güvenlik denetimi kaydedildi.
 - `docs/benchmarks/phase-11-scientific-validation.md` — ≥200 örneklik pilot veri seti 16 metrik raporu (belge bazlı ayrım, ESL & Türkçe FPR analizi, izinli ücretsiz rakip kıyası).

@@ -14,6 +14,7 @@ from adapters.berturk_adapter import BerturkAdapter
 from adapters.minilm_adapter import MiniLmAdapter
 from adapters.ollama_adapter import DEFAULT_OLLAMA_MODEL, unload_ollama_model
 from adapters.xlmr_adapter import XlmrAdapter
+from pipeline.segment_cache import SegmentScoreCache
 from protocol import PROFILE_POLICIES, HfModelKey, ModelSlotStatus, PerformanceProfile
 
 
@@ -29,6 +30,7 @@ class ModelMemoryManager:
             "minilm": MiniLmAdapter(),
         }
         self._process = psutil.Process()
+        self.segment_cache = SegmentScoreCache(max_entries=512)
         self._stop_reaper = threading.Event()
         self._reaper_thread = threading.Thread(
             target=self._idle_reaper_loop,
@@ -123,6 +125,7 @@ class ModelMemoryManager:
             for key, adapter in self._adapters.items():
                 if adapter.unload():
                     unloaded_hf.append(key)
+        self.segment_cache.clear()
         gc.collect()
         ollama_unloaded = False
         if include_ollama:

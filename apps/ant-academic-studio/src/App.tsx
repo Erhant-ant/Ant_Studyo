@@ -49,6 +49,7 @@ import {
   type UiPreferences,
 } from "./core/preferences";
 import { computeTextMetrics } from "./core/textMetrics";
+import { useAdaptiveDebouncedText } from "./core/useDebouncedValue";
 import {
   Badge,
   Button,
@@ -279,9 +280,11 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
     () => tabs.find((tab) => tab.tabId === activeTabId) ?? tabs[0] ?? createBlankTab(prefs.locale),
     [activeTabId, prefs.locale, tabs],
   );
+  // Adaptive 300ms debounce on large manuscripts (>= 4,000 chars) keeps typing at 60 FPS
+  const debouncedAnalysisText = useAdaptiveDebouncedText(activeTab.contentText, 300, 4_000);
   const liveMetrics = useMemo(
-    () => computeTextMetrics(activeTab.contentText),
-    [activeTab.contentText],
+    () => computeTextMetrics(debouncedAnalysisText),
+    [debouncedAnalysisText],
   );
 
   const titleInputId = useId();
@@ -644,7 +647,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
   const deterministicAnalysis = useMemo(
     () =>
       analyzeWritingDeterministic({
-        text: activeTab.contentText,
+        text: debouncedAnalysisText,
         docLanguage: activeTab.language,
         uiLocale: prefs.locale,
         profile: activeTab.profile,
@@ -654,17 +657,17 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
     [
       activeDictionaryTermSet,
       activeIgnoredHashSet,
-      activeTab.contentText,
       activeTab.language,
       activeTab.profile,
+      debouncedAnalysisText,
       prefs.locale,
     ],
   );
 
   const activeLlmReview = llmReviewsByTab[activeTab.tabId] ?? null;
   const protectedEntities = useMemo(
-    () => extractManuscriptProtectedEntities(activeTab.contentText, activeTab.language),
-    [activeTab.contentText, activeTab.language],
+    () => extractManuscriptProtectedEntities(debouncedAnalysisText, activeTab.language),
+    [activeTab.language, debouncedAnalysisText],
   );
   const blockedLlmSuggestions = activeLlmReview?.result.blocked_suggestions ?? [];
   const rejectedPhantomCount = activeLlmReview?.result.rejected_phantom_count ?? 0;
@@ -2452,7 +2455,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                 activeTab={inspectorTab}
                 onActiveTabChange={setInspectorTab}
                 documentTitle={activeTab.title}
-                contentText={activeTab.contentText}
+                contentText={debouncedAnalysisText}
                 metrics={liveMetrics}
                 selection={selection}
                 activeDocId={activeTab.docId}

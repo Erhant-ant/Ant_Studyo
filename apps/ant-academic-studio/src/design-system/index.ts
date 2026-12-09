@@ -9,6 +9,7 @@ export {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./DropdownMenu";
+export { WorkspaceErrorBoundary } from "./ErrorBoundary";
 export { EmptyState, ErrorAlert, LoadingState } from "./FeedbackStates";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./Tabs";
 export { Tooltip, TooltipProvider } from "./Tooltip";

@@ -313,6 +313,12 @@ export const AiDetectionResultSchema = z.object({
   calibration_status: z.enum(["uncalibrated_heuristic_temperature", "calibrated_holdout"]),
   duration_ms: z.number().int().nonnegative(),
   ram_rss_mb: z.number().nonnegative(),
+  cache_stats: z
+    .object({
+      hits: z.number().int().nonnegative(),
+      misses: z.number().int().nonnegative(),
+    })
+    .optional(),
   document_classification: DocumentClassificationSchema,
   segment_distribution: SegmentDistributionSchema,
   segments: z.array(SegmentDetectionSchema),

@@ -3,7 +3,7 @@
 **Yerel, ücretsiz, gizlilik öncelikli ve bilimsel bütünlük korumalı akademik yazım, metin analizi ve yapay zekâ sinyal inceleme masaüstü uygulaması.**
 
 - **Monorepo Konumu:** `apps/ant-academic-studio` (`Ant_Studyo`)
-- **Mevcut Durum:** **Aşama 9 Tamamlandı** (`53/65` iş paketi, `%81,54`) — APA 7 metin içi ↔ kaynakça çapraz denetimi, DOI biçim/yapısal bölüm/`Özet ↔ Abstract` tutarlılığı, SQLite `v4` Zotero kütüphanesi (`.bib`/`.ris`/`.json`), 54 özgün TR/EN yerel akademik ifade kalıbı, katı opt-in Crossref/OpenAlex tek-DOI doğrulaması ve çevrim dışı `MiniLM-L12-v2` + `4-gram` yerel belge benzerliği tamamlandı. *(Aşama 10 — Optimizasyon, ONNX Kıyaslaması ve Güvenlik Denetimi kullanıcı onayıyla başlayacaktır.)*
+- **Mevcut Durum:** **Aşama 10 Tamamlandı** (`57/65` iş paketi, `%87,69`) — Vite `manualChunks` + `React.lazy` (`-%80,3` giriş paketi), uyarlamalı debounce ile 51.454 kelimelik tezde `14,9 ms` tuş akıcılığı, sıfır sapmalı ONNX FP32 `MiniLM` (`6,37×` hızlı soğuk açılış, `-350 MB` RAM), artımlı SHA-256 dedektör önbelleği (`1,94×–99,8×`), Tauri 2 `--release` doğrulaması (`164,87 MB` boşta RAM, `191 ms` sıcak açılış) ve 10 sınıflı otomatik güvenlik denetimi tamamlandı. *(Aşama 11 — Bilimsel AI Dedektörü Doğrulaması kullanıcı onayıyla başlayacaktır.)*
 - **Lisans:** MIT License (bkz. [LICENSES.md](LICENSES.md))
 - **Geliştirme Dalı:** `feat/ant-academic-studio`
 

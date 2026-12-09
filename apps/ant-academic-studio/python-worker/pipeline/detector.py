@@ -179,25 +179,52 @@ def run_ai_detection_pipeline(
     berturk_sent_votes: dict[tuple[int, int], DetectorVote] = {}
     xlmr_seg_votes: dict[int, DetectorVote] = {}
     xlmr_sent_votes: dict[tuple[int, int], DetectorVote] = {}
+    cache_hits = 0
+    cache_misses = 0
 
     batch_size = 8 if memory.profile == "high_performance" else 4
 
     # Pass 1: BERTurk v2 for Turkish prose only (sequentially before XLM-R for 16 GB RAM safety)
     if tr_segments:
         check_cancelled(cancel_event)
-        if on_progress:
-            on_progress("Loading BERTurk v2 (offline Turkish detector)...", 25)
-        memory.prepare_for_model("berturk")
         berturk: BerturkAdapter = memory.get_adapter("berturk")  # type: ignore[assignment]
         combined_tr = tr_window_texts + tr_sent_texts
-        if on_progress:
-            on_progress(f"Scoring {len(tr_segments)} Turkish segments with BERTurk v2...", 40)
-        scored_tr, _, _ = berturk.score_texts(
-            combined_tr,
-            batch_size=batch_size,
-            apply_norm_v2=True,
-            cancel_event=cancel_event,
-        )
+        scored_tr_map: list[dict[str, Any] | None] = [None] * len(combined_tr)
+        uncached_tr_indices: list[int] = []
+        uncached_tr_texts: list[str] = []
+
+        for idx, span_text in enumerate(combined_tr):
+            cached = memory.segment_cache.get("berturk", "norm_v2_compat", span_text)
+            if cached is not None:
+                scored_tr_map[idx] = cached
+                cache_hits += 1
+            else:
+                uncached_tr_indices.append(idx)
+                uncached_tr_texts.append(span_text)
+                cache_misses += 1
+
+        if uncached_tr_texts:
+            if on_progress:
+                on_progress("Loading BERTurk v2 (offline Turkish detector)...", 25)
+            memory.prepare_for_model("berturk")
+            if on_progress:
+                on_progress(
+                    f"Scoring {len(uncached_tr_texts)} uncached Turkish spans with BERTurk v2...",
+                    40,
+                )
+            fresh_tr, _, _ = berturk.score_texts(
+                uncached_tr_texts,
+                batch_size=batch_size,
+                apply_norm_v2=True,
+                cancel_event=cancel_event,
+            )
+            for idx, span_text, score in zip(
+                uncached_tr_indices, uncached_tr_texts, fresh_tr, strict=True
+            ):
+                scored_tr_map[idx] = score
+                memory.segment_cache.put("berturk", "norm_v2_compat", span_text, score)
+
+        scored_tr = [item for item in scored_tr_map if item is not None]
         models_used.append("berturk")
         b_snap = berturk.status_snapshot().snapshot_dir or "local"
         model_versions["berturk"] = f"{BERTURK_HF_ID}@{b_snap}"
@@ -239,18 +266,42 @@ def run_ai_detection_pipeline(
     # Pass 2: XLM-R for all TR + EN prose (auto-evicts BERTurk under balanced/economic profiles)
     if scorable_segments:
         check_cancelled(cancel_event)
-        if on_progress:
-            on_progress("Loading XLM-R (offline TR/EN detector)...", 62)
-        memory.prepare_for_model("xlmr")
         xlmr: XlmrAdapter = memory.get_adapter("xlmr")  # type: ignore[assignment]
         combined_all = all_window_texts + all_sent_texts
-        if on_progress:
-            on_progress(f"Scoring {len(scorable_segments)} segments with XLM-R...", 76)
-        scored_all, _, _ = xlmr.score_texts(
-            combined_all,
-            batch_size=batch_size,
-            cancel_event=cancel_event,
-        )
+        scored_all_map: list[dict[str, Any] | None] = [None] * len(combined_all)
+        uncached_all_indices: list[int] = []
+        uncached_all_texts: list[str] = []
+
+        for idx, span_text in enumerate(combined_all):
+            cached = memory.segment_cache.get("xlmr", "raw", span_text)
+            if cached is not None:
+                scored_all_map[idx] = cached
+                cache_hits += 1
+            else:
+                uncached_all_indices.append(idx)
+                uncached_all_texts.append(span_text)
+                cache_misses += 1
+
+        if uncached_all_texts:
+            if on_progress:
+                on_progress("Loading XLM-R (offline TR/EN detector)...", 62)
+            memory.prepare_for_model("xlmr")
+            if on_progress:
+                on_progress(
+                    f"Scoring {len(uncached_all_texts)} uncached spans with XLM-R...", 76
+                )
+            fresh_all, _, _ = xlmr.score_texts(
+                uncached_all_texts,
+                batch_size=batch_size,
+                cancel_event=cancel_event,
+            )
+            for idx, span_text, score in zip(
+                uncached_all_indices, uncached_all_texts, fresh_all, strict=True
+            ):
+                scored_all_map[idx] = score
+                memory.segment_cache.put("xlmr", "raw", span_text, score)
+
+        scored_all = [item for item in scored_all_map if item is not None]
         models_used.append("xlmr")
         model_versions["xlmr"] = f"{XLMR_HF_ID}@{xlmr.status_snapshot().snapshot_dir or 'local'}"
 
@@ -387,6 +438,7 @@ def run_ai_detection_pipeline(
         "calibration_status": calibration.status,
         "duration_ms": duration_ms,
         "ram_rss_mb": memory.current_rss_mb(),
+        "cache_stats": {"hits": cache_hits, "misses": cache_misses},
         "document_classification": measurement_a,
         "segment_distribution": measurement_b,
         "segments": serialized_segments,

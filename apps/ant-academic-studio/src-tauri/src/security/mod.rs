@@ -127,6 +127,8 @@ mod tests {
         assert!(validate_confined_path(dir.path(), Path::new("sub/../../escape.txt")).is_err());
         assert!(validate_confined_path(dir.path(), Path::new("CON.txt")).is_err());
         assert!(validate_confined_path(dir.path(), Path::new("bad\0name.txt")).is_err());
+        assert!(validate_confined_path(dir.path(), Path::new(r"C:\Windows\System32\cmd.exe")).is_err());
+        assert!(validate_confined_path(dir.path(), Path::new(r"\\evil-server\share\doc.docx")).is_err());
     }
 
     #[test]

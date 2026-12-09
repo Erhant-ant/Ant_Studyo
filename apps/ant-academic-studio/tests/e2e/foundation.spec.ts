@@ -14,7 +14,7 @@ test("Phase 4 Local AI Engine UI + Phase 3 Tiptap academic editor render cleanly
   await page.goto("/");
 
   await expect(page.getByRole("heading", { level: 1, name: "Ant Academic Studio" })).toBeVisible();
-  await expect(page.getByText("Aşama 9 — Kaynakça ve Benzerlik")).toBeVisible();
+  await expect(page.getByText("Aşama 10 — Optimizasyon ve Güvenlik")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Dil & Anlatım", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Bütünlük", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Kaynaklar", exact: true })).toBeVisible();
