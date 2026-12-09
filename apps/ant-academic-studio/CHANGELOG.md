@@ -2,6 +2,25 @@
 
 Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimini ve [Semantic Versioning](https://semver.org/) ilkelerini izler.
 
+## [Unreleased] — Aşama 7 (2026-12-09)
+
+### Eklendi
+- **Deterministik TR/EN Dil, Anlatım ve Okunabilirlik Motoru (`src/features/writing-assistant/deterministicRules.ts`):**
+  - Sıfır LLM maliyeti ve sıfır halüsinasyonla anlık yazım, noktalama, fazla boşluk, ardışık tekrar (Türkçe ikileme korumalı), yaygın TR/EN akademik yazım hataları, Türkçe `i→İ` / `ı→I` güvenli cümle başı büyük harf, akademik olmayan gündelik ifadeler, aşırı kesinlik (hedging), aynı paragrafta aşırı bağlaç tekrarı, tutarsız `AI`/`YZ` kısaltmaları ve `> 40` kelimelik uzun cümle denetimi.
+  - DOI, URL, e-posta, ondalık sayı (`p < 0,05`, `0.42`), akademik atıf ve doğrudan alıntı koruması; gerçek Ateşman (TR) ve Flesch (EN) okunabilirlik ölçümü (`< 15` kelimede skor uydurulmaz).
+- **SQLite Kişisel Sözlük ve Yok Sayılan Kurallar Kalıcılığı (`src-tauri/src/db/mod.rs`, `commands/mod.rs`, `src/lib/ipc/`):**
+  - `personal_dictionary` ve `ignored_rules` tabloları için idempotent Rust CRUD ve 6 yeni Tauri IPC komutu (`list/add/remove_personal_dictionary_term`, `list/add/remove_ignored_rule`), artı `run_academic_review` ve `run_word_synonyms` komutları.
+- **Kontrollü Yerel Qwen3.5 Akademik İnceleme ve Bağlamsal Kelime Önerici (`python-worker/pipeline/writing_assistant.py`, `worker.py`, `src-tauri/src/queue/mod.rs`):**
+  - Tek ağır görev kuyruğu üzerinden kullanıcı tetiklemeli `academic_review` ve `word_synonyms` boru hatları (`qwen3.5:4b`, `think: false`, `temperature: 0.1`, `num_ctx: 4096`, JSON Schema, `anti-evasion` kuralı).
+  - Metinde birebir bulunmayan hayalet LLM önerilerini deterministik olarak eleyen doğrulama kapısı (`rejected_phantom_count`) ve sayı/atıf/olumsuzluk/nedensellik kaymalarına yönelik ön bilimsel bütünlük uyarısı (Aşama 8'de tam Scientific Integrity Guard + MiniLM katmanıyla genişletilecektir).
+- **Grammarly Tarzı Öneri Kartları ve Görsel Alt Çizgiler (`src/editor/writingDecorations.ts`, `WritingAssistantPanel.tsx`, `AcademicEditor.tsx`, `RightInspectorPanel.tsx`):**
+  - Belge biçimini ve geri al yığınını değiştirmeyen ProseMirror görsel alt çizgi katmanı (kırmızı dalgalı yazım, zümrüt düz akademik stil, amber noktalı okunabilirlik, kesikli yerel LLM) ve çift yönlü editör ↔ panel senkronizasyonu.
+  - Her öneri kartında `Uygula` (atomik `closeHistory` + erişilebilir `Geri Al` bandı), `Reddet`, `Yok Say`, `Sözlüğe Ekle`, ayrıca seçili 1–4 kelimelik terimler için gruplu (`Akademik`, `Daha Sade`, `Bağlamsal`) çift dilli kelime önerici ve Komut Paleti (`Ctrl+K`) aksiyonları.
+
+### Düzeltildi
+- Sekme değiştirme ve sürüm geri yükleme sırasında ProseMirror geri al yığınının (`history`) önceki belge veya `setContent` işlemiyle birleşmesi önlenerek her belge yüklemesinde temiz `EditorState` oluşturuldu ve `Uygula` adımları `closeHistory` ile atomik hâle getirildi.
+- `Dil & Anlatım` panel başlığı ve `Öneri uygulandı` geri al bandı `340px` sağ panel genişliğinde taşma veya metin kırpılması olmayacak biçimde optimize edildi.
+
 ## [Unreleased] — Aşama 6 (2026-12-09)
 
 ### Eklendi

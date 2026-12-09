@@ -14,7 +14,8 @@ test("Phase 4 Local AI Engine UI + Phase 3 Tiptap academic editor render cleanly
   await page.goto("/");
 
   await expect(page.getByRole("heading", { level: 1, name: "Ant Academic Studio" })).toBeVisible();
-  await expect(page.getByText("Aşama 6 — AI Analiz Arayüzü")).toBeVisible();
+  await expect(page.getByText("Aşama 7 — Akademik Düzenleme")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Dil & Anlatım", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "AI Tespiti", exact: true })).toBeVisible();
   await expect(
     page.getByRole("toolbar", { name: "Akademik biçimlendirme araç çubuğu" }),
@@ -83,6 +84,18 @@ test("Phase 4 Local AI Engine UI + Phase 3 Tiptap academic editor render cleanly
   // Verify 2 open tabs and switching back to first tab
   await page.getByRole("tab", { name: "Tez Yöntem Taslağı" }).click();
   await expect(page.getByLabel("Belge Başlığı")).toHaveValue("Tez Yöntem Taslağı");
+
+  // Phase 7: Verify live Grammarly-style suggestion detection, Apply, and Undo
+  await page.getByRole("tab", { name: "Dil & Anlatım", exact: true }).click();
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Bu konuda herkez fikir birliğindedir.");
+  await expect(page.getByText("Yazım hatası")).toBeVisible();
+  await page.getByRole("button", { name: "Uygula" }).first().click();
+  await expect(editor).toContainText("herkes fikir birliğindedir");
+  await expect(page.getByText("Öneri uygulandı:")).toBeVisible();
+  await page.getByRole("button", { name: "Geri Al", exact: true }).last().click();
+  await expect(editor).toContainText("herkez fikir birliğindedir");
 
   // Verify Command Palette & theme switching
   await page.keyboard.press("Control+k");

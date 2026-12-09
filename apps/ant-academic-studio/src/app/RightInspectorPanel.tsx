@@ -32,8 +32,17 @@ import type {
   AiHighlightGranularity,
 } from "../editor/aiSignalDecorations";
 import { AiDetectorPanel } from "../features/ai-detector/AiDetectorPanel";
+import type {
+  ReadabilityReport,
+  WritingSuggestion,
+} from "../features/writing-assistant/deterministicRules";
+import {
+  type LastAppliedEdit,
+  WritingAssistantPanel,
+} from "../features/writing-assistant/WritingAssistantPanel";
 import type { TranslationCatalog } from "../i18n/types";
 import type {
+  AcademicReviewResult,
   AiDetectionResult,
   AiJobEvent,
   AiPerformanceProfile,
@@ -45,17 +54,21 @@ import type {
   AppLocale,
   DocumentProfile,
   DocumentVersion,
+  IgnoredRuleEntry,
+  PersonalDictionaryEntry,
   TextMetrics,
   ThemeId,
+  WordSynonymsResult,
 } from "../lib/ipc/schemas";
 
-export type InspectorTabId = "ai" | "stats" | "history" | "system" | "design";
+export type InspectorTabId = "writing" | "ai" | "stats" | "history" | "system" | "design";
 
 export interface RightInspectorPanelProps {
   width: number;
   activeTab: InspectorTabId;
   onActiveTabChange: (tab: InspectorTabId) => void;
   documentTitle: string;
+  contentText: string;
   metrics: TextMetrics;
   selection: EditorSelectionInfo;
   activeDocId: string | null;
@@ -95,6 +108,33 @@ export interface RightInspectorPanelProps {
   onAiFilterChange: (filter: AiHighlightFilter) => void;
   onFocusSignal: (focus: ActiveSignalFocus) => void;
   onExportAiReportSuccess: (filename: string) => void;
+  writingSuggestions: WritingSuggestion[];
+  readability: ReadabilityReport;
+  writingUnderlinesEnabled: boolean;
+  activeWritingSuggestionId: string | null;
+  lastAppliedEdit: LastAppliedEdit | null;
+  personalDictionary: PersonalDictionaryEntry[];
+  ignoredRules: IgnoredRuleEntry[];
+  selectionSentence: string | null;
+  llmReviewResult: AcademicReviewResult | null;
+  llmReviewRunning: boolean;
+  llmReviewError: string | null;
+  wordSynonymsResult: WordSynonymsResult | null;
+  wordSynonymsRunning: boolean;
+  wordSynonymsError: string | null;
+  onToggleWritingUnderlines: () => void;
+  onFocusWritingSuggestion: (suggestion: WritingSuggestion) => void;
+  onApplyWritingSuggestion: (suggestion: WritingSuggestion) => void;
+  onUndoLastApply: () => void;
+  onClearUndoBanner: () => void;
+  onDismissWritingSuggestion: (suggestion: WritingSuggestion) => void;
+  onIgnoreWritingSuggestion: (suggestion: WritingSuggestion) => void;
+  onAddPersonalDictionaryTerm: (term: string) => void;
+  onRemovePersonalDictionaryTerm: (id: string) => void;
+  onRestoreIgnoredRule: (id: string) => void;
+  onRunLlmAcademicReview: () => void;
+  onRunWordSynonyms: () => void;
+  onApplyWordRecommendation: (replacement: string) => void;
   theme: ThemeId;
   onThemeChange: (theme: ThemeId) => void;
   t: TranslationCatalog;
@@ -116,6 +156,7 @@ export function RightInspectorPanel({
   activeTab,
   onActiveTabChange,
   documentTitle,
+  contentText,
   metrics,
   selection,
   activeDocId,
@@ -155,6 +196,33 @@ export function RightInspectorPanel({
   onAiFilterChange,
   onFocusSignal,
   onExportAiReportSuccess,
+  writingSuggestions,
+  readability,
+  writingUnderlinesEnabled,
+  activeWritingSuggestionId,
+  lastAppliedEdit,
+  personalDictionary,
+  ignoredRules,
+  selectionSentence,
+  llmReviewResult,
+  llmReviewRunning,
+  llmReviewError,
+  wordSynonymsResult,
+  wordSynonymsRunning,
+  wordSynonymsError,
+  onToggleWritingUnderlines,
+  onFocusWritingSuggestion,
+  onApplyWritingSuggestion,
+  onUndoLastApply,
+  onClearUndoBanner,
+  onDismissWritingSuggestion,
+  onIgnoreWritingSuggestion,
+  onAddPersonalDictionaryTerm,
+  onRemovePersonalDictionaryTerm,
+  onRestoreIgnoredRule,
+  onRunLlmAcademicReview,
+  onRunWordSynonyms,
+  onApplyWordRecommendation,
   theme,
   onThemeChange,
   t,
@@ -180,12 +248,54 @@ export function RightInspectorPanel({
         className="flex h-full flex-col"
       >
         <TabsList>
+          <TabsTrigger value="writing">{t.inspector.tabs.writing}</TabsTrigger>
           <TabsTrigger value="ai">{t.inspector.tabs.ai}</TabsTrigger>
           <TabsTrigger value="stats">{t.inspector.tabs.stats}</TabsTrigger>
           <TabsTrigger value="history">{t.inspector.tabs.history}</TabsTrigger>
           <TabsTrigger value="system">{t.inspector.tabs.system}</TabsTrigger>
           <TabsTrigger value="design">{t.inspector.tabs.design}</TabsTrigger>
         </TabsList>
+
+        {/* Phase 7 Grammarly-Style Academic Editing & Word Recommender Tab */}
+        <TabsContent value="writing">
+          <WritingAssistantPanel
+            isDesktopRuntime={isDesktopRuntime}
+            docLanguage={docLanguage}
+            contentText={contentText}
+            selection={selection}
+            selectionSentence={selectionSentence}
+            suggestions={writingSuggestions}
+            readability={readability}
+            underlinesEnabled={writingUnderlinesEnabled}
+            activeSuggestionId={activeWritingSuggestionId}
+            lastApplied={lastAppliedEdit}
+            personalDictionary={personalDictionary}
+            ignoredRules={ignoredRules}
+            llmReviewResult={llmReviewResult}
+            llmReviewRunning={llmReviewRunning}
+            llmReviewError={llmReviewError}
+            wordSynonymsResult={wordSynonymsResult}
+            wordSynonymsRunning={wordSynonymsRunning}
+            wordSynonymsError={wordSynonymsError}
+            aiJobEvent={aiJobEvent}
+            aiBusy={aiBusy}
+            onToggleUnderlines={onToggleWritingUnderlines}
+            onFocusSuggestion={onFocusWritingSuggestion}
+            onApplySuggestion={onApplyWritingSuggestion}
+            onUndoLastApply={onUndoLastApply}
+            onClearUndoBanner={onClearUndoBanner}
+            onDismissSuggestion={onDismissWritingSuggestion}
+            onIgnoreSuggestion={onIgnoreWritingSuggestion}
+            onAddToDictionary={onAddPersonalDictionaryTerm}
+            onRemoveDictionaryEntry={onRemovePersonalDictionaryTerm}
+            onRestoreIgnoredRule={onRestoreIgnoredRule}
+            onRunLlmReview={onRunLlmAcademicReview}
+            onRunWordSynonyms={onRunWordSynonyms}
+            onApplyWordRecommendation={onApplyWordRecommendation}
+            onCancelAiJob={onCancelAiJob}
+            t={t}
+          />
+        </TabsContent>
 
         {/* Phase 6 GPTZero-Inspired AI Signal Detection Tab */}
         <TabsContent value="ai">

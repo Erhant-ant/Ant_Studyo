@@ -35,11 +35,17 @@ from adapters.ollama_adapter import (  # noqa: E402
 )
 from memory_manager import ModelMemoryManager  # noqa: E402
 from pipeline.detector import run_ai_detection_pipeline  # noqa: E402
+from pipeline.writing_assistant import (  # noqa: E402
+    run_academic_review_pipeline,
+    run_word_synonyms_pipeline,
+)
 from protocol import (  # noqa: E402
+    AcademicReviewPayload,
     DetectAiPayload,
     HfModelKey,
     OllamaGeneratePayload,
     PerformanceProfile,
+    WordSynonymsPayload,
     WorkerEvent,
     WorkerHealth,
     WorkerRequest,
@@ -333,6 +339,34 @@ class NdjsonWorkerServer:
                 memory=self.memory,
                 language_hint=payload.language,
                 include_sentences=payload.include_sentences,
+                cancel_event=cancel_event,
+                on_progress=on_progress,
+            )
+
+        if action == "academic_review":
+            payload = AcademicReviewPayload.model_validate(req.payload)
+            return run_academic_review_pipeline(
+                text=payload.text,
+                language=payload.language,
+                profile=payload.profile,
+                memory=self.memory,
+                max_suggestions=payload.max_suggestions,
+                endpoint=payload.endpoint,
+                model=payload.model,
+                cancel_event=cancel_event,
+                on_progress=on_progress,
+            )
+
+        if action == "word_synonyms":
+            payload = WordSynonymsPayload.model_validate(req.payload)
+            return run_word_synonyms_pipeline(
+                word=payload.word,
+                sentence=payload.sentence,
+                language=payload.language,
+                profile=payload.profile,
+                memory=self.memory,
+                endpoint=payload.endpoint,
+                model=payload.model,
                 cancel_event=cancel_event,
                 on_progress=on_progress,
             )

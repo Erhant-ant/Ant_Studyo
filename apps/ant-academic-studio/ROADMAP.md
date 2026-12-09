@@ -1,7 +1,7 @@
 # Geliştirme Yol Haritası ve MVP / Gelişmiş Sürüm Kapsamı (`ROADMAP.md`)
 
 **Proje:** Ant Academic Studio (`apps/ant-academic-studio`)  
-**Aşama:** Aşama 6 Tamamlandı (Kullanıcı Onayı Bekleniyor)  
+**Aşama:** Aşama 7 Tamamlandı (Kullanıcı Onayı Bekleniyor)  
 **Tarih:** 2026-12-09  
 
 ---
@@ -40,14 +40,14 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 | **Aşama 3** | Akademik Editör (Tiptap, Sekmeler, Sürüm, DOCX/MD) | 6 (`WP-3.1`..`WP-3.6`) | **6** | **%100** | Tamamlandı (Onaylandı) |
 | **Aşama 4** | Yerel AI Motorları (Python Worker, Kuyruk, İptal, Ollama) | 5 (`WP-4.1`..`WP-4.5`) | **5** | **%100** | Tamamlandı (Onaylandı) |
 | **Aşama 5** | AI Dedektörü (`BERTurk`, `XLM-R`, Segmentasyon, Kalibrasyon) | 6 (`WP-5.1`..`WP-5.6`) | **6** | **%100** | Tamamlandı (Onaylandı) |
-| **Aşama 6** | GPTZero Tarzı Analiz Arayüzü (Vurgular, Filtreler, Rapor) | 5 (`WP-6.1`..`WP-6.5`) | **5** | **%100** | Tamamlandı (Onay bekliyor) |
-| **Aşama 7** | Grammarly Tarzı Akademik Düzenleme ve Kelime Önerici | 6 (`WP-7.1`..`WP-7.6`) | 0 | %0 | Beklemede |
+| **Aşama 6** | GPTZero Tarzı Analiz Arayüzü (Vurgular, Filtreler, Rapor) | 5 (`WP-6.1`..`WP-6.5`) | **5** | **%100** | Tamamlandı (Onaylandı) |
+| **Aşama 7** | Grammarly Tarzı Akademik Düzenleme ve Kelime Önerici | 6 (`WP-7.1`..`WP-7.6`) | **6** | **%100** | Tamamlandı (Onay bekliyor) |
 | **Aşama 8** | Scientific Integrity Guard (Deterministik + MiniLM Koruma) | 4 (`WP-8.1`..`WP-8.4`) | 0 | %0 | Beklemede |
 | **Aşama 9** | Akademik Kaynak, APA 7, Zotero, Corpus & Yerel Benzerlik | 5 (`WP-9.1`..`WP-9.5`) | 0 | %0 | Beklemede |
 | **Aşama 10** | Optimizasyon, ONNX Kıyaslaması ve Güvenlik Denetimi | 4 (`WP-10.1`..`WP-10.4`) | 0 | %0 | Beklemede |
 | **Aşama 11** | Bilimsel AI Dedektörü Doğrulaması (Pilot Veri Seti & Metrikler) | 4 (`WP-11.1`..`WP-11.4`) | 0 | %0 | Beklemede |
 | **Aşama 12** | Yayına Hazırlık (Windows Installer, Temiz Kurulum, Release) | 4 (`WP-12.1`..`WP-12.4`) | 0 | %0 | Beklemede |
-| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **38** | **%58,46** (`38/65`) | **Aşama 6 Tamamlandı** |
+| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **44** | **%67,69** (`44/65`) | **Aşama 7 Tamamlandı** |
 
 ### Aşama 0 İş Paketleri (`WP-0.1` – `WP-0.6`)
 - `WP-0.1` — Monorepo & yerel donanım/ortam salt okunur denetimi ✅
@@ -100,3 +100,11 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 - `WP-6.3` — Etkileşimli vurgu aç/kapa, Paragraf/Cümle seçimi (cümle düşük güvenilirlik uyarısıyla), kategori filtreleri (`Tümü`, `AI Sinyali`, `İnsan`, `Belirsiz`, `Uyuşmazlık`) ve çift yönlü editör ↔ panel odak senkronizasyonu ✅
 - `WP-6.4` — Kalıcı SQLite `analysis_runs` kayıtlarıyla sürüm analizi karşılaştırması, yerel `.md`/`.json` analiz raporu dışa aktarımı (`reportExport.ts`) ve `Ctrl+K` Komut Paleti kısayolları ✅
 - `WP-6.5` — Birim/entegrasyon (`21/21` Vitest), Rust (`12/12`), 3-DPI Playwright E2E (`3/3`), `Emerald Desk` & `Obsidian Slate` görsel ekran görüntüsü denetimi ve gerçek Tauri `.exe` açılış doğrulaması ✅
+
+### Aşama 7 İş Paketleri (`WP-7.1` – `WP-7.6`)
+- `WP-7.1` — Hızlı deterministik TR/EN yazım, noktalama, Türkçe `I/İ/ı/i` cümle başı, akademik ton, aşırı kesinlik, aşırı bağlaç, tanımsız/tutarsız kısaltma (`AI`/`YZ`), uzun cümle (`> 40`), Ateşman (TR) & Flesch (EN) okunabilirlik motoru (`deterministicRules.ts`) ✅
+- `WP-7.2` — Mevcut SQLite `personal_dictionary` ve `ignored_rules` tabloları için idempotent Rust CRUD + 8 yeni Tauri IPC komutu + Zod istemci sözleşmeleri ✅
+- `WP-7.3` — Kontrollü yerel `qwen3.5:4b` akademik inceleme (`academic_review`) ve bağlamsal çift dilli kelime önerici (`word_synonyms`) boru hattı (birebir alt-dize doğrulama kapısı, hayalet öneri reddi, ön bütünlük uyarıları ve `anti-evasion` kısıtı) ✅
+- `WP-7.4` — Saf görsel ProseMirror öneri alt çizgileri (`WritingSuggestionHighlightExtension`), `Dil & Anlatım` sekmesi (`WritingAssistantPanel.tsx`), atomik `Uygula` + `Geri Al` bandı, `Reddet`/`Yok Say`/`Sözlüğe Ekle`, bağlamsal kelime önerici ve Komut Paleti (`Ctrl+K`) kısayolları ✅
+- `WP-7.5` — Gerçek yerel `qwen3.5:4b` çıkarım testleri (`test_writing_real.py` + `phase-07-writing-assistant.md`), Python birim/regresyon (`16/16` + Ruff), Rust (`14/14`, `-D warnings`), Vitest (`27/27`), 3-DPI Playwright E2E (`3/3`), `Emerald Desk` & `Obsidian Slate` görsel denetimi ve gerçek Tauri `.exe` açılışı (`1.897 ms`, `4,41 MB` Rust RAM, `0` Python süreci) ✅
+- `WP-7.6` — Kalıcı dokümantasyon (`ROADMAP.md`, `CHANGELOG.md`, `README.md`, `KNOWN_ISSUES.md`, `docs/benchmarks/`), monorepo hijyen doğrulaması (`verify-repo.ps1`) ve temiz Git commit ✅

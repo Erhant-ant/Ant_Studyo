@@ -132,6 +132,38 @@ body,
   outline-offset: 1px;
 }
 
+/* Grammarly-style writing suggestion underlines (Phase 7 non-mutating visual decorations) */
+.writing-span-spelling {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--error-border);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.writing-span-style {
+  border-bottom: 2px solid var(--brand-primary);
+  cursor: pointer;
+}
+
+.writing-span-readability {
+  border-bottom: 2px dotted var(--signal-mixed-border);
+  cursor: pointer;
+}
+
+.writing-span-llm {
+  border-bottom: 2px dashed var(--brand-emerald-accent);
+  cursor: pointer;
+}
+
+.writing-span-active {
+  background-color: var(--bg-accent-soft);
+  border-radius: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
 /* Keyboard / drag resize handle */
 .panel-resizer {
   width: 5px;

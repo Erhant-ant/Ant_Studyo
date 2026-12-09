@@ -75,11 +75,18 @@ Bu klasör, Aşama 4, 5, 10 ve 11 boyunca gerçek referans donanımda gerçekle�
 - **Gerçek Tauri 2 Debug EXE başlatma:** Pencere açılışı `2.275 ms`, boşta Rust Private RAM `5,86 MB`.
 - **Playwright 3-DPI E2E & Görsel Denetim:** `1366×768 @ %100`, `1920×1080 @ %125`, `2560×1440 @ %150` — `3/3` başarılı, 0 konsol hatası, 0 yatay taşma; `Emerald Desk` ve `Obsidian Slate` ekran görüntülerinde 3 renk körü dostu vurgu sınıfı ve hariç tutulan `Kaynakça` doğrulandı.
 
+### 3.6 Aşama 7 Akademik Düzenleme ve Kelime Önerici Ölçümleri (2026-12-09)
+- **Ayrıntılı rapor:** [phase-07-writing-assistant.md](phase-07-writing-assistant.md)
+- **Vite üretim paketi (`dist/`, deterministik TR/EN motor + `WritingAssistantPanel` + ProseMirror alt çizgiler):** Ana giriş paketi `1.089,16 kB` JS (`338,10 kB` gzip) • `35,62 kB` CSS (`7,76 kB` gzip) • `10,53 sn` derleme.
+- **Gerçek Localhost `qwen3.5:4b` çıkarımı:** `academic_review` (TR soğuk `99.505 ms` / `8,83 tok/sn`; EN sıcak `10.362 ms` / `13,05 tok/sn`, `0` hayalet öneri, `json_valid=true`), `word_synonyms` (TR `12,33 tok/sn` — 4 Türkçe alternatif; EN `11,23 tok/sn` — 4 İngilizce alternatif), zirve VRAM `2.583 MB` → `unload_all` sonrası `0 MB`.
+- **Gerçek Tauri 2 Debug EXE başlatma:** Pencere açılışı `1.897 ms`, boşta Rust Private RAM `4,41 MB`, açılışta başlatılan Python süreci `0`.
+
 ---
 
 ## 4. Gelecek Benchmark Dosya Şeması
 
 - [phase-04-runtime-baseline.md](phase-04-runtime-baseline.md) — ✅ Aşama 4 Python worker soğuk/sıcak açılış, RAM, VRAM, canlı iptal ve boşaltma ölçümleri kaydedildi.
 - [phase-05-detector-calibration.md](phase-05-detector-calibration.md) — ✅ Aşama 5 `BERTurk (norm_v2 compat)` + `XLM-R` duyarlılık, dil yönlendirme, uzunluk kapısı ve uyuşmazlık ölçümleri kaydedildi.
+- [phase-07-writing-assistant.md](phase-07-writing-assistant.md) — ✅ Aşama 7 gerçek yerel `qwen3.5:4b` akademik inceleme, bağlamsal kelime önerici, VRAM boşaltma ve masaüstü açılış ölçümleri kaydedildi.
 - `docs/benchmarks/phase-10-onnx-vs-pytorch.md` — PyTorch FP32 vs ONNX FP32/INT8 hız, RAM ve doğruluk/ECE karşılaştırması.
 - `docs/benchmarks/phase-11-scientific-validation.md` — ≥200 örneklik pilot veri seti 16 metrik raporu (belge bazlı ayrım, ESL & Türkçe FPR analizi, izinli ücretsiz rakip kıyası).

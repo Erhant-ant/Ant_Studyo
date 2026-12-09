@@ -46,6 +46,8 @@ class WorkerRequest(BaseModel):
         "unload_all",
         "probe_model",
         "detect_ai",
+        "academic_review",
+        "word_synonyms",
         "ollama_generate",
         "cancel",
         "shutdown",
@@ -116,3 +118,25 @@ class DetectAiPayload(BaseModel):
     text: str = Field(max_length=250_000)
     language: Literal["tr-TR", "en-US"] | None = None
     include_sentences: bool = True
+
+
+class AcademicReviewPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=12_000)
+    language: Literal["tr-TR", "en-US"] = "tr-TR"
+    profile: Literal["article", "thesis", "proposal"] = "article"
+    max_suggestions: int = Field(default=5, ge=1, le=8)
+    model: str = Field(default="qwen3.5:4b", min_length=1, max_length=128)
+    endpoint: str = Field(default="http://127.0.0.1:11434")
+
+
+class WordSynonymsPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    word: str = Field(min_length=1, max_length=80)
+    sentence: str = Field(min_length=1, max_length=1500)
+    language: Literal["tr-TR", "en-US"] = "tr-TR"
+    profile: Literal["article", "thesis", "proposal"] = "article"
+    model: str = Field(default="qwen3.5:4b", min_length=1, max_length=128)
+    endpoint: str = Field(default="http://127.0.0.1:11434")

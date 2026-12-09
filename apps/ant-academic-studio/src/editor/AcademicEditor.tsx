@@ -1,6 +1,9 @@
 import Placeholder from "@tiptap/extension-placeholder";
 import Subscript from "@tiptap/extension-subscript";
 import Superscript from "@tiptap/extension-superscript";
+import { closeHistory } from "@tiptap/pm/history";
+import { DOMParser as PmDOMParser } from "@tiptap/pm/model";
+import { EditorState } from "@tiptap/pm/state";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import {
@@ -23,7 +26,16 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  type Ref,
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { computeTextMetrics } from "../core/textMetrics";
 import { Button, Tooltip } from "../design-system";
 import type { TranslationCatalog } from "../i18n/types";
@@ -36,6 +48,11 @@ import {
   mapPlainRangeToPm,
 } from "./aiSignalDecorations";
 import { findMatchesInDoc, type MatchRange } from "./findReplace";
+import {
+  WRITING_SUGGESTION_PLUGIN_KEY,
+  type WritingHighlightConfig,
+  WritingSuggestionHighlightExtension,
+} from "./writingDecorations";
 
 export interface EditorSelectionInfo {
   text: string;
@@ -50,7 +67,25 @@ export interface ScrollToSignalRequest {
   nonce: number;
 }
 
+export interface AcademicEditorHandle {
+  focusPlainRange: (startChar: number, endChar: number) => boolean;
+  replacePlainRange: (
+    startChar: number,
+    endChar: number,
+    expectedOriginal: string,
+    replacement: string,
+  ) => boolean;
+  replacePmRange: (
+    from: number,
+    to: number,
+    expectedOriginal: string,
+    replacement: string,
+  ) => boolean;
+  undo: () => boolean;
+}
+
 export interface AcademicEditorProps {
+  editorRef?: Ref<AcademicEditorHandle>;
   documentKey: string;
   initialHtml: string;
   fontClassName: string;
@@ -60,12 +95,15 @@ export interface AcademicEditorProps {
   onContentChange: (payload: { html: string; text: string }) => void;
   onSelectionChange: (selection: EditorSelectionInfo) => void;
   aiHighlightConfig?: AiHighlightConfig | null;
+  writingHighlightConfig?: WritingHighlightConfig | null;
   scrollToSignalRequest?: ScrollToSignalRequest | null;
   onSignalClick?: (focus: ActiveSignalFocus) => void;
+  onWritingSuggestionClick?: (suggestionId: string) => void;
   t: TranslationCatalog;
 }
 
 export function AcademicEditor({
+  editorRef,
   documentKey,
   initialHtml,
   fontClassName,
@@ -75,8 +113,10 @@ export function AcademicEditor({
   onContentChange,
   onSelectionChange,
   aiHighlightConfig = null,
+  writingHighlightConfig = null,
   scrollToSignalRequest = null,
   onSignalClick,
+  onWritingSuggestionClick,
   t,
 }: AcademicEditorProps) {
   const [findQuery, setFindQuery] = useState("");
@@ -102,6 +142,7 @@ export function AcademicEditor({
         placeholder,
       }),
       AiSignalHighlightExtension,
+      WritingSuggestionHighlightExtension,
     ],
     content: initialHtml || "<p></p>",
     editorProps: {
@@ -147,16 +188,40 @@ export function AcademicEditor({
     });
   }, [editor, fontClassName, t.workspace.contentLabel]);
 
-  // Hydrate content cleanly when switching tabs or restoring a saved version
+  // Hydrate content cleanly with a fresh ProseMirror undo stack when switching tabs or restoring a version
   useEffect(() => {
     if (!editor) return;
     if (hydratedKeyRef.current !== documentKey) {
       hydratedKeyRef.current = documentKey;
-      editor.commands.setContent(initialHtml || "<p></p>", { emitUpdate: false });
+      const parsedBody = new window.DOMParser().parseFromString(
+        initialHtml || "<p></p>",
+        "text/html",
+      ).body;
+      const doc = PmDOMParser.fromSchema(editor.schema).parse(parsedBody);
+      const freshState = EditorState.create({
+        doc,
+        plugins: editor.state.plugins,
+      });
+      editor.view.updateState(freshState);
+      if (aiHighlightConfig) {
+        editor.view.dispatch(editor.state.tr.setMeta(AI_SIGNAL_PLUGIN_KEY, aiHighlightConfig));
+      }
+      if (writingHighlightConfig) {
+        editor.view.dispatch(
+          editor.state.tr.setMeta(WRITING_SUGGESTION_PLUGIN_KEY, writingHighlightConfig),
+        );
+      }
       onSelectionChange({ text: "", words: 0, from: 0, to: 0 });
       setToolbarTick((n) => n + 1);
     }
-  }, [documentKey, editor, initialHtml, onSelectionChange]);
+  }, [
+    aiHighlightConfig,
+    documentKey,
+    editor,
+    initialHtml,
+    onSelectionChange,
+    writingHighlightConfig,
+  ]);
 
   useEffect(() => {
     if (findBarOpen) {
@@ -170,6 +235,62 @@ export function AcademicEditor({
     const tr = editor.state.tr.setMeta(AI_SIGNAL_PLUGIN_KEY, aiHighlightConfig);
     editor.view.dispatch(tr);
   }, [aiHighlightConfig, editor]);
+
+  // Update pure visual writing suggestion underlines without mutating doc/history
+  useEffect(() => {
+    if (!editor || !writingHighlightConfig) return;
+    const tr = editor.state.tr.setMeta(WRITING_SUGGESTION_PLUGIN_KEY, writingHighlightConfig);
+    editor.view.dispatch(tr);
+  }, [editor, writingHighlightConfig]);
+
+  // Imperative safe edit & focus helpers (always verify verbatim text before replacing; preserves native Undo)
+  useImperativeHandle(
+    editorRef,
+    () => ({
+      focusPlainRange(startChar: number, endChar: number) {
+        if (!editor) return false;
+        const chunks = buildPlainTextOffsetMap(editor.state.doc);
+        const pmRange = mapPlainRangeToPm(chunks, startChar, endChar);
+        if (!pmRange) return false;
+        editor.commands.setTextSelection({ from: pmRange.from, to: pmRange.to });
+        editor.commands.scrollIntoView();
+        return true;
+      },
+      replacePlainRange(
+        startChar: number,
+        endChar: number,
+        expectedOriginal: string,
+        replacement: string,
+      ) {
+        if (!editor) return false;
+        const chunks = buildPlainTextOffsetMap(editor.state.doc);
+        const pmRange = mapPlainRangeToPm(chunks, startChar, endChar);
+        if (!pmRange) return false;
+        const current = editor.state.doc.textBetween(pmRange.from, pmRange.to, "\n\n");
+        if (current !== expectedOriginal) return false;
+        editor.view.dispatch(closeHistory(editor.state.tr));
+        return editor
+          .chain()
+          .focus()
+          .insertContentAt({ from: pmRange.from, to: pmRange.to }, replacement)
+          .run();
+      },
+      replacePmRange(from: number, to: number, expectedOriginal: string, replacement: string) {
+        if (!editor || to <= from) return false;
+        const maxPos = editor.state.doc.content.size;
+        if (from < 0 || to > maxPos) return false;
+        const current = editor.state.doc.textBetween(from, to, " ", "\n").trim();
+        if (current !== expectedOriginal.trim()) return false;
+        editor.view.dispatch(closeHistory(editor.state.tr));
+        return editor.chain().focus().insertContentAt({ from, to }, replacement).run();
+      },
+      undo() {
+        if (!editor?.can().undo()) return false;
+        return editor.chain().focus().undo().run();
+      },
+    }),
+    [editor],
+  );
 
   // Reveal and select a segment/sentence when clicked in the right AI Detector panel
   useEffect(() => {
@@ -579,8 +700,16 @@ export function AcademicEditor({
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: keyboard navigation is handled natively by ProseMirror */}
       <div
         onClick={(event) => {
-          if (!onSignalClick) return;
           const target = event.target as HTMLElement | null;
+          const writingSpan = target?.closest<HTMLElement>("[data-writing-suggestion-id]");
+          if (writingSpan && onWritingSuggestionClick) {
+            const id = writingSpan.dataset.writingSuggestionId;
+            if (id) {
+              onWritingSuggestionClick(id);
+              return;
+            }
+          }
+          if (!onSignalClick) return;
           const span = target?.closest<HTMLElement>("[data-segment-index]");
           if (!span) return;
           const segIdx = Number(span.dataset.segmentIndex);

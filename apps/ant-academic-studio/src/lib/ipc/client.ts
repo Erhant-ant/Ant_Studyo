@@ -4,6 +4,14 @@ import { BRAND } from "../../config/brand";
 import { computeTextMetrics } from "../../core/textMetrics";
 import { normalizeTurkishForSearch } from "../../core/turkishLocale";
 import {
+  type AcademicReviewInput,
+  AcademicReviewInputSchema,
+  type AcademicReviewResult,
+  AcademicReviewResultSchema,
+  type AddDictionaryTermInput,
+  AddDictionaryTermInputSchema,
+  type AddIgnoredRuleInput,
+  AddIgnoredRuleInputSchema,
   type AiDetectionInput,
   AiDetectionInputSchema,
   type AiDetectionResult,
@@ -32,12 +40,22 @@ import {
   type DocumentVersion,
   DocumentVersionListSchema,
   DocumentVersionSchema,
+  type IgnoredRuleEntry,
+  IgnoredRuleEntrySchema,
+  IgnoredRuleListSchema,
+  type PersonalDictionaryEntry,
+  PersonalDictionaryEntrySchema,
+  PersonalDictionaryListSchema,
   type SaveVersionInput,
   SaveVersionInputSchema,
   type TextMetrics,
   TextMetricsSchema,
   type UpdateDocumentInput,
   UpdateDocumentInputSchema,
+  type WordSynonymsInput,
+  WordSynonymsInputSchema,
+  type WordSynonymsResult,
+  WordSynonymsResultSchema,
 } from "./schemas";
 
 export interface WorkspaceClient {
@@ -59,6 +77,14 @@ export interface WorkspaceClient {
   runAiModelProbe(input: AiProbeInput): Promise<AiProbeResult>;
   runAiDetection(input: AiDetectionInput): Promise<AiDetectionResult>;
   listAnalysisRuns(documentId: string): Promise<AnalysisRunRecord[]>;
+  listPersonalDictionary(): Promise<PersonalDictionaryEntry[]>;
+  addPersonalDictionaryTerm(input: AddDictionaryTermInput): Promise<PersonalDictionaryEntry>;
+  removePersonalDictionaryTerm(id: string): Promise<boolean>;
+  listIgnoredRules(documentId: string): Promise<IgnoredRuleEntry[]>;
+  addIgnoredRule(input: AddIgnoredRuleInput): Promise<IgnoredRuleEntry>;
+  removeIgnoredRule(id: string): Promise<boolean>;
+  runAcademicReview(input: AcademicReviewInput): Promise<AcademicReviewResult>;
+  runWordSynonyms(input: WordSynonymsInput): Promise<WordSynonymsResult>;
   cancelAiJob(jobId?: string): Promise<boolean>;
   unloadAiModels(includeOllama?: boolean): Promise<AiUnloadResult>;
   onAiJobEvent(listener: (event: AiJobEvent) => void): Promise<() => void>;
@@ -170,6 +196,50 @@ class TauriWorkspaceClient implements WorkspaceClient {
     return AnalysisRunListSchema.parse(raw);
   }
 
+  async listPersonalDictionary(): Promise<PersonalDictionaryEntry[]> {
+    const raw = await invoke<unknown>("list_personal_dictionary");
+    return PersonalDictionaryListSchema.parse(raw);
+  }
+
+  async addPersonalDictionaryTerm(input: AddDictionaryTermInput): Promise<PersonalDictionaryEntry> {
+    const validated = AddDictionaryTermInputSchema.parse(input);
+    const raw = await invoke<unknown>("add_personal_dictionary_term", { input: validated });
+    return PersonalDictionaryEntrySchema.parse(raw);
+  }
+
+  async removePersonalDictionaryTerm(id: string): Promise<boolean> {
+    const raw = await invoke<unknown>("remove_personal_dictionary_term", { id });
+    return Boolean(raw);
+  }
+
+  async listIgnoredRules(documentId: string): Promise<IgnoredRuleEntry[]> {
+    const raw = await invoke<unknown>("list_ignored_rules", { documentId });
+    return IgnoredRuleListSchema.parse(raw);
+  }
+
+  async addIgnoredRule(input: AddIgnoredRuleInput): Promise<IgnoredRuleEntry> {
+    const validated = AddIgnoredRuleInputSchema.parse(input);
+    const raw = await invoke<unknown>("add_ignored_rule", { input: validated });
+    return IgnoredRuleEntrySchema.parse(raw);
+  }
+
+  async removeIgnoredRule(id: string): Promise<boolean> {
+    const raw = await invoke<unknown>("remove_ignored_rule", { id });
+    return Boolean(raw);
+  }
+
+  async runAcademicReview(input: AcademicReviewInput): Promise<AcademicReviewResult> {
+    const validated = AcademicReviewInputSchema.parse(input);
+    const raw = await invoke<unknown>("run_academic_review", { input: validated });
+    return AcademicReviewResultSchema.parse(raw);
+  }
+
+  async runWordSynonyms(input: WordSynonymsInput): Promise<WordSynonymsResult> {
+    const validated = WordSynonymsInputSchema.parse(input);
+    const raw = await invoke<unknown>("run_word_synonyms", { input: validated });
+    return WordSynonymsResultSchema.parse(raw);
+  }
+
   async cancelAiJob(jobId?: string): Promise<boolean> {
     const raw = await invoke<unknown>("cancel_ai_job", { jobId: jobId ?? null });
     return Boolean(raw);
@@ -194,6 +264,8 @@ class TauriWorkspaceClient implements WorkspaceClient {
 export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
   private docs: DocumentSummary[] = [];
   private versions = new Map<string, DocumentVersion[]>();
+  private dictionary: PersonalDictionaryEntry[] = [];
+  private ignoredRules = new Map<string, IgnoredRuleEntry[]>();
   private aiProfile: AiPerformanceProfile = "balanced";
 
   isDesktopRuntime(): boolean {
@@ -204,7 +276,7 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
     return AppDiagnosticsSchema.parse({
       appName: BRAND.name,
       appVersion: BRAND.version,
-      phase: "Phase 6 — AI Analysis UI",
+      phase: "Phase 7 — Academic Editing",
       runtime: "browser-preview",
       platform: "web",
       arch: "browser",
@@ -398,6 +470,78 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
 
   async listAnalysisRuns(_documentId: string): Promise<AnalysisRunRecord[]> {
     return [];
+  }
+
+  async listPersonalDictionary(): Promise<PersonalDictionaryEntry[]> {
+    return PersonalDictionaryListSchema.parse([...this.dictionary]);
+  }
+
+  async addPersonalDictionaryTerm(input: AddDictionaryTermInput): Promise<PersonalDictionaryEntry> {
+    const validated = AddDictionaryTermInputSchema.parse(input);
+    const existing = this.dictionary.find(
+      (entry) => entry.term === validated.term && entry.language === validated.language,
+    );
+    if (existing) return existing;
+    const entry = PersonalDictionaryEntrySchema.parse({
+      id: makeUuid(),
+      term: validated.term,
+      language: validated.language,
+      discipline: validated.discipline || "general",
+      createdAt: new Date().toISOString(),
+    });
+    this.dictionary = [entry, ...this.dictionary];
+    return entry;
+  }
+
+  async removePersonalDictionaryTerm(id: string): Promise<boolean> {
+    const before = this.dictionary.length;
+    this.dictionary = this.dictionary.filter((item) => item.id !== id);
+    return this.dictionary.length < before;
+  }
+
+  async listIgnoredRules(documentId: string): Promise<IgnoredRuleEntry[]> {
+    return IgnoredRuleListSchema.parse(this.ignoredRules.get(documentId) ?? []);
+  }
+
+  async addIgnoredRule(input: AddIgnoredRuleInput): Promise<IgnoredRuleEntry> {
+    const validated = AddIgnoredRuleInputSchema.parse(input);
+    const list = this.ignoredRules.get(validated.documentId) ?? [];
+    const existing = list.find(
+      (r) => r.ruleCode === validated.ruleCode && r.spanHash === validated.spanHash,
+    );
+    if (existing) return existing;
+    const entry = IgnoredRuleEntrySchema.parse({
+      id: makeUuid(),
+      documentId: validated.documentId,
+      ruleCode: validated.ruleCode,
+      spanHash: validated.spanHash,
+      createdAt: new Date().toISOString(),
+    });
+    this.ignoredRules.set(validated.documentId, [entry, ...list]);
+    return entry;
+  }
+
+  async removeIgnoredRule(id: string): Promise<boolean> {
+    for (const [docId, list] of this.ignoredRules.entries()) {
+      const next = list.filter((item) => item.id !== id);
+      if (next.length < list.length) {
+        this.ignoredRules.set(docId, next);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  async runAcademicReview(_input: AcademicReviewInput): Promise<AcademicReviewResult> {
+    throw new Error(
+      "Local Qwen3.5 academic review requires the native Tauri desktop runtime (zero mock suggestions).",
+    );
+  }
+
+  async runWordSynonyms(_input: WordSynonymsInput): Promise<WordSynonymsResult> {
+    throw new Error(
+      "Local Qwen3.5 contextual word recommender requires the native Tauri desktop runtime (zero mock synonyms).",
+    );
   }
 
   async cancelAiJob(_jobId?: string): Promise<boolean> {

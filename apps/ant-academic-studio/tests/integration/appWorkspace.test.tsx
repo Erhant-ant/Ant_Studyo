@@ -359,7 +359,8 @@ describe("App Phase 3 Academic Editor & Multi-Tab Integration", () => {
     const docBtn = await screen.findByRole("button", { name: /^AI Analiz Test Belgesi/i });
     await user.click(docBtn);
 
-    // Run AI detection on the active document
+    // Switch to AI Detection tab and run detection on the active document
+    await user.click(screen.getByRole("tab", { name: "AI Tespiti" }));
     await user.click(screen.getByRole("button", { name: "Metni Analiz Et" }));
 
     // Verify Measurement A, Measurement B, and Disagreement banner render
@@ -386,5 +387,100 @@ describe("App Phase 3 Academic Editor & Multi-Tab Integration", () => {
     const compareSelect = screen.getByLabelText("Önceki analiz kaydı");
     await user.selectOptions(compareSelect, "prev-run-1");
     expect(screen.getByText("+25.0%")).toBeInTheDocument();
+  }, 15_000);
+
+  it("supports Grammarly-style suggestions, Apply + Undo, Personal Dictionary, Ignored Rules, and local LLM review", async () => {
+    const user = userEvent.setup();
+    const desktopClient = new BrowserPreviewWorkspaceClient();
+    desktopClient.isDesktopRuntime = () => true;
+
+    const initialText = "Bu çalışmada herkez çok iyi sonuçlar elde etmiştir.";
+    await desktopClient.createDocument({
+      title: "Dil Denetimi Testi",
+      language: "tr-TR",
+      profile: "article",
+      contentText: initialText,
+      contentHtml: `<p>${initialText}</p>`,
+    });
+
+    desktopClient.runAcademicReview = async () => ({
+      engine: "ant-writing-assistant-v1",
+      model: "qwen3.5:4b",
+      language: "tr-TR",
+      profile: "article",
+      json_valid: true,
+      suggestions: [
+        {
+          id: "llm-academic_tone-0-12",
+          rule_code: "llm_academic_tone",
+          span_hash: "deadbeef",
+          category: "academic_tone",
+          original: "sonuçlar elde etmiştir",
+          suggested: "bulgulara ulaşmıştır",
+          start_char: initialText.indexOf("sonuçlar elde etmiştir"),
+          end_char: initialText.indexOf("sonuçlar elde etmiştir") + "sonuçlar elde etmiştir".length,
+          explanation: "Akademik fiil seçimi güçlendirildi.",
+          validation_warning: null,
+        },
+      ],
+      rejected_phantom_count: 1,
+      duration_ms: 820,
+      tokens_per_sec: 12.4,
+      ram_rss_mb: 120.5,
+    });
+
+    render(<App client={desktopClient} />);
+
+    // Open saved document -> Dil & Anlatım tab is active by default
+    const docBtn = await screen.findByRole("button", { name: /^Dil Denetimi Testi/i });
+    await user.click(docBtn);
+
+    // Deterministic Turkish suggestions appear automatically with ProseMirror underlines
+    expect(await screen.findByText("Yazım hatası")).toBeInTheDocument();
+    expect(screen.getByText("Akademik olmayan ifade")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        document.querySelectorAll("[data-writing-suggestion-id]").length,
+      ).toBeGreaterThanOrEqual(2);
+    });
+
+    // Apply first suggestion ("herkez" -> "herkes") and verify Undo banner restores it
+    const applyButtons = screen.getAllByRole("button", { name: "Uygula" });
+    const firstApply = applyButtons[0];
+    expect(firstApply).toBeDefined();
+    if (firstApply) await user.click(firstApply);
+
+    const editorEl = screen.getByRole("textbox", { name: "Akademik Metin Editörü" });
+    await waitFor(() => {
+      expect(editorEl.textContent).toContain("herkes");
+    });
+    expect(screen.getByText(/Öneri uygulandı:/i)).toBeInTheDocument();
+
+    // Click inline Undo button -> original text returns
+    const undoBannerBtn = screen
+      .getAllByRole("button", { name: "Geri Al" })
+      .find((btn) => btn.textContent?.includes("Geri Al"));
+    expect(undoBannerBtn).toBeDefined();
+    if (undoBannerBtn) await user.click(undoBannerBtn);
+    await waitFor(() => {
+      expect(editorEl.textContent).toContain("herkez");
+    });
+
+    // Add "herkez" to Personal Dictionary -> spelling suggestion disappears
+    await user.click(screen.getByRole("button", { name: "Sözlüğe Ekle" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Yazım hatası")).not.toBeInTheDocument();
+    });
+
+    // Ignore "çok iyi" informal rule -> persisted in ignored_rules and hidden
+    await user.click(screen.getByRole("button", { name: "Yok Say" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Akademik olmayan ifade")).not.toBeInTheDocument();
+    });
+
+    // Trigger controlled local Qwen3.5 academic review -> verified card & phantom rejection count render
+    await user.click(screen.getByRole("button", { name: "Qwen3.5 ile İncele" }));
+    expect(await screen.findByText("bulgulara ulaşmıştır")).toBeInTheDocument();
+    expect(screen.getByText(/hayalet öneri sayısı elendi/i)).toBeInTheDocument();
   }, 15_000);
 });

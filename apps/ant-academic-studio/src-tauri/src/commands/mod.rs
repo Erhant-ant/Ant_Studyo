@@ -1,10 +1,12 @@
 use crate::db::{
-    AnalysisRunRecord, CreateDocumentInput, DatabaseHealth, DocumentSummary, DocumentVersion,
+    AddDictionaryTermInput, AddIgnoredRuleInput, AnalysisRunRecord, CreateDocumentInput,
+    DatabaseHealth, DocumentSummary, DocumentVersion, IgnoredRuleEntry, PersonalDictionaryEntry,
     SaveAnalysisRunInput, SaveVersionInput, UpdateDocumentInput,
 };
 use crate::error::SerializableError;
 use crate::queue::{
-    AiDetectionInput, AiJobEvent, AiProbeInput, AiProbeResult, AiRuntimeStatus, AiUnloadResult,
+    AcademicReviewInput, AiDetectionInput, AiJobEvent, AiProbeInput, AiProbeResult,
+    AiRuntimeStatus, AiUnloadResult, WordSynonymsInput,
 };
 use crate::security::validate_loopback_ollama_url;
 use crate::text::{analyze_metrics, TextMetrics};
@@ -45,7 +47,7 @@ pub fn get_app_diagnostics(state: State<'_, AppState>) -> Result<AppDiagnostics,
     Ok(AppDiagnostics {
         app_name: "Ant Academic Studio".to_string(),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
-        phase: "Phase 6 — AI Analysis UI".to_string(),
+        phase: "Phase 7 — Academic Editing".to_string(),
         runtime: "tauri-desktop".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
@@ -239,4 +241,75 @@ pub fn list_analysis_runs(
     document_id: String,
 ) -> Result<Vec<AnalysisRunRecord>, SerializableError> {
     Ok(state.db.list_analysis_runs(&document_id)?)
+}
+
+#[tauri::command]
+pub fn list_personal_dictionary(
+    state: State<'_, AppState>,
+) -> Result<Vec<PersonalDictionaryEntry>, SerializableError> {
+    Ok(state.db.list_personal_dictionary()?)
+}
+
+#[tauri::command]
+pub fn add_personal_dictionary_term(
+    state: State<'_, AppState>,
+    input: AddDictionaryTermInput,
+) -> Result<PersonalDictionaryEntry, SerializableError> {
+    Ok(state.db.add_personal_dictionary_term(input)?)
+}
+
+#[tauri::command]
+pub fn remove_personal_dictionary_term(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<bool, SerializableError> {
+    Ok(state.db.remove_personal_dictionary_term(&id)?)
+}
+
+#[tauri::command]
+pub fn list_ignored_rules(
+    state: State<'_, AppState>,
+    document_id: String,
+) -> Result<Vec<IgnoredRuleEntry>, SerializableError> {
+    Ok(state.db.list_ignored_rules(&document_id)?)
+}
+
+#[tauri::command]
+pub fn add_ignored_rule(
+    state: State<'_, AppState>,
+    input: AddIgnoredRuleInput,
+) -> Result<IgnoredRuleEntry, SerializableError> {
+    Ok(state.db.add_ignored_rule(input)?)
+}
+
+#[tauri::command]
+pub fn remove_ignored_rule(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<bool, SerializableError> {
+    Ok(state.db.remove_ignored_rule(&id)?)
+}
+
+#[tauri::command]
+pub async fn run_academic_review(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: AcademicReviewInput,
+) -> Result<Value, SerializableError> {
+    let sink: Arc<dyn Fn(AiJobEvent) + Send + Sync> = Arc::new(move |ev| {
+        let _ = app.emit("ai://job-event", ev);
+    });
+    Ok(state.ai.run_academic_review(input, Some(sink)).await?)
+}
+
+#[tauri::command]
+pub async fn run_word_synonyms(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: WordSynonymsInput,
+) -> Result<Value, SerializableError> {
+    let sink: Arc<dyn Fn(AiJobEvent) + Send + Sync> = Arc::new(move |ev| {
+        let _ = app.emit("ai://job-event", ev);
+    });
+    Ok(state.ai.run_word_synonyms(input, Some(sink)).await?)
 }

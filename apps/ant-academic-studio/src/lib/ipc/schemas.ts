@@ -332,3 +332,108 @@ export const AnalysisRunRecordSchema = z.object({
 });
 export type AnalysisRunRecord = z.infer<typeof AnalysisRunRecordSchema>;
 export const AnalysisRunListSchema = z.array(AnalysisRunRecordSchema);
+
+export const PersonalDictionaryEntrySchema = z.object({
+  id: z.string(),
+  term: z.string(),
+  language: LocaleSchema,
+  discipline: z.string(),
+  createdAt: z.string(),
+});
+export type PersonalDictionaryEntry = z.infer<typeof PersonalDictionaryEntrySchema>;
+export const PersonalDictionaryListSchema = z.array(PersonalDictionaryEntrySchema);
+
+export const AddDictionaryTermInputSchema = z.object({
+  term: z.string().trim().min(1).max(100),
+  language: LocaleSchema,
+  discipline: z.string().trim().max(60).optional(),
+});
+export type AddDictionaryTermInput = z.input<typeof AddDictionaryTermInputSchema>;
+
+export const IgnoredRuleEntrySchema = z.object({
+  id: z.string(),
+  documentId: z.string(),
+  ruleCode: z.string(),
+  spanHash: z.string(),
+  createdAt: z.string(),
+});
+export type IgnoredRuleEntry = z.infer<typeof IgnoredRuleEntrySchema>;
+export const IgnoredRuleListSchema = z.array(IgnoredRuleEntrySchema);
+
+export const AddIgnoredRuleInputSchema = z.object({
+  documentId: z.string().min(1),
+  ruleCode: z.string().trim().min(1).max(80),
+  spanHash: z.string().trim().min(1).max(64),
+});
+export type AddIgnoredRuleInput = z.input<typeof AddIgnoredRuleInputSchema>;
+
+export const AcademicReviewInputSchema = z.object({
+  text: z.string().trim().min(1).max(12_000),
+  language: LocaleSchema,
+  profile: DocumentProfileSchema.optional(),
+  maxSuggestions: z.number().int().min(1).max(8).optional(),
+  jobId: z.string().optional(),
+});
+export type AcademicReviewInput = z.input<typeof AcademicReviewInputSchema>;
+
+export const LlmAcademicSuggestionSchema = z.object({
+  id: z.string(),
+  rule_code: z.string(),
+  span_hash: z.string(),
+  category: z.enum(["academic_tone", "clarity", "sentence_flow", "grammar", "terminology"]),
+  original: z.string(),
+  suggested: z.string(),
+  start_char: z.number().int().nonnegative(),
+  end_char: z.number().int().nonnegative(),
+  explanation: z.string(),
+  validation_warning: z.string().nullable(),
+});
+export type LlmAcademicSuggestion = z.infer<typeof LlmAcademicSuggestionSchema>;
+
+export const AcademicReviewResultSchema = z.object({
+  engine: z.string(),
+  model: z.string(),
+  language: LocaleSchema,
+  profile: DocumentProfileSchema,
+  json_valid: z.boolean(),
+  suggestions: z.array(LlmAcademicSuggestionSchema),
+  rejected_phantom_count: z.number().int().nonnegative(),
+  duration_ms: z.number().int().nonnegative(),
+  tokens_per_sec: z.number().nullable().optional(),
+  ram_rss_mb: z.number().nonnegative(),
+});
+export type AcademicReviewResult = z.infer<typeof AcademicReviewResultSchema>;
+
+export const WordSynonymsInputSchema = z.object({
+  word: z.string().trim().min(1).max(80),
+  sentence: z.string().trim().min(1).max(1500),
+  language: LocaleSchema,
+  profile: DocumentProfileSchema.optional(),
+  jobId: z.string().optional(),
+});
+export type WordSynonymsInput = z.input<typeof WordSynonymsInputSchema>;
+
+export const WordRecommendationSchema = z.object({
+  term: z.string(),
+  group: z.enum(["academic", "simpler", "contextual"]),
+  cross_lingual_equivalent: z.string(),
+  nuance_note: z.string(),
+  why_suitable: z.string(),
+  usage_example: z.string(),
+});
+export type WordRecommendation = z.infer<typeof WordRecommendationSchema>;
+
+export const WordSynonymsResultSchema = z.object({
+  engine: z.string(),
+  model: z.string(),
+  word: z.string(),
+  sentence: z.string(),
+  language: LocaleSchema,
+  context_role: z.string(),
+  json_valid: z.boolean(),
+  recommendations: z.array(WordRecommendationSchema),
+  duration_ms: z.number().int().nonnegative(),
+  tokens_per_sec: z.number().nullable().optional(),
+  ram_rss_mb: z.number().nonnegative(),
+});
+export type WordSynonymsResult = z.infer<typeof WordSynonymsResultSchema>;

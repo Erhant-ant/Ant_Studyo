@@ -107,6 +107,43 @@ pub struct SaveAnalysisRunInput {
     pub duration_ms: i64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PersonalDictionaryEntry {
+    pub id: String,
+    pub term: String,
+    pub language: String,
+    pub discipline: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddDictionaryTermInput {
+    pub term: String,
+    pub language: String,
+    #[serde(default)]
+    pub discipline: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IgnoredRuleEntry {
+    pub id: String,
+    pub document_id: String,
+    pub rule_code: String,
+    pub span_hash: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddIgnoredRuleInput {
+    pub document_id: String,
+    pub rule_code: String,
+    pub span_hash: String,
+}
+
 fn validate_metadata(title: &str, language: &str, profile: &str) -> Result<String, AppError> {
     let trimmed = title.trim();
     if trimmed.is_empty() {
@@ -743,6 +780,196 @@ impl Database {
 
         Ok(rows)
     }
+
+    pub fn list_personal_dictionary(&self) -> Result<Vec<PersonalDictionaryEntry>, AppError> {
+        let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        let mut stmt = conn.prepare(
+            "SELECT id, term, language, discipline, created_at
+             FROM personal_dictionary
+             ORDER BY created_at DESC, term ASC
+             LIMIT 500",
+        )?;
+
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(PersonalDictionaryEntry {
+                    id: row.get(0)?,
+                    term: row.get(1)?,
+                    language: row.get(2)?,
+                    discipline: row.get(3)?,
+                    created_at: row.get(4)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        Ok(rows)
+    }
+
+    pub fn add_personal_dictionary_term(
+        &self,
+        input: AddDictionaryTermInput,
+    ) -> Result<PersonalDictionaryEntry, AppError> {
+        let trimmed = input.term.trim();
+        if trimmed.is_empty() {
+            return Err(AppError::Validation(
+                "Dictionary term cannot be empty".to_string(),
+            ));
+        }
+        if trimmed.chars().count() > 100 {
+            return Err(AppError::Validation(
+                "Dictionary term exceeds 100 character limit".to_string(),
+            ));
+        }
+        if !matches!(input.language.as_str(), "tr-TR" | "en-US") {
+            return Err(AppError::Validation(
+                "Unsupported language code (allowed: tr-TR, en-US)".to_string(),
+            ));
+        }
+        let discipline = input
+            .discipline
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && s.chars().count() <= 60)
+            .unwrap_or("general")
+            .to_string();
+
+        let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        if let Ok(existing) = conn.query_row(
+            "SELECT id, term, language, discipline, created_at
+             FROM personal_dictionary
+             WHERE term = ?1 AND language = ?2",
+            params![trimmed, input.language],
+            |row| {
+                Ok(PersonalDictionaryEntry {
+                    id: row.get(0)?,
+                    term: row.get(1)?,
+                    language: row.get(2)?,
+                    discipline: row.get(3)?,
+                    created_at: row.get(4)?,
+                })
+            },
+        ) {
+            return Ok(existing);
+        }
+
+        let id = Uuid::new_v4().to_string();
+        let now = Utc::now().to_rfc3339();
+        conn.execute(
+            "INSERT INTO personal_dictionary (id, term, language, discipline, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![id, trimmed, input.language, discipline, now],
+        )?;
+
+        Ok(PersonalDictionaryEntry {
+            id,
+            term: trimmed.to_string(),
+            language: input.language,
+            discipline,
+            created_at: now,
+        })
+    }
+
+    pub fn remove_personal_dictionary_term(&self, id: &str) -> Result<bool, AppError> {
+        let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        let affected = conn.execute("DELETE FROM personal_dictionary WHERE id = ?1", params![id])?;
+        Ok(affected > 0)
+    }
+
+    pub fn list_ignored_rules(&self, document_id: &str) -> Result<Vec<IgnoredRuleEntry>, AppError> {
+        let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        let mut stmt = conn.prepare(
+            "SELECT id, document_id, rule_code, span_hash, created_at
+             FROM ignored_rules
+             WHERE document_id = ?1
+             ORDER BY created_at DESC
+             LIMIT 500",
+        )?;
+
+        let rows = stmt
+            .query_map(params![document_id], |row| {
+                Ok(IgnoredRuleEntry {
+                    id: row.get(0)?,
+                    document_id: row.get(1)?,
+                    rule_code: row.get(2)?,
+                    span_hash: row.get(3)?,
+                    created_at: row.get(4)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        Ok(rows)
+    }
+
+    pub fn add_ignored_rule(
+        &self,
+        input: AddIgnoredRuleInput,
+    ) -> Result<IgnoredRuleEntry, AppError> {
+        let rule_code = input.rule_code.trim();
+        let span_hash = input.span_hash.trim();
+        if rule_code.is_empty() || rule_code.len() > 80 {
+            return Err(AppError::Validation(
+                "Invalid rule_code length (1..80 characters required)".to_string(),
+            ));
+        }
+        if span_hash.is_empty() || span_hash.len() > 64 {
+            return Err(AppError::Validation(
+                "Invalid span_hash length (1..64 characters required)".to_string(),
+            ));
+        }
+
+        let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        let doc_exists: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM documents WHERE id = ?1",
+            params![input.document_id],
+            |row| row.get(0),
+        )?;
+        if doc_exists == 0 {
+            return Err(AppError::NotFound(format!(
+                "Document not found: {}",
+                input.document_id
+            )));
+        }
+
+        if let Ok(existing) = conn.query_row(
+            "SELECT id, document_id, rule_code, span_hash, created_at
+             FROM ignored_rules
+             WHERE document_id = ?1 AND rule_code = ?2 AND span_hash = ?3",
+            params![input.document_id, rule_code, span_hash],
+            |row| {
+                Ok(IgnoredRuleEntry {
+                    id: row.get(0)?,
+                    document_id: row.get(1)?,
+                    rule_code: row.get(2)?,
+                    span_hash: row.get(3)?,
+                    created_at: row.get(4)?,
+                })
+            },
+        ) {
+            return Ok(existing);
+        }
+
+        let id = Uuid::new_v4().to_string();
+        let now = Utc::now().to_rfc3339();
+        conn.execute(
+            "INSERT INTO ignored_rules (id, document_id, rule_code, span_hash, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![id, input.document_id, rule_code, span_hash, now],
+        )?;
+
+        Ok(IgnoredRuleEntry {
+            id,
+            document_id: input.document_id,
+            rule_code: rule_code.to_string(),
+            span_hash: span_hash.to_string(),
+            created_at: now,
+        })
+    }
+
+    pub fn remove_ignored_rule(&self, id: &str) -> Result<bool, AppError> {
+        let conn = self.conn.lock().map_err(|_| AppError::LockPoisoned)?;
+        let affected = conn.execute("DELETE FROM ignored_rules WHERE id = ?1", params![id])?;
+        Ok(affected > 0)
+    }
 }
 
 #[cfg(test)]
@@ -912,5 +1139,61 @@ mod tests {
                 content_html: String::new(),
             })
             .is_err());
+    }
+
+    #[test]
+    fn persists_personal_dictionary_and_ignored_rules_idempotently() {
+        let db = Database::open_in_memory().expect("in-memory db");
+        let doc = db
+            .create_document(CreateDocumentInput {
+                title: "Dil Denetim Testi".to_string(),
+                language: "tr-TR".to_string(),
+                profile: "article".to_string(),
+                content_text: "Örnek akademik metin.".to_string(),
+                content_html: "<p>Örnek akademik metin.</p>".to_string(),
+            })
+            .expect("create doc");
+
+        let term1 = db
+            .add_personal_dictionary_term(AddDictionaryTermInput {
+                term: "BERTurk".to_string(),
+                language: "tr-TR".to_string(),
+                discipline: Some("nlp".to_string()),
+            })
+            .expect("add term");
+        let term1_dup = db
+            .add_personal_dictionary_term(AddDictionaryTermInput {
+                term: "BERTurk".to_string(),
+                language: "tr-TR".to_string(),
+                discipline: None,
+            })
+            .expect("idempotent add");
+        assert_eq!(term1.id, term1_dup.id);
+        assert_eq!(db.list_personal_dictionary().expect("list dict").len(), 1);
+
+        let ignored = db
+            .add_ignored_rule(AddIgnoredRuleInput {
+                document_id: doc.id.clone(),
+                rule_code: "informal_expression".to_string(),
+                span_hash: "a1b2c3d4".to_string(),
+            })
+            .expect("add ignored rule");
+        let ignored_dup = db
+            .add_ignored_rule(AddIgnoredRuleInput {
+                document_id: doc.id.clone(),
+                rule_code: "informal_expression".to_string(),
+                span_hash: "a1b2c3d4".to_string(),
+            })
+            .expect("idempotent ignored rule");
+        assert_eq!(ignored.id, ignored_dup.id);
+        assert_eq!(db.list_ignored_rules(&doc.id).expect("list ignored").len(), 1);
+
+        assert!(db.remove_ignored_rule(&ignored.id).expect("remove ignored"));
+        assert!(db.list_ignored_rules(&doc.id).expect("empty ignored").is_empty());
+
+        assert!(db
+            .remove_personal_dictionary_term(&term1.id)
+            .expect("remove term"));
+        assert!(db.list_personal_dictionary().expect("empty dict").is_empty());
     }
 }

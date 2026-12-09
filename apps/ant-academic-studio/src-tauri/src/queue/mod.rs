@@ -68,6 +68,26 @@ pub struct AiDetectionInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AcademicReviewInput {
+    pub text: String,
+    pub language: String,
+    pub profile: Option<String>,
+    pub max_suggestions: Option<u8>,
+    pub job_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WordSynonymsInput {
+    pub word: String,
+    pub sentence: String,
+    pub language: String,
+    pub profile: Option<String>,
+    pub job_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AiProbeResult {
     pub job_id: String,
     pub target: String,
@@ -554,6 +574,207 @@ impl AiRuntimeService {
         }
     }
 
+    pub async fn run_academic_review(
+        &self,
+        input: AcademicReviewInput,
+        on_event: Option<Arc<dyn Fn(AiJobEvent) + Send + Sync>>,
+    ) -> Result<Value, AppError> {
+        if !matches!(input.language.as_str(), "tr-TR" | "en-US") {
+            return Err(AppError::Validation(format!(
+                "Unsupported language: '{}'. Allowed: tr-TR, en-US.",
+                input.language
+            )));
+        }
+        let trimmed = input.text.trim();
+        if trimmed.is_empty() {
+            return Err(AppError::Validation(
+                "Input text for academic review cannot be empty.".to_string(),
+            ));
+        }
+        if input.text.len() > 12_000 {
+            return Err(AppError::Validation(
+                "Input text exceeds 12,000 byte limit for single local LLM academic review pass."
+                    .to_string(),
+            ));
+        }
+        let profile = input.profile.unwrap_or_else(|| "article".to_string());
+        if !matches!(profile.as_str(), "article" | "thesis" | "proposal") {
+            return Err(AppError::Validation(format!(
+                "Unsupported writing profile: '{profile}'."
+            )));
+        }
+        let max_suggestions = input.max_suggestions.unwrap_or(5).clamp(1, 8);
+        let job_id = input
+            .job_id
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| format!("review-{}", Uuid::new_v4()));
+
+        self.run_serialized_worker_job(
+            job_id,
+            "academic_review",
+            "Queued local Qwen3.5 academic review...",
+            "Academic review complete.",
+            json!({
+                "text": input.text,
+                "language": input.language,
+                "profile": profile,
+                "max_suggestions": max_suggestions,
+            }),
+            180,
+            on_event,
+        )
+        .await
+    }
+
+    pub async fn run_word_synonyms(
+        &self,
+        input: WordSynonymsInput,
+        on_event: Option<Arc<dyn Fn(AiJobEvent) + Send + Sync>>,
+    ) -> Result<Value, AppError> {
+        if !matches!(input.language.as_str(), "tr-TR" | "en-US") {
+            return Err(AppError::Validation(format!(
+                "Unsupported language: '{}'. Allowed: tr-TR, en-US.",
+                input.language
+            )));
+        }
+        let word = input.word.trim();
+        if word.is_empty() || word.chars().count() > 80 {
+            return Err(AppError::Validation(
+                "Selected word or phrase must be between 1 and 80 characters.".to_string(),
+            ));
+        }
+        let sentence = input.sentence.trim();
+        if sentence.is_empty() || sentence.chars().count() > 1500 {
+            return Err(AppError::Validation(
+                "Surrounding sentence context must be between 1 and 1500 characters.".to_string(),
+            ));
+        }
+        let profile = input.profile.unwrap_or_else(|| "article".to_string());
+        if !matches!(profile.as_str(), "article" | "thesis" | "proposal") {
+            return Err(AppError::Validation(format!(
+                "Unsupported writing profile: '{profile}'."
+            )));
+        }
+        let job_id = input
+            .job_id
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| format!("syn-{}", Uuid::new_v4()));
+
+        self.run_serialized_worker_job(
+            job_id,
+            "word_synonyms",
+            "Queued context-aware local word recommender...",
+            "Word recommendations ready.",
+            json!({
+                "word": word,
+                "sentence": sentence,
+                "language": input.language,
+                "profile": profile,
+            }),
+            120,
+            on_event,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn run_serialized_worker_job(
+        &self,
+        job_id: String,
+        action: &str,
+        queued_msg: &str,
+        done_msg: &str,
+        payload: Value,
+        timeout_secs: u64,
+        on_event: Option<Arc<dyn Fn(AiJobEvent) + Send + Sync>>,
+    ) -> Result<Value, AppError> {
+        if let Some(cb) = &on_event {
+            cb(AiJobEvent {
+                job_id: job_id.clone(),
+                state: "queued".to_string(),
+                message: queued_msg.to_string(),
+                percent: 5,
+            });
+        }
+
+        let _permit = self
+            .heavy_queue
+            .acquire()
+            .await
+            .map_err(|_| AppError::LockPoisoned)?;
+
+        {
+            let mut active = self.active_job_id.lock().await;
+            *active = Some(job_id.clone());
+        }
+
+        let active_profile = self.profile.lock().await.clone();
+        let _ = self
+            .supervisor
+            .send_request(
+                format!("sync-prof-{}", Uuid::new_v4()),
+                "set_profile",
+                json!({ "profile": active_profile }),
+                10,
+                None,
+            )
+            .await;
+
+        let progress_sink: Option<ProgressSink> = on_event.as_ref().map(|cb| {
+            let cb_clone = Arc::clone(cb);
+            Arc::new(move |payload: WorkerProgressPayload| {
+                cb_clone(AiJobEvent {
+                    job_id: payload.job_id,
+                    state: "running".to_string(),
+                    message: payload.message,
+                    percent: payload.percent,
+                });
+            }) as ProgressSink
+        });
+
+        let outcome = self
+            .supervisor
+            .send_request(job_id.clone(), action, payload, timeout_secs, progress_sink)
+            .await;
+
+        {
+            let mut active = self.active_job_id.lock().await;
+            if active.as_deref() == Some(job_id.as_str()) {
+                *active = None;
+            }
+        }
+
+        match outcome {
+            Ok(val) => {
+                if let Some(cb) = &on_event {
+                    cb(AiJobEvent {
+                        job_id,
+                        state: "completed".to_string(),
+                        message: done_msg.to_string(),
+                        percent: 100,
+                    });
+                }
+                Ok(val)
+            }
+            Err(err) => {
+                if let Some(cb) = &on_event {
+                    let state = if matches!(err, AppError::Cancelled(_)) {
+                        "cancelled"
+                    } else {
+                        "error"
+                    };
+                    cb(AiJobEvent {
+                        job_id,
+                        state: state.to_string(),
+                        message: err.to_string(),
+                        percent: 0,
+                    });
+                }
+                Err(err)
+            }
+        }
+    }
+
     pub fn kill_on_exit(&self) {
         self.supervisor.kill_blocking_on_exit();
     }
@@ -699,6 +920,45 @@ mod tests {
             assert_eq!(status.ram_rss_mb, 0.0);
             assert!(status.offline_enforced);
             assert!(!status.trust_remote_code);
+        });
+    }
+
+    #[test]
+    fn validates_writing_review_and_synonym_inputs_before_spawning_worker() {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("tokio runtime");
+        rt.block_on(async {
+            let svc = AiRuntimeService::default();
+
+            assert!(svc
+                .run_academic_review(
+                    AcademicReviewInput {
+                        text: "   ".to_string(),
+                        language: "tr-TR".to_string(),
+                        profile: Some("article".to_string()),
+                        max_suggestions: Some(4),
+                        job_id: None,
+                    },
+                    None
+                )
+                .await
+                .is_err());
+
+            assert!(svc
+                .run_word_synonyms(
+                    WordSynonymsInput {
+                        word: "".to_string(),
+                        sentence: "Örnek cümle.".to_string(),
+                        language: "tr-TR".to_string(),
+                        profile: Some("article".to_string()),
+                        job_id: None,
+                    },
+                    None
+                )
+                .await
+                .is_err());
         });
     }
 }

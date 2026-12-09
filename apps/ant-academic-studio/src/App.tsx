@@ -65,6 +65,7 @@ import {
 } from "./design-system";
 import {
   AcademicEditor,
+  type AcademicEditorHandle,
   type EditorSelectionInfo,
   type ScrollToSignalRequest,
 } from "./editor/AcademicEditor";
@@ -74,9 +75,17 @@ import type {
   AiHighlightFilter,
   AiHighlightGranularity,
 } from "./editor/aiSignalDecorations";
+import type { WritingHighlightConfig } from "./editor/writingDecorations";
+import {
+  analyzeWritingDeterministic,
+  extractSelectionSentenceContext,
+  type WritingSuggestion,
+} from "./features/writing-assistant/deterministicRules";
+import type { LastAppliedEdit } from "./features/writing-assistant/WritingAssistantPanel";
 import { getCatalog } from "./i18n";
 import { createWorkspaceClient, type WorkspaceClient } from "./lib/ipc/client";
 import type {
+  AcademicReviewResult,
   AiDetectionResult,
   AiJobEvent,
   AiPerformanceProfile,
@@ -89,7 +98,10 @@ import type {
   DocumentProfile,
   DocumentSummary,
   DocumentVersion,
+  IgnoredRuleEntry,
+  PersonalDictionaryEntry,
   ThemeId,
+  WordSynonymsResult,
 } from "./lib/ipc/schemas";
 
 export interface AppProps {
@@ -182,7 +194,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
   const [lastProbe, setLastProbe] = useState<AiProbeResult | null>(null);
   const activeAiJobIdRef = useRef<string | null>(null);
 
-  const [inspectorTab, setInspectorTab] = useState<InspectorTabId>("ai");
+  const [inspectorTab, setInspectorTab] = useState<InspectorTabId>("writing");
   const [aiDetectionsByTab, setAiDetectionsByTab] = useState<
     Record<string, { result: AiDetectionResult; analyzedText: string }>
   >({});
@@ -194,6 +206,29 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
   const [activeSignalFocus, setActiveSignalFocus] = useState<ActiveSignalFocus | null>(null);
   const [scrollSignalReq, setScrollSignalReq] = useState<ScrollToSignalRequest | null>(null);
   const [analysisRuns, setAnalysisRuns] = useState<AnalysisRunRecord[]>([]);
+
+  const [personalDictionary, setPersonalDictionary] = useState<PersonalDictionaryEntry[]>([]);
+  const [ignoredRules, setIgnoredRules] = useState<IgnoredRuleEntry[]>([]);
+  const [draftIgnoredByTab, setDraftIgnoredByTab] = useState<Record<string, string[]>>({});
+  const [dismissedHashesByTab, setDismissedHashesByTab] = useState<Record<string, string[]>>({});
+  const [writingUnderlinesEnabled, setWritingUnderlinesEnabled] = useState(true);
+  const [activeWritingSuggestionId, setActiveWritingSuggestionId] = useState<string | null>(null);
+  const [lastAppliedEdit, setLastAppliedEdit] = useState<LastAppliedEdit | null>(null);
+  const [llmReviewsByTab, setLlmReviewsByTab] = useState<
+    Record<string, { result: AcademicReviewResult; baseOffset: number }>
+  >({});
+  const [llmReviewRunning, setLlmReviewRunning] = useState(false);
+  const [llmReviewError, setLlmReviewError] = useState<string | null>(null);
+  const [wordSynonymsResult, setWordSynonymsResult] = useState<WordSynonymsResult | null>(null);
+  const [wordSynonymsRunning, setWordSynonymsRunning] = useState(false);
+  const [wordSynonymsError, setWordSynonymsError] = useState<string | null>(null);
+  const [wordSynonymsSelectionSnapshot, setWordSynonymsSelectionSnapshot] = useState<{
+    word: string;
+    from: number;
+    to: number;
+    matchStart: number;
+    matchEnd: number;
+  } | null>(null);
 
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [tabs, setTabs] = useState<OpenTab[]>(() => [createBlankTab(prefs.locale)]);
@@ -213,6 +248,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
 
   const titleInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const editorHandleRef = useRef<AcademicEditorHandle>(null);
 
   const t = getCatalog(prefs.locale);
   const activeTab = useMemo(
@@ -260,14 +296,16 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
       setLoadingDiag(true);
       setDiagError(null);
       try {
-        const [diag, docs, ai] = await Promise.all([
+        const [diag, docs, ai, dict] = await Promise.all([
           client.getAppDiagnostics(),
           activeQuery.trim() ? client.searchDocuments(activeQuery) : client.listDocuments(),
           client.getAiRuntimeStatus(false),
+          client.listPersonalDictionary(),
         ]);
         setDiagnostics(diag);
         setDocuments(docs);
         setAiStatus(ai);
+        setPersonalDictionary(dict);
       } catch (err) {
         setDiagError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -436,6 +474,22 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
     [client],
   );
 
+  const loadIgnoredRules = useCallback(
+    async (docId: string | null) => {
+      if (!docId) {
+        setIgnoredRules([]);
+        return;
+      }
+      try {
+        const rows = await client.listIgnoredRules(docId);
+        setIgnoredRules(rows);
+      } catch {
+        setIgnoredRules([]);
+      }
+    },
+    [client],
+  );
+
   const handleRunAiDetection = useCallback(async () => {
     const text = activeTab.contentText;
     if (!text.trim()) return;
@@ -526,8 +580,382 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
   useEffect(() => {
     void loadVersions(activeTab.docId);
     void loadAnalysisRuns(activeTab.docId);
+    void loadIgnoredRules(activeTab.docId);
     setActiveSignalFocus(null);
-  }, [activeTab.docId, loadAnalysisRuns, loadVersions]);
+    setActiveWritingSuggestionId(null);
+    setLastAppliedEdit(null);
+    setWordSynonymsResult(null);
+    setWordSynonymsError(null);
+  }, [activeTab.docId, loadAnalysisRuns, loadIgnoredRules, loadVersions]);
+
+  // Phase 7: Deterministic Writing Assistant + Merged Verified Local LLM Suggestions
+  const activeDictionaryTermSet = useMemo(() => {
+    const terms = new Set<string>();
+    for (const item of personalDictionary) {
+      if (item.language === activeTab.language) {
+        terms.add(item.term);
+      }
+    }
+    return terms;
+  }, [activeTab.language, personalDictionary]);
+
+  const activeIgnoredHashSet = useMemo(() => {
+    const hashes = new Set<string>();
+    for (const rule of ignoredRules) {
+      hashes.add(rule.spanHash);
+    }
+    for (const h of draftIgnoredByTab[activeTab.tabId] ?? []) {
+      hashes.add(h);
+    }
+    for (const h of dismissedHashesByTab[activeTab.tabId] ?? []) {
+      hashes.add(h);
+    }
+    return hashes;
+  }, [activeTab.tabId, dismissedHashesByTab, draftIgnoredByTab, ignoredRules]);
+
+  const deterministicAnalysis = useMemo(
+    () =>
+      analyzeWritingDeterministic({
+        text: activeTab.contentText,
+        docLanguage: activeTab.language,
+        uiLocale: prefs.locale,
+        profile: activeTab.profile,
+        personalDictionaryTerms: activeDictionaryTermSet,
+        ignoredSpanHashes: activeIgnoredHashSet,
+      }),
+    [
+      activeDictionaryTermSet,
+      activeIgnoredHashSet,
+      activeTab.contentText,
+      activeTab.language,
+      activeTab.profile,
+      prefs.locale,
+    ],
+  );
+
+  const activeLlmReview = llmReviewsByTab[activeTab.tabId] ?? null;
+
+  const writingSuggestions: WritingSuggestion[] = useMemo(() => {
+    const merged: WritingSuggestion[] = [...deterministicAnalysis.suggestions];
+    if (activeLlmReview) {
+      for (const item of activeLlmReview.result.suggestions) {
+        if (activeIgnoredHashSet.has(item.span_hash)) continue;
+        // Re-locate verbatim substring in current text so edits never create misaligned LLM cards
+        const expectedStart = activeLlmReview.baseOffset + item.start_char;
+        let actualStart = -1;
+        if (
+          activeTab.contentText.slice(expectedStart, expectedStart + item.original.length) ===
+          item.original
+        ) {
+          actualStart = expectedStart;
+        } else {
+          actualStart = activeTab.contentText.indexOf(item.original);
+        }
+        if (actualStart < 0) continue;
+
+        merged.push({
+          id: item.id,
+          source: "local_llm",
+          ruleCode: item.rule_code,
+          spanHash: item.span_hash,
+          category: "llm_academic",
+          severity: item.validation_warning ? "warning" : "info",
+          title: item.category.replace(/_/g, " "),
+          originalText: item.original,
+          suggestedText: item.suggested,
+          startChar: actualStart,
+          endChar: actualStart + item.original.length,
+          explanation: item.explanation,
+          validationWarning: item.validation_warning,
+          canAddToDictionary: false,
+        });
+      }
+      merged.sort((a, b) => a.startChar - b.startChar || a.endChar - b.endChar);
+    }
+    return merged;
+  }, [
+    activeIgnoredHashSet,
+    activeLlmReview,
+    activeTab.contentText,
+    deterministicAnalysis.suggestions,
+  ]);
+
+  const writingHighlightConfig: WritingHighlightConfig = useMemo(
+    () => ({
+      suggestions: writingSuggestions,
+      enabled: writingUnderlinesEnabled,
+      activeSuggestionId: activeWritingSuggestionId,
+    }),
+    [activeWritingSuggestionId, writingSuggestions, writingUnderlinesEnabled],
+  );
+
+  const selectionContext = useMemo(() => {
+    if (selection.words < 1 || selection.words > 4 || !selection.text) return null;
+    return extractSelectionSentenceContext(activeTab.contentText, selection.text);
+  }, [activeTab.contentText, selection.text, selection.words]);
+
+  const handleFocusWritingSuggestion = useCallback((suggestion: WritingSuggestion) => {
+    setActiveWritingSuggestionId(suggestion.id);
+    editorHandleRef.current?.focusPlainRange(suggestion.startChar, suggestion.endChar);
+  }, []);
+
+  const handleWritingSuggestionClickFromEditor = useCallback(
+    (suggestionId: string) => {
+      setActiveWritingSuggestionId(suggestionId);
+      setInspectorTab("writing");
+      setFocusMode(false);
+      updatePrefs((prev) => (prev.rightCollapsed ? { ...prev, rightCollapsed: false } : prev));
+    },
+    [updatePrefs],
+  );
+
+  const handleApplyWritingSuggestion = useCallback(
+    (suggestion: WritingSuggestion) => {
+      if (suggestion.suggestedText === null) return;
+      const applied = editorHandleRef.current?.replacePlainRange(
+        suggestion.startChar,
+        suggestion.endChar,
+        suggestion.originalText,
+        suggestion.suggestedText,
+      );
+      if (applied) {
+        setLastAppliedEdit({
+          originalText: suggestion.originalText,
+          suggestedText: suggestion.suggestedText,
+        });
+        setActiveWritingSuggestionId(null);
+        setLiveStatus(t.writingAssistant.appliedStatus);
+      }
+    },
+    [t.writingAssistant.appliedStatus],
+  );
+
+  const handleUndoLastApply = useCallback(() => {
+    if (editorHandleRef.current?.undo()) {
+      setLastAppliedEdit(null);
+      setLiveStatus(t.writingAssistant.undoneStatus);
+    }
+  }, [t.writingAssistant.undoneStatus]);
+
+  const handleDismissWritingSuggestion = useCallback(
+    (suggestion: WritingSuggestion) => {
+      setDismissedHashesByTab((prev) => ({
+        ...prev,
+        [activeTab.tabId]: [...(prev[activeTab.tabId] ?? []), suggestion.spanHash],
+      }));
+      if (activeWritingSuggestionId === suggestion.id) {
+        setActiveWritingSuggestionId(null);
+      }
+    },
+    [activeTab.tabId, activeWritingSuggestionId],
+  );
+
+  const handleIgnoreWritingSuggestion = useCallback(
+    async (suggestion: WritingSuggestion) => {
+      if (activeTab.docId) {
+        try {
+          await client.addIgnoredRule({
+            documentId: activeTab.docId,
+            ruleCode: suggestion.ruleCode,
+            spanHash: suggestion.spanHash,
+          });
+          await loadIgnoredRules(activeTab.docId);
+          setLiveStatus(t.writingAssistant.ruleIgnoredStatus);
+        } catch (err) {
+          setEditorError(err instanceof Error ? err.message : String(err));
+        }
+      } else {
+        setDraftIgnoredByTab((prev) => ({
+          ...prev,
+          [activeTab.tabId]: [...(prev[activeTab.tabId] ?? []), suggestion.spanHash],
+        }));
+        setLiveStatus(t.writingAssistant.ruleIgnoredStatus);
+      }
+    },
+    [
+      activeTab.docId,
+      activeTab.tabId,
+      client,
+      loadIgnoredRules,
+      t.writingAssistant.ruleIgnoredStatus,
+    ],
+  );
+
+  const handleAddPersonalDictionaryTerm = useCallback(
+    async (term: string) => {
+      try {
+        await client.addPersonalDictionaryTerm({
+          term,
+          language: activeTab.language,
+          discipline: activeTab.profile,
+        });
+        const updated = await client.listPersonalDictionary();
+        setPersonalDictionary(updated);
+        setLiveStatus(`${t.writingAssistant.dictionaryAddedStatus} ${term}`);
+      } catch (err) {
+        setEditorError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [activeTab.language, activeTab.profile, client, t.writingAssistant.dictionaryAddedStatus],
+  );
+
+  const handleRemovePersonalDictionaryTerm = useCallback(
+    async (id: string) => {
+      try {
+        await client.removePersonalDictionaryTerm(id);
+        const updated = await client.listPersonalDictionary();
+        setPersonalDictionary(updated);
+      } catch (err) {
+        setEditorError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [client],
+  );
+
+  const handleRestoreIgnoredRule = useCallback(
+    async (id: string) => {
+      try {
+        await client.removeIgnoredRule(id);
+        await loadIgnoredRules(activeTab.docId);
+      } catch (err) {
+        setEditorError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [activeTab.docId, client, loadIgnoredRules],
+  );
+
+  const handleRunLlmAcademicReview = useCallback(async () => {
+    const fullText = activeTab.contentText;
+    if (!fullText.trim()) return;
+    const targetExcerpt =
+      selection.words >= 8 ? selection.text.slice(0, 3500) : fullText.slice(0, 3500);
+    const baseOffset = Math.max(0, fullText.indexOf(targetExcerpt));
+    const jobId = `review-${Date.now()}`;
+    activeAiJobIdRef.current = jobId;
+    setInspectorTab("writing");
+    setLlmReviewRunning(true);
+    setLlmReviewError(null);
+    setAiJobEvent({
+      jobId,
+      state: "queued",
+      message: t.writingAssistant.llmSectionHeading,
+      percent: 5,
+    });
+    try {
+      const result = await client.runAcademicReview({
+        text: targetExcerpt,
+        language: activeTab.language,
+        profile: activeTab.profile,
+        maxSuggestions: 5,
+        jobId,
+      });
+      setLlmReviewsByTab((prev) => ({
+        ...prev,
+        [activeTab.tabId]: { result, baseOffset },
+      }));
+      const updatedAi = await client.getAiRuntimeStatus(false);
+      setAiStatus(updatedAi);
+    } catch (err) {
+      setLlmReviewError(err instanceof Error ? err.message : String(err));
+    } finally {
+      activeAiJobIdRef.current = null;
+      setLlmReviewRunning(false);
+    }
+  }, [
+    activeTab.contentText,
+    activeTab.language,
+    activeTab.profile,
+    activeTab.tabId,
+    client,
+    selection.text,
+    selection.words,
+    t.writingAssistant.llmSectionHeading,
+  ]);
+
+  const handleRunWordSynonyms = useCallback(async () => {
+    if (!selection.text || selection.words < 1 || selection.words > 4) return;
+    const ctx = extractSelectionSentenceContext(activeTab.contentText, selection.text);
+    const sentence = ctx?.sentence || selection.text;
+    const jobId = `syn-${Date.now()}`;
+    activeAiJobIdRef.current = jobId;
+    setWordSynonymsRunning(true);
+    setWordSynonymsError(null);
+    setWordSynonymsSelectionSnapshot({
+      word: selection.text,
+      from: selection.from,
+      to: selection.to,
+      matchStart: ctx?.matchStart ?? 0,
+      matchEnd: ctx?.matchEnd ?? selection.text.length,
+    });
+    setAiJobEvent({
+      jobId,
+      state: "queued",
+      message: t.writingAssistant.wordRecommenderHeading,
+      percent: 10,
+    });
+    try {
+      const res = await client.runWordSynonyms({
+        word: selection.text,
+        sentence,
+        language: activeTab.language,
+        profile: activeTab.profile,
+        jobId,
+      });
+      setWordSynonymsResult(res);
+      const updatedAi = await client.getAiRuntimeStatus(false);
+      setAiStatus(updatedAi);
+    } catch (err) {
+      setWordSynonymsError(err instanceof Error ? err.message : String(err));
+    } finally {
+      activeAiJobIdRef.current = null;
+      setWordSynonymsRunning(false);
+    }
+  }, [
+    activeTab.contentText,
+    activeTab.language,
+    activeTab.profile,
+    client,
+    selection.from,
+    selection.text,
+    selection.to,
+    selection.words,
+    t.writingAssistant.wordRecommenderHeading,
+  ]);
+
+  const handleApplyWordRecommendation = useCallback(
+    (replacement: string) => {
+      const snap = wordSynonymsSelectionSnapshot;
+      const targetWord = snap?.word ?? wordSynonymsResult?.word ?? selection.text;
+      if (!targetWord) return;
+      let ok = false;
+      if (snap && snap.to > snap.from) {
+        ok = Boolean(
+          editorHandleRef.current?.replacePmRange(snap.from, snap.to, targetWord, replacement),
+        );
+      }
+      if (!ok && snap) {
+        ok = Boolean(
+          editorHandleRef.current?.replacePlainRange(
+            snap.matchStart,
+            snap.matchEnd,
+            targetWord,
+            replacement,
+          ),
+        );
+      }
+      if (ok) {
+        setLastAppliedEdit({ originalText: targetWord, suggestedText: replacement });
+        setWordSynonymsResult(null);
+        setLiveStatus(t.writingAssistant.appliedStatus);
+      }
+    },
+    [
+      selection.text,
+      t.writingAssistant.appliedStatus,
+      wordSynonymsResult?.word,
+      wordSynonymsSelectionSnapshot,
+    ],
+  );
 
   const openNewTab = useCallback(() => {
     const fresh = createBlankTab(prefs.locale);
@@ -936,6 +1364,35 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
         onSelect: () => setAiHighlightsEnabled((prev) => !prev),
       },
       {
+        id: "open-writing-assistant",
+        label: t.commandPalette.commands.openWritingAssistant,
+        keywords: "writing dil anlatım yazım grammarly öneri",
+        onSelect: () => {
+          setInspectorTab("writing");
+          setFocusMode(false);
+          updatePrefs((p) => (p.rightCollapsed ? { ...p, rightCollapsed: false } : p));
+        },
+      },
+      {
+        id: "toggle-writing-underlines",
+        label: t.commandPalette.commands.toggleWritingHighlights,
+        keywords: "underline yazım alt çizgi grammar aç kapat",
+        onSelect: () => setWritingUnderlinesEnabled((prev) => !prev),
+      },
+      {
+        id: "run-llm-academic-review",
+        label: t.commandPalette.commands.runLocalAcademicReview,
+        keywords: "qwen llm akademik inceleme öneri",
+        onSelect: () => {
+          setInspectorTab("writing");
+          setFocusMode(false);
+          updatePrefs((p) => (p.rightCollapsed ? { ...p, rightCollapsed: false } : p));
+          if (client.isDesktopRuntime() && activeTab.contentText.trim()) {
+            void handleRunLlmAcademicReview();
+          }
+        },
+      },
+      {
         id: "theme-emerald",
         label: t.commandPalette.commands.themeEmerald,
         keywords: "theme tema light emerald açık",
@@ -1028,6 +1485,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
       client,
       handleExport,
       handleRunAiDetection,
+      handleRunLlmAcademicReview,
       loadWorkspace,
       openNewTab,
       persistTab,
@@ -1662,6 +2120,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                 />
 
                 <AcademicEditor
+                  editorRef={editorHandleRef}
                   documentKey={`${activeTab.tabId}:${activeTab.revision}`}
                   initialHtml={activeTab.contentHtml}
                   fontClassName={FONT_CLASS_MAP[prefs.fontProfile]}
@@ -1678,8 +2137,10 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                   }}
                   onSelectionChange={setSelection}
                   aiHighlightConfig={aiHighlightConfig}
+                  writingHighlightConfig={writingHighlightConfig}
                   scrollToSignalRequest={scrollSignalReq}
                   onSignalClick={handleSignalClickFromEditor}
+                  onWritingSuggestionClick={handleWritingSuggestionClickFromEditor}
                   t={t}
                 />
               </div>
@@ -1709,6 +2170,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                 activeTab={inspectorTab}
                 onActiveTabChange={setInspectorTab}
                 documentTitle={activeTab.title}
+                contentText={activeTab.contentText}
                 metrics={liveMetrics}
                 selection={selection}
                 activeDocId={activeTab.docId}
@@ -1723,7 +2185,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                 onRefreshDiagnostics={() => void loadWorkspace(searchQuery)}
                 isDesktopRuntime={client.isDesktopRuntime()}
                 aiStatus={aiStatus}
-                aiBusy={aiBusy || aiDetectionRunning}
+                aiBusy={aiBusy || aiDetectionRunning || llmReviewRunning || wordSynonymsRunning}
                 aiJobEvent={aiJobEvent}
                 aiError={aiError}
                 lastProbe={lastProbe}
@@ -1750,6 +2212,33 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                 onExportAiReportSuccess={(filename) =>
                   setLiveStatus(`${t.aiDetector.exportSuccess} ${filename}`)
                 }
+                writingSuggestions={writingSuggestions}
+                readability={deterministicAnalysis.readability}
+                writingUnderlinesEnabled={writingUnderlinesEnabled}
+                activeWritingSuggestionId={activeWritingSuggestionId}
+                lastAppliedEdit={lastAppliedEdit}
+                personalDictionary={personalDictionary}
+                ignoredRules={ignoredRules}
+                selectionSentence={selectionContext?.sentence ?? null}
+                llmReviewResult={activeLlmReview?.result ?? null}
+                llmReviewRunning={llmReviewRunning}
+                llmReviewError={llmReviewError}
+                wordSynonymsResult={wordSynonymsResult}
+                wordSynonymsRunning={wordSynonymsRunning}
+                wordSynonymsError={wordSynonymsError}
+                onToggleWritingUnderlines={() => setWritingUnderlinesEnabled((prev) => !prev)}
+                onFocusWritingSuggestion={handleFocusWritingSuggestion}
+                onApplyWritingSuggestion={handleApplyWritingSuggestion}
+                onUndoLastApply={handleUndoLastApply}
+                onClearUndoBanner={() => setLastAppliedEdit(null)}
+                onDismissWritingSuggestion={handleDismissWritingSuggestion}
+                onIgnoreWritingSuggestion={(s) => void handleIgnoreWritingSuggestion(s)}
+                onAddPersonalDictionaryTerm={(term) => void handleAddPersonalDictionaryTerm(term)}
+                onRemovePersonalDictionaryTerm={(id) => void handleRemovePersonalDictionaryTerm(id)}
+                onRestoreIgnoredRule={(id) => void handleRestoreIgnoredRule(id)}
+                onRunLlmAcademicReview={() => void handleRunLlmAcademicReview()}
+                onRunWordSynonyms={() => void handleRunWordSynonyms()}
+                onApplyWordRecommendation={handleApplyWordRecommendation}
                 theme={prefs.theme}
                 onThemeChange={(nextTheme) => updatePrefs((p) => ({ ...p, theme: nextTheme }))}
                 t={t}

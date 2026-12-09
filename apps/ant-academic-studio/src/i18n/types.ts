@@ -120,6 +120,9 @@ export interface TranslationCatalog {
       refreshDiagnostics: string;
       runAiDetection: string;
       toggleAiHighlights: string;
+      openWritingAssistant: string;
+      toggleWritingHighlights: string;
+      runLocalAcademicReview: string;
     };
   };
   settings: {
@@ -143,6 +146,7 @@ export interface TranslationCatalog {
     regionLabel: string;
     resizeHandleLabel: string;
     tabs: {
+      writing: string;
       ai: string;
       stats: string;
       history: string;
@@ -332,6 +336,80 @@ export interface TranslationCatalog {
     exportSuccess: string;
     limitationsHeading: string;
     warningMessages: Record<string, string>;
+  };
+  writingAssistant: {
+    heading: string;
+    underlinesOn: string;
+    underlinesOff: string;
+    readabilityHeading: string;
+    readabilityFormulaTr: string;
+    readabilityFormulaEn: string;
+    readabilityInsufficient: string;
+    readabilityLevels: {
+      very_easy: string;
+      easy: string;
+      moderate: string;
+      difficult: string;
+      very_difficult: string;
+      insufficient: string;
+    };
+    avgSentenceLabel: string;
+    longSentencesLabel: string;
+    passiveRatioLabel: string;
+    filters: {
+      all: string;
+      spelling_mechanics: string;
+      academic_style: string;
+      readability: string;
+      llm_academic: string;
+    };
+    categoryBadges: {
+      spelling_mechanics: string;
+      academic_style: string;
+      readability: string;
+      llm_academic: string;
+    };
+    llmSectionHeading: string;
+    llmReviewButton: string;
+    llmReviewSelectionButton: string;
+    llmDesktopOnlyNote: string;
+    llmPhantomRejectedNote: string;
+    llmNoSuggestionsNote: string;
+    wordRecommenderHeading: string;
+    wordRecommenderIdle: string;
+    wordRecommenderButton: string;
+    wordRecommenderGroups: {
+      academic: string;
+      simpler: string;
+      contextual: string;
+    };
+    wordRecommenderCrossLingual: string;
+    wordRecommenderNuance: string;
+    wordRecommenderWhy: string;
+    wordRecommenderExample: string;
+    wordRecommenderReplace: string;
+    wordRecommenderEmpty: string;
+    cardsHeading: string;
+    emptyCleanTitle: string;
+    emptyCleanDesc: string;
+    emptyFilterDesc: string;
+    applyAction: string;
+    dismissAction: string;
+    ignoreAction: string;
+    addToDictionaryAction: string;
+    jumpAction: string;
+    undoAppliedBanner: string;
+    undoButton: string;
+    appliedStatus: string;
+    undoneStatus: string;
+    dictionaryAddedStatus: string;
+    ruleIgnoredStatus: string;
+    dictionarySectionHeading: string;
+    dictionaryEmpty: string;
+    ignoredSectionHeading: string;
+    ignoredEmpty: string;
+    removeEntryLabel: string;
+    restoreRuleLabel: string;
   };
   metrics: {
     words: string;
