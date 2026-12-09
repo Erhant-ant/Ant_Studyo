@@ -1,7 +1,7 @@
 # Geliştirme Yol Haritası ve MVP / Gelişmiş Sürüm Kapsamı (`ROADMAP.md`)
 
 **Proje:** Ant Academic Studio (`apps/ant-academic-studio`)  
-**Aşama:** Aşama 7 Tamamlandı (Kullanıcı Onayı Bekleniyor)  
+**Aşama:** Aşama 8 Tamamlandı — **MVP (`v0.1.0`) Çekirdeği Tamamlandı** (Kullanıcı Onayı Bekleniyor)  
 **Tarih:** 2026-12-09  
 
 ---
@@ -41,13 +41,13 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 | **Aşama 4** | Yerel AI Motorları (Python Worker, Kuyruk, İptal, Ollama) | 5 (`WP-4.1`..`WP-4.5`) | **5** | **%100** | Tamamlandı (Onaylandı) |
 | **Aşama 5** | AI Dedektörü (`BERTurk`, `XLM-R`, Segmentasyon, Kalibrasyon) | 6 (`WP-5.1`..`WP-5.6`) | **6** | **%100** | Tamamlandı (Onaylandı) |
 | **Aşama 6** | GPTZero Tarzı Analiz Arayüzü (Vurgular, Filtreler, Rapor) | 5 (`WP-6.1`..`WP-6.5`) | **5** | **%100** | Tamamlandı (Onaylandı) |
-| **Aşama 7** | Grammarly Tarzı Akademik Düzenleme ve Kelime Önerici | 6 (`WP-7.1`..`WP-7.6`) | **6** | **%100** | Tamamlandı (Onay bekliyor) |
-| **Aşama 8** | Scientific Integrity Guard (Deterministik + MiniLM Koruma) | 4 (`WP-8.1`..`WP-8.4`) | 0 | %0 | Beklemede |
+| **Aşama 7** | Grammarly Tarzı Akademik Düzenleme ve Kelime Önerici | 6 (`WP-7.1`..`WP-7.6`) | **6** | **%100** | Tamamlandı (Onaylandı) |
+| **Aşama 8** | Scientific Integrity Guard (Deterministik + MiniLM Koruma) | 4 (`WP-8.1`..`WP-8.4`) | **4** | **%100** | Tamamlandı (Onay bekliyor) |
 | **Aşama 9** | Akademik Kaynak, APA 7, Zotero, Corpus & Yerel Benzerlik | 5 (`WP-9.1`..`WP-9.5`) | 0 | %0 | Beklemede |
 | **Aşama 10** | Optimizasyon, ONNX Kıyaslaması ve Güvenlik Denetimi | 4 (`WP-10.1`..`WP-10.4`) | 0 | %0 | Beklemede |
 | **Aşama 11** | Bilimsel AI Dedektörü Doğrulaması (Pilot Veri Seti & Metrikler) | 4 (`WP-11.1`..`WP-11.4`) | 0 | %0 | Beklemede |
 | **Aşama 12** | Yayına Hazırlık (Windows Installer, Temiz Kurulum, Release) | 4 (`WP-12.1`..`WP-12.4`) | 0 | %0 | Beklemede |
-| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **44** | **%67,69** (`44/65`) | **Aşama 7 Tamamlandı** |
+| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **48** | **%73,85** (`48/65`) | **Aşama 8 / MVP Tamamlandı** |
 
 ### Aşama 0 İş Paketleri (`WP-0.1` – `WP-0.6`)
 - `WP-0.1` — Monorepo & yerel donanım/ortam salt okunur denetimi ✅
@@ -108,3 +108,9 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 - `WP-7.4` — Saf görsel ProseMirror öneri alt çizgileri (`WritingSuggestionHighlightExtension`), `Dil & Anlatım` sekmesi (`WritingAssistantPanel.tsx`), atomik `Uygula` + `Geri Al` bandı, `Reddet`/`Yok Say`/`Sözlüğe Ekle`, bağlamsal kelime önerici ve Komut Paleti (`Ctrl+K`) kısayolları ✅
 - `WP-7.5` — Gerçek yerel `qwen3.5:4b` çıkarım testleri (`test_writing_real.py` + `phase-07-writing-assistant.md`), Python birim/regresyon (`16/16` + Ruff), Rust (`14/14`, `-D warnings`), Vitest (`27/27`), 3-DPI Playwright E2E (`3/3`), `Emerald Desk` & `Obsidian Slate` görsel denetimi ve gerçek Tauri `.exe` açılışı (`1.897 ms`, `4,41 MB` Rust RAM, `0` Python süreci) ✅
 - `WP-7.6` — Kalıcı dokümantasyon (`ROADMAP.md`, `CHANGELOG.md`, `README.md`, `KNOWN_ISSUES.md`, `docs/benchmarks/`), monorepo hijyen doğrulaması (`verify-repo.ps1`) ve temiz Git commit ✅
+
+### Aşama 8 İş Paketleri (`WP-8.1` – `WP-8.4`) — **MVP (`v0.1.0`) Tamamlandı**
+- `WP-8.1` — Çok katmanlı Python **Scientific Integrity Guard** (`integrity_guard.py`): birebir alt-dize, sayı/yüzde, istatistik/örneklem (`n`, `p`, `r`, `R²`, `α`, `β`), atıf/yazar/yıl, DOI/URL, olumsuzluk kutbu, korelasyon→nedensellik kilidi, eklenen yön/anlamlılık uyarısı, epistemik kesinlik, düşürülen bilimsel terimler ve tek-toplu çevrim dışı `MiniLM-L12-v2` anlamsal benzerlik katmanı (`semantic_not_standalone_proof: true`) ✅
+- `WP-8.2` — `academic_review` boru hattına zorunlu `MiniLM` + değişmez kapısı entegrasyonu (`blocked_suggestions`, `blocked_integrity_count`), bağımsız `verify_integrity` NDJSON eylemi, Rust `verify_scientific_integrity` IPC komutu ve Zod sözleşmeleri ✅
+- `WP-8.3` — İstemci deterministik ayna koruyucu (`deterministicIntegrityGuard.ts`), uygulama öncesi kilit (`Uygula` devre dışı + pre-apply lock), sağ inceleme panelinde özel **`Bütünlük`** sekmesi (`IntegrityGuardPanel.tsx`: canlı belge korunan öğe envanteri, engellenen/uyarılı öneri denetimi ve etkileşimli `Düzenleme Önizleme Denetleyicisi`) ve Komut Paleti kısayolu ✅
+- `WP-8.4` — Python birim (`22/22`) + gerçek çevrim dışı `MiniLM` ve `Qwen3.5 → MiniLM` testleri (`24/24` + `phase-08-integrity-guard.md`), Rust (`14/14`, `-D warnings`), Vitest (`31/31`), 3-DPI Playwright E2E (`3/3`), `Emerald Desk` & `Obsidian Slate` görsel denetimi, gerçek Tauri `.exe` açılışı (`1.927 ms`, `4,43 MB` Rust RAM) ve `verify-repo.ps1` `[OK]` ✅

@@ -2,6 +2,21 @@
 
 Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimini ve [Semantic Versioning](https://semver.org/) ilkelerini izler.
 
+## [Unreleased] — Aşama 8 (2026-12-09) — MVP (`v0.1.0`) Çekirdeği Tamamlandı
+
+### Eklendi
+- **Çok Katmanlı Scientific Integrity Guard (`python-worker/pipeline/integrity_guard.py`, `src/features/integrity-guard/deterministicIntegrityGuard.ts`):**
+  - **10 Deterministik Değişmez & Bilimsel Kural:** Birebir alt-dize varlığı (`substring_missing`), sayı/ondalık/yüzde kilidi, istatistik/örneklem (`n`, `N`, `p`, `r`, `R²`, `α`, `β`, `F`, `t`, `SD`, `CI`, `ICC`, `KR-20`), metin içi & anlatı atıfları/yazarlar/yıllar, DOI/URL, olumsuzluk kutbu (`negation_flipped`), korelasyon→nedensellik kayması (`causality_shift`), ters yön kilidi (`direction_reversed`), kaynak metinde olmayan yön/anlamlılık ekleme uyarısı (`direction_or_significance_added` — Aşama 7'de gözlenen gerçek Qwen3.5 `"pozitif"` eklemesini yakalar), epistemik kesinlik/hedging değişimi ve düşürülen bilimsel terim/kısaltmalar.
+  - **Çevrim Dışı `MiniLM-L12-v2` Anlamsal Koruma Katmanı:** `academic_review` sonrasında tek toplu (`batch`) 384-boyutlu kosinüs benzerlik denetimi (`< 0,65` engelleme, `0,65–0,78` uyarı); `semantic_not_standalone_proof: true` ilkesiyle yüksek MiniLM benzerliği asla deterministik bir engeli (`p < 0,05 → p < 0,01` gibi) geçersiz kılamaz.
+- **Rust IPC & Zorunlu Uygulama Kilidi (`src-tauri/src/queue/`, `commands/`, `src/App.tsx`, `WritingAssistantPanel.tsx`):**
+  - `verify_integrity` NDJSON eylemi ve `verify_scientific_integrity` Tauri IPC komutu (`Semaphore(1)` ağır görev kuyruğu).
+  - Engellenen LLM önerileri `blocked_suggestions` listesinde şeffaf biçimde raporlanır, öneri kartlarında `Uygula` butonu kilitlenir ve `App.tsx` uygulama öncesi son deterministik güvenlik kilidiyle yetkisiz metin bozulmasını önler.
+- **Sağ Panelde Özel `Bütünlük` (`Integrity`) Sekmesi (`src/features/integrity-guard/IntegrityGuardPanel.tsx`):**
+  - Aktif belgede korunan gerçek bilimsel öğe envanteri (Sayı/Yüzde, İstatistik/`n`, Atıf/Yazar, DOI/URL, Olumsuzluk, Korelasyon), engellenen/uyarılı öneri denetim listesi, etkileşimli **Düzenleme Önizleme Denetleyicisi** (`Bütünlüğü Doğrula`), anti-evasion bildirimi ve `Ctrl+K` Komut Paleti kısayolu.
+
+### Düzeltildi
+- Aşama 7'de gözlenen `word_synonyms` kullanım örneğindeki `**...**` Markdown vurgu artıklarının temizlenmesi `normalize_word_recommendations` içinde giderildi.
+
 ## [Unreleased] — Aşama 7 (2026-12-09)
 
 ### Eklendi

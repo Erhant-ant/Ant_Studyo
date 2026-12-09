@@ -3,7 +3,7 @@
 **Yerel, ücretsiz, gizlilik öncelikli ve bilimsel bütünlük korumalı akademik yazım, metin analizi ve yapay zekâ sinyal inceleme masaüstü uygulaması.**
 
 - **Monorepo Konumu:** `apps/ant-academic-studio` (`Ant_Studyo`)
-- **Mevcut Durum:** **Aşama 7 Tamamlandı** (`v0.1.0-alpha.0`) — Hızlı deterministik TR/EN yazım/anlatım/okunabilirlik (Ateşman/Flesch) motoru, saf görsel ProseMirror öneri alt çizgileri, `Uygula` / `Geri Al` / `Reddet` / `Yok Say` / `Sözlüğe Ekle` destekli Grammarly tarzı öneri kartları, SQLite `personal_dictionary` ve `ignored_rules` kalıcılığı, kontrollü yerel `qwen3.5:4b` akademik inceleme (hayalet alt-dize reddi) ve bağlamsal çift dilli kelime önerici tamamlandı. *(Aşama 8 — Scientific Integrity Guard kullanıcı onayıyla başlayacaktır.)*
+- **Mevcut Durum:** **Aşama 8 Tamamlandı — MVP (`v0.1.0`) Çekirdeği Tamamlandı** (`48/65` iş paketi, `%73,85`) — Çok katmanlı **Scientific Integrity Guard** (sayı/yüzde, istatistik/`n`/`p`/`r`/`R²`/`α`/`β`, atıf/yazar/yıl, DOI/URL, olumsuzluk, korelasyon→nedensellik kilidi, eklenen yön/epistemik kesinlik uyarısı + çevrim dışı `MiniLM-L12-v2` anlamsal koruma), zorunlu uygulama kilidi ve sağ inceleme panelinde özel **Bütünlük** sekmesi tamamlandı. *(Aşama 9 — APA 7 Kaynakça, Zotero, Yerel Akademik İfade Kütüphanesi ve Yerel Benzerlik kullanıcı onayıyla başlayacaktır.)*
 - **Lisans:** MIT License (bkz. [LICENSES.md](LICENSES.md))
 - **Geliştirme Dalı:** `feat/ant-academic-studio`
 

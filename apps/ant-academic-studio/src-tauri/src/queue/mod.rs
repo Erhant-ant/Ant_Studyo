@@ -88,6 +88,17 @@ pub struct WordSynonymsInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct VerifyIntegrityInput {
+    pub original: String,
+    pub suggested: String,
+    pub source_text: Option<String>,
+    pub language: String,
+    pub use_minilm: Option<bool>,
+    pub job_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AiProbeResult {
     pub job_id: String,
     pub target: String,
@@ -677,6 +688,59 @@ impl AiRuntimeService {
         .await
     }
 
+    pub async fn verify_scientific_integrity(
+        &self,
+        input: VerifyIntegrityInput,
+        on_event: Option<Arc<dyn Fn(AiJobEvent) + Send + Sync>>,
+    ) -> Result<Value, AppError> {
+        if !matches!(input.language.as_str(), "tr-TR" | "en-US") {
+            return Err(AppError::Validation(format!(
+                "Unsupported language: '{}'. Allowed: tr-TR, en-US.",
+                input.language
+            )));
+        }
+        let original = input.original.trim();
+        let suggested = input.suggested.trim();
+        if original.is_empty() || original.chars().count() > 4000 {
+            return Err(AppError::Validation(
+                "Original span must be between 1 and 4000 characters.".to_string(),
+            ));
+        }
+        if suggested.is_empty() || suggested.chars().count() > 4000 {
+            return Err(AppError::Validation(
+                "Suggested replacement must be between 1 and 4000 characters.".to_string(),
+            ));
+        }
+        if let Some(src) = &input.source_text {
+            if src.len() > 250_000 {
+                return Err(AppError::Validation(
+                    "Source text exceeds 250,000 byte limit.".to_string(),
+                ));
+            }
+        }
+        let job_id = input
+            .job_id
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| format!("guard-{}", Uuid::new_v4()));
+
+        self.run_serialized_worker_job(
+            job_id,
+            "verify_integrity",
+            "Running Scientific Integrity Guard (Invariants + MiniLM)...",
+            "Scientific integrity check complete.",
+            json!({
+                "original": original,
+                "suggested": suggested,
+                "source_text": input.source_text,
+                "language": input.language,
+                "use_minilm": input.use_minilm.unwrap_or(true),
+            }),
+            90,
+            on_event,
+        )
+        .await
+    }
+
     #[allow(clippy::too_many_arguments)]
     async fn run_serialized_worker_job(
         &self,
@@ -953,6 +1017,21 @@ mod tests {
                         sentence: "Örnek cümle.".to_string(),
                         language: "tr-TR".to_string(),
                         profile: Some("article".to_string()),
+                        job_id: None,
+                    },
+                    None
+                )
+                .await
+                .is_err());
+
+            assert!(svc
+                .verify_scientific_integrity(
+                    VerifyIntegrityInput {
+                        original: "   ".to_string(),
+                        suggested: "Öneri".to_string(),
+                        source_text: None,
+                        language: "tr-TR".to_string(),
+                        use_minilm: Some(true),
                         job_id: None,
                     },
                     None

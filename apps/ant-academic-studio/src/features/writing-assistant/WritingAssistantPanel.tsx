@@ -4,7 +4,9 @@ import {
   Check,
   Eye,
   EyeOff,
+  Lock,
   RotateCcw,
+  ShieldCheck,
   Sparkles,
   Square,
   Trash2,
@@ -381,15 +383,55 @@ export function WritingAssistantPanel({
                   )}
 
                   {/* Card Actions: Apply / Dismiss / Ignore / Add to Dictionary */}
+                  {item.integrity && (
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                      <Badge
+                        variant={
+                          item.integrity.status === "blocked"
+                            ? "danger"
+                            : item.integrity.status === "warn"
+                              ? "mixed"
+                              : "brand"
+                        }
+                        icon={
+                          item.integrity.status === "blocked" ? (
+                            <Lock size={10} />
+                          ) : (
+                            <ShieldCheck size={10} />
+                          )
+                        }
+                      >
+                        {item.integrity.status === "blocked"
+                          ? t.integrityGuard.statusBlocked
+                          : item.integrity.status === "warn"
+                            ? t.integrityGuard.statusWarn
+                            : t.integrityGuard.statusPass}
+                      </Badge>
+                      {item.integrity.minilm_used && item.integrity.semantic_similarity != null && (
+                        <span className="tabular-nums" style={{ color: "var(--text-secondary)" }}>
+                          MiniLM: {item.integrity.semantic_similarity.toFixed(2)}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   <div className="flex flex-wrap items-center gap-1 pt-0.5">
                     {item.suggestedText !== null && (
                       <Button
                         size="sm"
                         variant="primary"
+                        disabled={item.integrity?.status === "blocked"}
+                        title={
+                          item.integrity?.status === "blocked" ? w.blockedApplyTooltip : undefined
+                        }
                         onClick={() => onApplySuggestion(item)}
                         className="px-2 text-[11px]"
                       >
-                        <Check size={11} aria-hidden="true" />
+                        {item.integrity?.status === "blocked" ? (
+                          <Lock size={11} aria-hidden="true" />
+                        ) : (
+                          <Check size={11} aria-hidden="true" />
+                        )}
                         {w.applyAction}
                       </Button>
                     )}
@@ -495,6 +537,14 @@ export function WritingAssistantPanel({
                     {w.llmPhantomRejectedNote}{" "}
                     <strong className="tabular-nums">
                       {llmReviewResult.rejected_phantom_count}
+                    </strong>
+                  </p>
+                )}
+                {(llmReviewResult.blocked_integrity_count ?? 0) > 0 && (
+                  <p className="m-0" style={{ color: "var(--error-text)" }}>
+                    {w.blockedIntegrityCountNote}{" "}
+                    <strong className="tabular-nums">
+                      {llmReviewResult.blocked_integrity_count}
                     </strong>
                   </p>
                 )}

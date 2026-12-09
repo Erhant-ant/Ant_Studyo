@@ -1,5 +1,6 @@
 import { toTurkishLower, toTurkishUpper } from "../../core/turkishLocale";
-import type { AppLocale, DocumentProfile } from "../../lib/ipc/schemas";
+import type { AppLocale, DocumentProfile, IntegrityCheckResult } from "../../lib/ipc/schemas";
+import { evaluateIntegrityDeterministicClient } from "../integrity-guard/deterministicIntegrityGuard";
 
 export type WritingCategory =
   | "spelling_mechanics"
@@ -23,6 +24,7 @@ export interface WritingSuggestion {
   endChar: number;
   explanation: string;
   validationWarning: string | null;
+  integrity?: IntegrityCheckResult | undefined;
   canAddToDictionary: boolean;
   dictionaryTerm?: string | undefined;
 }
@@ -698,20 +700,38 @@ export function analyzeWritingDeterministic(
     if (seenKeys.has(dedupKey)) return;
     seenKeys.add(dedupKey);
 
+    const integrity =
+      draft.suggestedText !== null
+        ? evaluateIntegrityDeterministicClient({
+            original: draft.originalText,
+            suggested: draft.suggestedText,
+            language: docLanguage,
+            uiLocale,
+            sourceText: text,
+          })
+        : undefined;
+
+    const mergedWarning =
+      draft.validationWarning ??
+      (integrity && integrity.violations.length > 0
+        ? integrity.violations.map((v) => v.message).join(" ")
+        : null);
+
     suggestions.push({
       id: `det-${draft.ruleCode}-${draft.startChar}-${draft.endChar}`,
       source: "deterministic",
       ruleCode: draft.ruleCode,
       spanHash,
       category: draft.category,
-      severity: draft.severity,
+      severity: integrity?.status === "blocked" ? "error" : draft.severity,
       title: draft.title,
       originalText: draft.originalText,
       suggestedText: draft.suggestedText,
       startChar: draft.startChar,
       endChar: draft.endChar,
       explanation: draft.explanation,
-      validationWarning: draft.validationWarning,
+      validationWarning: mergedWarning,
+      integrity,
       canAddToDictionary: draft.canAddToDictionary,
       dictionaryTerm: draft.dictionaryTerm,
     });

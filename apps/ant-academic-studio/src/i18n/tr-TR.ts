@@ -2,7 +2,7 @@ import type { TranslationCatalog } from "./types";
 
 export const trTR: TranslationCatalog = {
   appTagline: "Yerel Akademik Yazım ve Analiz Stüdyosu",
-  phaseBadge: "Aşama 7 — Akademik Düzenleme",
+  phaseBadge: "Aşama 8 — Bilimsel Bütünlük",
   skipToMain: "Ana editöre geç",
   closeLabel: "Kapat",
   languageSwitchLabel: "Arayüz dili",
@@ -126,6 +126,7 @@ export const trTR: TranslationCatalog = {
       openWritingAssistant: "Dil ve Anlatım Denetimini Aç",
       toggleWritingHighlights: "Yazım ve Anlatım Alt Çizgilerini Aç / Kapat",
       runLocalAcademicReview: "Yerel Qwen3.5 Akademik İnceleme Çalıştır",
+      openIntegrityGuard: "Bilimsel Bütünlük Korumasını Aç",
     },
   },
   settings: {
@@ -151,6 +152,7 @@ export const trTR: TranslationCatalog = {
     resizeHandleLabel: "Sağ panel genişliğini yeniden boyutlandır",
     tabs: {
       writing: "Dil & Anlatım",
+      integrity: "Bütünlük",
       ai: "AI Tespiti",
       stats: "İstatistik",
       history: "Geçmiş",
@@ -447,6 +449,50 @@ export const trTR: TranslationCatalog = {
     ignoredEmpty: "Bu belgede yok sayılmış kural yok.",
     removeEntryLabel: "Kaldır",
     restoreRuleLabel: "Geri Aç",
+    blockedApplyTooltip:
+      "Scientific Integrity Guard tarafından engellendi: sayı, atıf, olumsuzluk, nedensellik veya anlam bütünlüğünü bozabilir.",
+    blockedIntegrityCountNote: "Bilimsel bütünlük ihlali nedeniyle engellenen LLM önerisi:",
+  },
+  integrityGuard: {
+    heading: "Bilimsel Bütünlük Koruması",
+    statusPass: "Doğrulandı",
+    statusWarn: "İnceleme Gerekli",
+    statusBlocked: "Engellendi",
+    entitiesHeading: "Belgede Korunan Bilimsel Öğeler",
+    entitiesSubtitle:
+      "Canlı metinde değişmez olarak izlenen sayı, istatistik, atıf ve iddia yapıları",
+    entityNumbers: "Sayı / Yüzde",
+    entityStats: "İstatistik / n",
+    entityCitations: "Atıf / Yazar",
+    entityDoisUrls: "DOI / URL",
+    entityNegations: "Olumsuzluk",
+    entityCorrelations: "İlişki / Korelasyon",
+    auditHeading: "Öneri Bütünlük Denetimi",
+    auditSummaryPass: "Güvenli",
+    auditSummaryWarn: "Uyarılı",
+    auditSummaryBlocked: "Engellenen",
+    auditSummaryPhantom: "Hayalet Reddi",
+    auditCleanTitle: "Engellenen veya riskli öneri yok",
+    auditCleanDesc:
+      "Sayı, istatistik, atıf, DOI, olumsuzluk, nedensellik veya MiniLM anlamsal sapma ihlali tespit edilen tüm öneriler burada şeffaf biçimde listelenir.",
+    blockedBadgeNote:
+      "Bu önerinin belgeye uygulanması Scientific Integrity Guard tarafından kilitlenmiştir.",
+    minilmSimilarityLabel: "MiniLM Benzerlik",
+    minilmNotStandaloneNote:
+      "MiniLM anlamsal benzerlik tek başına kesin anlam doğrulayıcısı değildir; olumsuzluk ve sayı değişimleri önce deterministik değişmez kilidiyle yakalanır.",
+    minilmDesktopOnlyNote:
+      "Tarayıcı önizlemesinde yalnızca deterministik değişmez kilidi çalışır; çevrim dışı MiniLM-L12-v2 anlamsal benzerlik skoru Tauri 2 masaüstü uygulamasında hesaplanır.",
+    verifierHeading: "Düzenleme Önizleme Denetleyicisi",
+    verifierOriginalLabel: "Orijinal cümle veya pasaj",
+    verifierOriginalPlaceholder:
+      "Örn: İki değişken arasında anlamlı bir ilişki bulunmaktadır (r = 0,42; p < 0,05).",
+    verifierSuggestedLabel: "Önerilen değişiklik",
+    verifierSuggestedPlaceholder: "Örn: Birinci değişken ikinci değişkeni etkilemektedir.",
+    verifierButton: "Bütünlüğü Doğrula",
+    verifierUseSelection: "Seçimi Al",
+    antiEvasionNotice:
+      "Anti-evasion politikası: AI dedektörünü atlatmaya yönelik humanizer veya otomatik yeniden yazım döngüsü devre dışıdır.",
+    blockedApplyToast: "Engellenen öneri bilimsel bütünlük kuralı nedeniyle uygulanmadı.",
   },
   metrics: {
     words: "Kelime",

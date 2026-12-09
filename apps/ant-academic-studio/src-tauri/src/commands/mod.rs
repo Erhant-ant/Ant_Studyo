@@ -6,7 +6,7 @@ use crate::db::{
 use crate::error::SerializableError;
 use crate::queue::{
     AcademicReviewInput, AiDetectionInput, AiJobEvent, AiProbeInput, AiProbeResult,
-    AiRuntimeStatus, AiUnloadResult, WordSynonymsInput,
+    AiRuntimeStatus, AiUnloadResult, VerifyIntegrityInput, WordSynonymsInput,
 };
 use crate::security::validate_loopback_ollama_url;
 use crate::text::{analyze_metrics, TextMetrics};
@@ -47,7 +47,7 @@ pub fn get_app_diagnostics(state: State<'_, AppState>) -> Result<AppDiagnostics,
     Ok(AppDiagnostics {
         app_name: "Ant Academic Studio".to_string(),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
-        phase: "Phase 7 — Academic Editing".to_string(),
+        phase: "Phase 8 — Scientific Integrity Guard".to_string(),
         runtime: "tauri-desktop".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
@@ -312,4 +312,19 @@ pub async fn run_word_synonyms(
         let _ = app.emit("ai://job-event", ev);
     });
     Ok(state.ai.run_word_synonyms(input, Some(sink)).await?)
+}
+
+#[tauri::command]
+pub async fn verify_scientific_integrity(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: VerifyIntegrityInput,
+) -> Result<Value, SerializableError> {
+    let sink: Arc<dyn Fn(AiJobEvent) + Send + Sync> = Arc::new(move |ev| {
+        let _ = app.emit("ai://job-event", ev);
+    });
+    Ok(state
+        .ai
+        .verify_scientific_integrity(input, Some(sink))
+        .await?)
 }

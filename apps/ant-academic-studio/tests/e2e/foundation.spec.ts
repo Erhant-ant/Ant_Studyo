@@ -14,8 +14,9 @@ test("Phase 4 Local AI Engine UI + Phase 3 Tiptap academic editor render cleanly
   await page.goto("/");
 
   await expect(page.getByRole("heading", { level: 1, name: "Ant Academic Studio" })).toBeVisible();
-  await expect(page.getByText("Aşama 7 — Akademik Düzenleme")).toBeVisible();
+  await expect(page.getByText("Aşama 8 — Bilimsel Bütünlük")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Dil & Anlatım", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Bütünlük", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "AI Tespiti", exact: true })).toBeVisible();
   await expect(
     page.getByRole("toolbar", { name: "Akademik biçimlendirme araç çubuğu" }),
@@ -96,6 +97,18 @@ test("Phase 4 Local AI Engine UI + Phase 3 Tiptap academic editor render cleanly
   await expect(page.getByText("Öneri uygulandı:")).toBeVisible();
   await page.getByRole("button", { name: "Geri Al", exact: true }).last().click();
   await expect(editor).toContainText("herkez fikir birliğindedir");
+
+  // Phase 8: Verify Bütünlük (Scientific Integrity Guard) tab & live causality-shift block
+  await page.getByRole("tab", { name: "Bütünlük", exact: true }).click();
+  await expect(page.getByText("Bilimsel Bütünlük Koruması")).toBeVisible();
+  await page
+    .getByLabel("Orijinal cümle veya pasaj")
+    .fill("İki değişken arasında ilişki bulunmaktadır (r = 0,42; p < 0,05).");
+  await page
+    .getByLabel("Önerilen değişiklik")
+    .fill("Birinci değişken ikinci değişkeni etkilemektedir.");
+  await page.getByRole("button", { name: "Bütünlüğü Doğrula" }).click();
+  await expect(page.getByText(/Korelasyon\/ilişki ifadesi nedensellik iddiasına/i)).toBeVisible();
 
   // Verify Command Palette & theme switching
   await page.keyboard.press("Control+k");

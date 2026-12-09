@@ -77,6 +77,10 @@ import type {
 } from "./editor/aiSignalDecorations";
 import type { WritingHighlightConfig } from "./editor/writingDecorations";
 import {
+  evaluateIntegrityDeterministicClient,
+  extractManuscriptProtectedEntities,
+} from "./features/integrity-guard/deterministicIntegrityGuard";
+import {
   analyzeWritingDeterministic,
   extractSelectionSentenceContext,
   type WritingSuggestion,
@@ -101,6 +105,7 @@ import type {
   IgnoredRuleEntry,
   PersonalDictionaryEntry,
   ThemeId,
+  VerifyIntegrityResponse,
   WordSynonymsResult,
 } from "./lib/ipc/schemas";
 
@@ -229,6 +234,10 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
     matchStart: number;
     matchEnd: number;
   } | null>(null);
+  const [integrityVerifierResult, setIntegrityVerifierResult] =
+    useState<VerifyIntegrityResponse | null>(null);
+  const [integrityVerifierRunning, setIntegrityVerifierRunning] = useState(false);
+  const [integrityVerifierError, setIntegrityVerifierError] = useState<string | null>(null);
 
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [tabs, setTabs] = useState<OpenTab[]>(() => [createBlankTab(prefs.locale)]);
@@ -586,6 +595,8 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
     setLastAppliedEdit(null);
     setWordSynonymsResult(null);
     setWordSynonymsError(null);
+    setIntegrityVerifierResult(null);
+    setIntegrityVerifierError(null);
   }, [activeTab.docId, loadAnalysisRuns, loadIgnoredRules, loadVersions]);
 
   // Phase 7: Deterministic Writing Assistant + Merged Verified Local LLM Suggestions
@@ -634,6 +645,12 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
   );
 
   const activeLlmReview = llmReviewsByTab[activeTab.tabId] ?? null;
+  const protectedEntities = useMemo(
+    () => extractManuscriptProtectedEntities(activeTab.contentText, activeTab.language),
+    [activeTab.contentText, activeTab.language],
+  );
+  const blockedLlmSuggestions = activeLlmReview?.result.blocked_suggestions ?? [];
+  const rejectedPhantomCount = activeLlmReview?.result.rejected_phantom_count ?? 0;
 
   const writingSuggestions: WritingSuggestion[] = useMemo(() => {
     const merged: WritingSuggestion[] = [...deterministicAnalysis.suggestions];
@@ -653,13 +670,28 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
         }
         if (actualStart < 0) continue;
 
+        const computedIntegrity =
+          item.integrity ??
+          evaluateIntegrityDeterministicClient({
+            original: item.original,
+            suggested: item.suggested,
+            language: activeTab.language,
+            uiLocale: prefs.locale,
+            sourceText: activeTab.contentText,
+          });
+
         merged.push({
           id: item.id,
           source: "local_llm",
           ruleCode: item.rule_code,
           spanHash: item.span_hash,
           category: "llm_academic",
-          severity: item.validation_warning ? "warning" : "info",
+          severity:
+            computedIntegrity.status === "blocked"
+              ? "error"
+              : computedIntegrity.status === "warn" || item.validation_warning
+                ? "warning"
+                : "info",
           title: item.category.replace(/_/g, " "),
           originalText: item.original,
           suggestedText: item.suggested,
@@ -667,6 +699,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
           endChar: actualStart + item.original.length,
           explanation: item.explanation,
           validationWarning: item.validation_warning,
+          integrity: computedIntegrity,
           canAddToDictionary: false,
         });
       }
@@ -677,7 +710,9 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
     activeIgnoredHashSet,
     activeLlmReview,
     activeTab.contentText,
+    activeTab.language,
     deterministicAnalysis.suggestions,
+    prefs.locale,
   ]);
 
   const writingHighlightConfig: WritingHighlightConfig = useMemo(
@@ -712,6 +747,22 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
   const handleApplyWritingSuggestion = useCallback(
     (suggestion: WritingSuggestion) => {
       if (suggestion.suggestedText === null) return;
+      // Mandatory Phase 8 Scientific Integrity Guard pre-apply lock
+      const finalCheck =
+        suggestion.integrity?.status === "blocked"
+          ? suggestion.integrity
+          : evaluateIntegrityDeterministicClient({
+              original: suggestion.originalText,
+              suggested: suggestion.suggestedText,
+              language: activeTab.language,
+              uiLocale: prefs.locale,
+              sourceText: activeTab.contentText,
+            });
+      if (finalCheck.status === "blocked") {
+        setLiveStatus(t.integrityGuard.blockedApplyToast);
+        setInspectorTab("integrity");
+        return;
+      }
       const applied = editorHandleRef.current?.replacePlainRange(
         suggestion.startChar,
         suggestion.endChar,
@@ -727,7 +778,13 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
         setLiveStatus(t.writingAssistant.appliedStatus);
       }
     },
-    [t.writingAssistant.appliedStatus],
+    [
+      activeTab.contentText,
+      activeTab.language,
+      prefs.locale,
+      t.integrityGuard.blockedApplyToast,
+      t.writingAssistant.appliedStatus,
+    ],
   );
 
   const handleUndoLastApply = useCallback(() => {
@@ -927,6 +984,18 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
       const snap = wordSynonymsSelectionSnapshot;
       const targetWord = snap?.word ?? wordSynonymsResult?.word ?? selection.text;
       if (!targetWord) return;
+      const guard = evaluateIntegrityDeterministicClient({
+        original: targetWord,
+        suggested: replacement,
+        language: activeTab.language,
+        uiLocale: prefs.locale,
+        sourceText: activeTab.contentText,
+      });
+      if (guard.status === "blocked") {
+        setLiveStatus(t.integrityGuard.blockedApplyToast);
+        setInspectorTab("integrity");
+        return;
+      }
       let ok = false;
       if (snap && snap.to > snap.from) {
         ok = Boolean(
@@ -950,11 +1019,50 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
       }
     },
     [
+      activeTab.contentText,
+      activeTab.language,
+      prefs.locale,
       selection.text,
+      t.integrityGuard.blockedApplyToast,
       t.writingAssistant.appliedStatus,
       wordSynonymsResult?.word,
       wordSynonymsSelectionSnapshot,
     ],
+  );
+
+  const handleVerifyCandidateEdit = useCallback(
+    async (original: string, suggested: string) => {
+      const jobId = `guard-${Date.now()}`;
+      activeAiJobIdRef.current = jobId;
+      setIntegrityVerifierRunning(true);
+      setIntegrityVerifierError(null);
+      setAiJobEvent({
+        jobId,
+        state: "queued",
+        message: t.integrityGuard.heading,
+        percent: 15,
+      });
+      try {
+        const res = await client.verifyScientificIntegrity({
+          original,
+          suggested,
+          language: activeTab.language,
+          useMinilm: client.isDesktopRuntime(),
+          jobId,
+        });
+        setIntegrityVerifierResult(res);
+        if (client.isDesktopRuntime()) {
+          const updatedAi = await client.getAiRuntimeStatus(false);
+          setAiStatus(updatedAi);
+        }
+      } catch (err) {
+        setIntegrityVerifierError(err instanceof Error ? err.message : String(err));
+      } finally {
+        activeAiJobIdRef.current = null;
+        setIntegrityVerifierRunning(false);
+      }
+    },
+    [activeTab.language, client, t.integrityGuard.heading],
   );
 
   const openNewTab = useCallback(() => {
@@ -1378,6 +1486,16 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
         label: t.commandPalette.commands.toggleWritingHighlights,
         keywords: "underline yazım alt çizgi grammar aç kapat",
         onSelect: () => setWritingUnderlinesEnabled((prev) => !prev),
+      },
+      {
+        id: "open-integrity-guard",
+        label: t.commandPalette.commands.openIntegrityGuard,
+        keywords: "integrity bütünlük bilimsel minilm koruma",
+        onSelect: () => {
+          setInspectorTab("integrity");
+          setFocusMode(false);
+          updatePrefs((p) => (p.rightCollapsed ? { ...p, rightCollapsed: false } : p));
+        },
       },
       {
         id: "run-llm-academic-review",
@@ -2185,7 +2303,13 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                 onRefreshDiagnostics={() => void loadWorkspace(searchQuery)}
                 isDesktopRuntime={client.isDesktopRuntime()}
                 aiStatus={aiStatus}
-                aiBusy={aiBusy || aiDetectionRunning || llmReviewRunning || wordSynonymsRunning}
+                aiBusy={
+                  aiBusy ||
+                  aiDetectionRunning ||
+                  llmReviewRunning ||
+                  wordSynonymsRunning ||
+                  integrityVerifierRunning
+                }
                 aiJobEvent={aiJobEvent}
                 aiError={aiError}
                 lastProbe={lastProbe}
@@ -2239,6 +2363,13 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                 onRunLlmAcademicReview={() => void handleRunLlmAcademicReview()}
                 onRunWordSynonyms={() => void handleRunWordSynonyms()}
                 onApplyWordRecommendation={handleApplyWordRecommendation}
+                protectedEntities={protectedEntities}
+                blockedLlmSuggestions={blockedLlmSuggestions}
+                rejectedPhantomCount={rejectedPhantomCount}
+                integrityVerifierResult={integrityVerifierResult}
+                integrityVerifierRunning={integrityVerifierRunning}
+                integrityVerifierError={integrityVerifierError}
+                onVerifyCandidateEdit={(orig, sugg) => void handleVerifyCandidateEdit(orig, sugg)}
                 theme={prefs.theme}
                 onThemeChange={(nextTheme) => updatePrefs((p) => ({ ...p, theme: nextTheme }))}
                 t={t}

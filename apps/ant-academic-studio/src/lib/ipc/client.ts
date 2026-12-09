@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { BRAND } from "../../config/brand";
 import { computeTextMetrics } from "../../core/textMetrics";
 import { normalizeTurkishForSearch } from "../../core/turkishLocale";
+import { evaluateIntegrityDeterministicClient } from "../../features/integrity-guard/deterministicIntegrityGuard";
 import {
   type AcademicReviewInput,
   AcademicReviewInputSchema,
@@ -52,6 +53,10 @@ import {
   TextMetricsSchema,
   type UpdateDocumentInput,
   UpdateDocumentInputSchema,
+  type VerifyIntegrityInput,
+  VerifyIntegrityInputSchema,
+  type VerifyIntegrityResponse,
+  VerifyIntegrityResponseSchema,
   type WordSynonymsInput,
   WordSynonymsInputSchema,
   type WordSynonymsResult,
@@ -85,6 +90,7 @@ export interface WorkspaceClient {
   removeIgnoredRule(id: string): Promise<boolean>;
   runAcademicReview(input: AcademicReviewInput): Promise<AcademicReviewResult>;
   runWordSynonyms(input: WordSynonymsInput): Promise<WordSynonymsResult>;
+  verifyScientificIntegrity(input: VerifyIntegrityInput): Promise<VerifyIntegrityResponse>;
   cancelAiJob(jobId?: string): Promise<boolean>;
   unloadAiModels(includeOllama?: boolean): Promise<AiUnloadResult>;
   onAiJobEvent(listener: (event: AiJobEvent) => void): Promise<() => void>;
@@ -240,6 +246,12 @@ class TauriWorkspaceClient implements WorkspaceClient {
     return WordSynonymsResultSchema.parse(raw);
   }
 
+  async verifyScientificIntegrity(input: VerifyIntegrityInput): Promise<VerifyIntegrityResponse> {
+    const validated = VerifyIntegrityInputSchema.parse(input);
+    const raw = await invoke<unknown>("verify_scientific_integrity", { input: validated });
+    return VerifyIntegrityResponseSchema.parse(raw);
+  }
+
   async cancelAiJob(jobId?: string): Promise<boolean> {
     const raw = await invoke<unknown>("cancel_ai_job", { jobId: jobId ?? null });
     return Boolean(raw);
@@ -276,7 +288,7 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
     return AppDiagnosticsSchema.parse({
       appName: BRAND.name,
       appVersion: BRAND.version,
-      phase: "Phase 7 — Academic Editing",
+      phase: "Phase 8 — Scientific Integrity Guard",
       runtime: "browser-preview",
       platform: "web",
       arch: "browser",
@@ -542,6 +554,31 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
     throw new Error(
       "Local Qwen3.5 contextual word recommender requires the native Tauri desktop runtime (zero mock synonyms).",
     );
+  }
+
+  async verifyScientificIntegrity(input: VerifyIntegrityInput): Promise<VerifyIntegrityResponse> {
+    const validated = VerifyIntegrityInputSchema.parse(input);
+    const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const det = evaluateIntegrityDeterministicClient({
+      original: validated.original,
+      suggested: validated.suggested,
+      language: validated.language,
+      sourceText: validated.sourceText ?? null,
+    });
+    const elapsed = Math.max(
+      0,
+      Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0),
+    );
+    return VerifyIntegrityResponseSchema.parse({
+      engine: "ant-scientific-integrity-guard-deterministic-preview",
+      language: validated.language,
+      original: validated.original,
+      suggested: validated.suggested,
+      duration_ms: elapsed,
+      minilm_duration_ms: null,
+      ram_rss_mb: 0,
+      ...det,
+    });
   }
 
   async cancelAiJob(_jobId?: string): Promise<boolean> {

@@ -123,6 +123,7 @@ export interface TranslationCatalog {
       openWritingAssistant: string;
       toggleWritingHighlights: string;
       runLocalAcademicReview: string;
+      openIntegrityGuard: string;
     };
   };
   settings: {
@@ -147,6 +148,7 @@ export interface TranslationCatalog {
     resizeHandleLabel: string;
     tabs: {
       writing: string;
+      integrity: string;
       ai: string;
       stats: string;
       history: string;
@@ -410,6 +412,42 @@ export interface TranslationCatalog {
     ignoredEmpty: string;
     removeEntryLabel: string;
     restoreRuleLabel: string;
+    blockedApplyTooltip: string;
+    blockedIntegrityCountNote: string;
+  };
+  integrityGuard: {
+    heading: string;
+    statusPass: string;
+    statusWarn: string;
+    statusBlocked: string;
+    entitiesHeading: string;
+    entitiesSubtitle: string;
+    entityNumbers: string;
+    entityStats: string;
+    entityCitations: string;
+    entityDoisUrls: string;
+    entityNegations: string;
+    entityCorrelations: string;
+    auditHeading: string;
+    auditSummaryPass: string;
+    auditSummaryWarn: string;
+    auditSummaryBlocked: string;
+    auditSummaryPhantom: string;
+    auditCleanTitle: string;
+    auditCleanDesc: string;
+    blockedBadgeNote: string;
+    minilmSimilarityLabel: string;
+    minilmNotStandaloneNote: string;
+    minilmDesktopOnlyNote: string;
+    verifierHeading: string;
+    verifierOriginalLabel: string;
+    verifierOriginalPlaceholder: string;
+    verifierSuggestedLabel: string;
+    verifierSuggestedPlaceholder: string;
+    verifierButton: string;
+    verifierUseSelection: string;
+    antiEvasionNotice: string;
+    blockedApplyToast: string;
   };
   metrics: {
     words: string;

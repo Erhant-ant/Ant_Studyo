@@ -48,6 +48,7 @@ class WorkerRequest(BaseModel):
         "detect_ai",
         "academic_review",
         "word_synonyms",
+        "verify_integrity",
         "ollama_generate",
         "cancel",
         "shutdown",
@@ -140,3 +141,13 @@ class WordSynonymsPayload(BaseModel):
     profile: Literal["article", "thesis", "proposal"] = "article"
     model: str = Field(default="qwen3.5:4b", min_length=1, max_length=128)
     endpoint: str = Field(default="http://127.0.0.1:11434")
+
+
+class VerifyIntegrityPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    original: str = Field(min_length=1, max_length=4000)
+    suggested: str = Field(min_length=1, max_length=4000)
+    source_text: str | None = Field(default=None, max_length=250_000)
+    language: Literal["tr-TR", "en-US"] = "tr-TR"
+    use_minilm: bool = True

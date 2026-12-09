@@ -1,7 +1,7 @@
 # Bilinen Sorunlar, Ortam Eksikleri ve Açık Riskler (`KNOWN_ISSUES.md`)
 
 **Proje:** Ant Academic Studio (`apps/ant-academic-studio`)  
-**Son Güncelleme:** 2026-12-09 (Aşama 7)  
+**Son Güncelleme:** 2026-12-09 (Aşama 8)  
 
 Bu dosya, gizlenmeden kayıt altına alınan tüm teknik eksikleri, ortam bulgularını ve kullanıcı onayı gerektiren karar noktalarını listeler.
 
@@ -29,6 +29,6 @@ Bu dosya, gizlenmeden kayıt altına alınan tüm teknik eksikleri, ortam bulgul
 | **KI-05** | **`ertoluk/ai-metin-dedektor` haber/ansiklopedi metinleriyle eğitilmiştir ve `< 60` kelimede güvenilmezdir.** | **Yüksek** | Aşama 5 gerçek testinde 156 kelimelik Türkçe akademik metinde `0,9965 AI` alan kayması doğrulandı; `< 60` kelime kapısı, uyuşmazlık → `Uncertain` kuralı ve zorunlu `xlmr_domain_shift` uyarısı etkinleştirildi. |
 | **KI-06** | **Önceki ön testte `BERTurk` (%0,88) vs `XLM-R` (%99,47) aşırı uyuşmazlığı görüldü.** | **Yüksek** | İki modelin ham skorları asla ortalanmaz; uyuşmazlık eşiği aşıldığında sonuç `Uncertain` olarak işaretlenir ve modeller ayrı raporlanır. |
 | **KI-07** | **Mevcut dedektörler ikili sınıflandırıcıdır (`HUMAN` vs `AI`).** | **Orta** | Doğrulanmış üç sınıflı model veya Aşama 11'de kanıtlanmış bölüm-birleştirme kalibrasyonu olmadan sahte `Mixed %` olasılığı üretilmez. |
-| **KI-08** | **`qwen3.5:4b` bilimsel anlam kayması ve hayali yazım hatası üretebilmektedir.** | **Yüksek** | Aşama 7'de birebir alt-dize doğrulama kapısı (`verify_academic_suggestions`) ve ön bütünlük uyarısı eklendi; Aşama 8'de tam çok katmanlı `Scientific Integrity Guard` + `MiniLM` anlamsal koruma katmanı eklenecektir. |
+| **KI-08** | **`qwen3.5:4b` bilimsel anlam kayması ve hayali yazım hatası üretebilmektedir.** | **Azaltıldı (Aşama 8)** | Çok katmanlı **Scientific Integrity Guard** (birebir alt-dize + 10 deterministik bilimsel değişmez kilidi + tek-toplu çevrim dışı `MiniLM-L12-v2` anlamsal koruma + uygulama kilidi + `Bütünlük` denetim sekmesi) etkinleştirildi; LLM önerileri asla korumasız uygulanmaz. |
 | **KI-09** | **Ekşi Sözlük (`eksisozluk.com`) doğrudan erişimde anti-bot/Cloudflare koruması altındadır.** | **Düşük** | Anti-bot mekanizmaları asla aşılmaz; kaynak sicilinde (`docs/research/source-register.md`) kısmi erişim açıkça belirtilmiştir. |
 | **KI-10** | **Sistemde Java Runtime (`java`) kurulu değildir.** | **Bilgi** | LanguageTool ve Java Zemberek reddedildiği için engel oluşturmaz (ADR-0004). |

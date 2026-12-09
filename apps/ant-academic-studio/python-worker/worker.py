@@ -35,6 +35,7 @@ from adapters.ollama_adapter import (  # noqa: E402
 )
 from memory_manager import ModelMemoryManager  # noqa: E402
 from pipeline.detector import run_ai_detection_pipeline  # noqa: E402
+from pipeline.integrity_guard import run_verify_integrity_pipeline  # noqa: E402
 from pipeline.writing_assistant import (  # noqa: E402
     run_academic_review_pipeline,
     run_word_synonyms_pipeline,
@@ -45,6 +46,7 @@ from protocol import (  # noqa: E402
     HfModelKey,
     OllamaGeneratePayload,
     PerformanceProfile,
+    VerifyIntegrityPayload,
     WordSynonymsPayload,
     WorkerEvent,
     WorkerHealth,
@@ -367,6 +369,19 @@ class NdjsonWorkerServer:
                 memory=self.memory,
                 endpoint=payload.endpoint,
                 model=payload.model,
+                cancel_event=cancel_event,
+                on_progress=on_progress,
+            )
+
+        if action == "verify_integrity":
+            payload = VerifyIntegrityPayload.model_validate(req.payload)
+            return run_verify_integrity_pipeline(
+                original=payload.original,
+                suggested=payload.suggested,
+                language=payload.language,
+                memory=self.memory,
+                source_text=payload.source_text,
+                use_minilm=payload.use_minilm,
                 cancel_event=cancel_event,
                 on_progress=on_progress,
             )

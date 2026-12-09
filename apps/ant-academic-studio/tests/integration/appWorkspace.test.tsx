@@ -423,7 +423,9 @@ describe("App Phase 3 Academic Editor & Multi-Tab Integration", () => {
           validation_warning: null,
         },
       ],
+      blocked_suggestions: [],
       rejected_phantom_count: 1,
+      blocked_integrity_count: 0,
       duration_ms: 820,
       tokens_per_sec: 12.4,
       ram_rss_mb: 120.5,
@@ -482,5 +484,111 @@ describe("App Phase 3 Academic Editor & Multi-Tab Integration", () => {
     await user.click(screen.getByRole("button", { name: "Qwen3.5 ile İncele" }));
     expect(await screen.findByText("bulgulara ulaşmıştır")).toBeInTheDocument();
     expect(screen.getByText(/hayalet öneri sayısı elendi/i)).toBeInTheDocument();
+  }, 15_000);
+
+  it("enforces Scientific Integrity Guard in Bütünlük tab, audits blocked LLM edits, and runs candidate verifier", async () => {
+    const user = userEvent.setup();
+    const desktopClient = new BrowserPreviewWorkspaceClient();
+    desktopClient.isDesktopRuntime = () => true;
+
+    const manuscript =
+      "Yılmaz ve Kaya (2024) çalışmasında iki değişken arasında anlamlı bir ilişki bulunmuştur (r = 0,42; p < 0,05; n = 240).";
+    await desktopClient.createDocument({
+      title: "Bilimsel Bütünlük Testi",
+      language: "tr-TR",
+      profile: "article",
+      contentText: manuscript,
+      contentHtml: `<p>${manuscript}</p>`,
+    });
+
+    desktopClient.runAcademicReview = async () => ({
+      engine: "ant-writing-assistant-v1",
+      model: "qwen3.5:4b",
+      language: "tr-TR",
+      profile: "article",
+      json_valid: true,
+      suggestions: [],
+      blocked_suggestions: [
+        {
+          id: "llm-clarity-0-60",
+          rule_code: "llm_clarity",
+          span_hash: "cafebabe",
+          category: "clarity",
+          original:
+            "iki değişken arasında anlamlı bir ilişki bulunmuştur (r = 0,42; p < 0,05; n = 240)",
+          suggested: "birinci değişken ikinci değişkeni etkilemektedir",
+          start_char: 33,
+          end_char: 115,
+          explanation: "Kısaltılmış öneri",
+          validation_warning:
+            "Engellendi: Korelasyon/ilişki ifadesi nedensellik iddiasına dönüştürülmüş.",
+          integrity: {
+            status: "blocked",
+            semantic_similarity: 0.71,
+            minilm_used: true,
+            semantic_not_standalone_proof: true,
+            violations: [
+              {
+                code: "causality_shift",
+                severity: "block",
+                message: "Korelasyon/ilişki ifadesi nedensellik iddiasına dönüştürülmüş.",
+                detail: null,
+              },
+            ],
+            preserved_entities: {
+              numbers_count: 3,
+              statistics_count: 3,
+              citations_count: 0,
+              dois_urls_count: 0,
+              scientific_terms_count: 0,
+            },
+          },
+        },
+      ],
+      rejected_phantom_count: 0,
+      blocked_integrity_count: 1,
+      duration_ms: 910,
+      minilm_duration_ms: 52,
+      tokens_per_sec: 12.1,
+      ram_rss_mb: 142.3,
+    });
+
+    render(<App client={desktopClient} />);
+
+    // Open saved document
+    const docBtn = await screen.findByRole("button", { name: /^Bilimsel Bütünlük Testi/i });
+    await user.click(docBtn);
+
+    // Run local LLM review -> blocked integrity count appears transparently
+    await user.click(screen.getByRole("button", { name: "Qwen3.5 ile İncele" }));
+    expect(
+      await screen.findByText(/Bilimsel bütünlük ihlali nedeniyle engellenen LLM önerisi/i),
+    ).toBeInTheDocument();
+
+    // Switch to Bütünlük tab -> inspect blocked audit card + MiniLM score + protected entity counts
+    await user.click(screen.getByRole("tab", { name: "Bütünlük" }));
+    expect(await screen.findByText("Bilimsel Bütünlük Koruması")).toBeInTheDocument();
+    expect(screen.getByText(/MiniLM Benzerlik: 0\.71/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Bu önerinin belgeye uygulanması Scientific Integrity Guard tarafından kilitlenmiştir/i,
+      ),
+    ).toBeInTheDocument();
+
+    // Run Interactive Candidate Verifier on causality shift
+    await user.type(
+      screen.getByLabelText("Orijinal cümle veya pasaj"),
+      "İki değişken arasında ilişki bulunmaktadır.",
+    );
+    await user.type(
+      screen.getByLabelText("Önerilen değişiklik"),
+      "Birinci değişken ikinci değişkeni etkilemektedir.",
+    );
+    await user.click(screen.getByRole("button", { name: "Bütünlüğü Doğrula" }));
+    expect(
+      await screen.findByText(
+        /MiniLM anlamsal benzerlik tek başına kesin anlam doğrulayıcısı değildir/i,
+      ),
+    ).toBeInTheDocument();
   }, 15_000);
 });

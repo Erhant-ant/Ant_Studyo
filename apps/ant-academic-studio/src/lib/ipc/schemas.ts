@@ -376,6 +376,57 @@ export const AcademicReviewInputSchema = z.object({
 });
 export type AcademicReviewInput = z.input<typeof AcademicReviewInputSchema>;
 
+export const IntegrityStatusSchema = z.enum(["pass", "warn", "blocked"]);
+export type IntegrityStatus = z.infer<typeof IntegrityStatusSchema>;
+
+export const IntegrityViolationSchema = z.object({
+  code: z.string(),
+  severity: z.enum(["block", "warn"]),
+  message: z.string(),
+  detail: z.string().nullable().optional(),
+});
+export type IntegrityViolation = z.infer<typeof IntegrityViolationSchema>;
+
+export const PreservedEntitiesSummarySchema = z.object({
+  numbers_count: z.number().int().nonnegative(),
+  statistics_count: z.number().int().nonnegative(),
+  citations_count: z.number().int().nonnegative(),
+  dois_urls_count: z.number().int().nonnegative(),
+  scientific_terms_count: z.number().int().nonnegative(),
+});
+export type PreservedEntitiesSummary = z.infer<typeof PreservedEntitiesSummarySchema>;
+
+export const IntegrityCheckResultSchema = z.object({
+  status: IntegrityStatusSchema,
+  semantic_similarity: z.number().min(-1).max(1).nullable(),
+  minilm_used: z.boolean(),
+  semantic_not_standalone_proof: z.boolean(),
+  violations: z.array(IntegrityViolationSchema),
+  preserved_entities: PreservedEntitiesSummarySchema,
+});
+export type IntegrityCheckResult = z.infer<typeof IntegrityCheckResultSchema>;
+
+export const VerifyIntegrityInputSchema = z.object({
+  original: z.string().trim().min(1).max(4000),
+  suggested: z.string().trim().min(1).max(4000),
+  sourceText: z.string().max(250_000).optional(),
+  language: LocaleSchema,
+  useMinilm: z.boolean().optional(),
+  jobId: z.string().optional(),
+});
+export type VerifyIntegrityInput = z.input<typeof VerifyIntegrityInputSchema>;
+
+export const VerifyIntegrityResponseSchema = IntegrityCheckResultSchema.extend({
+  engine: z.string(),
+  language: LocaleSchema,
+  original: z.string(),
+  suggested: z.string(),
+  duration_ms: z.number().int().nonnegative(),
+  minilm_duration_ms: z.number().int().nonnegative().nullable().optional(),
+  ram_rss_mb: z.number().nonnegative(),
+});
+export type VerifyIntegrityResponse = z.infer<typeof VerifyIntegrityResponseSchema>;
+
 export const LlmAcademicSuggestionSchema = z.object({
   id: z.string(),
   rule_code: z.string(),
@@ -387,6 +438,7 @@ export const LlmAcademicSuggestionSchema = z.object({
   end_char: z.number().int().nonnegative(),
   explanation: z.string(),
   validation_warning: z.string().nullable(),
+  integrity: IntegrityCheckResultSchema.optional(),
 });
 export type LlmAcademicSuggestion = z.infer<typeof LlmAcademicSuggestionSchema>;
 
@@ -397,8 +449,11 @@ export const AcademicReviewResultSchema = z.object({
   profile: DocumentProfileSchema,
   json_valid: z.boolean(),
   suggestions: z.array(LlmAcademicSuggestionSchema),
+  blocked_suggestions: z.array(LlmAcademicSuggestionSchema).optional().default([]),
   rejected_phantom_count: z.number().int().nonnegative(),
+  blocked_integrity_count: z.number().int().nonnegative().optional().default(0),
   duration_ms: z.number().int().nonnegative(),
+  minilm_duration_ms: z.number().int().nonnegative().nullable().optional(),
   tokens_per_sec: z.number().nullable().optional(),
   ram_rss_mb: z.number().nonnegative(),
 });

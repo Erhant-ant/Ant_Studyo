@@ -32,6 +32,8 @@ import type {
   AiHighlightGranularity,
 } from "../editor/aiSignalDecorations";
 import { AiDetectorPanel } from "../features/ai-detector/AiDetectorPanel";
+import type { ManuscriptProtectedEntities } from "../features/integrity-guard/deterministicIntegrityGuard";
+import { IntegrityGuardPanel } from "../features/integrity-guard/IntegrityGuardPanel";
 import type {
   ReadabilityReport,
   WritingSuggestion,
@@ -55,13 +57,22 @@ import type {
   DocumentProfile,
   DocumentVersion,
   IgnoredRuleEntry,
+  LlmAcademicSuggestion,
   PersonalDictionaryEntry,
   TextMetrics,
   ThemeId,
+  VerifyIntegrityResponse,
   WordSynonymsResult,
 } from "../lib/ipc/schemas";
 
-export type InspectorTabId = "writing" | "ai" | "stats" | "history" | "system" | "design";
+export type InspectorTabId =
+  | "writing"
+  | "integrity"
+  | "ai"
+  | "stats"
+  | "history"
+  | "system"
+  | "design";
 
 export interface RightInspectorPanelProps {
   width: number;
@@ -135,6 +146,13 @@ export interface RightInspectorPanelProps {
   onRunLlmAcademicReview: () => void;
   onRunWordSynonyms: () => void;
   onApplyWordRecommendation: (replacement: string) => void;
+  protectedEntities: ManuscriptProtectedEntities;
+  blockedLlmSuggestions: LlmAcademicSuggestion[];
+  rejectedPhantomCount: number;
+  integrityVerifierResult: VerifyIntegrityResponse | null;
+  integrityVerifierRunning: boolean;
+  integrityVerifierError: string | null;
+  onVerifyCandidateEdit: (original: string, suggested: string) => void;
   theme: ThemeId;
   onThemeChange: (theme: ThemeId) => void;
   t: TranslationCatalog;
@@ -223,6 +241,13 @@ export function RightInspectorPanel({
   onRunLlmAcademicReview,
   onRunWordSynonyms,
   onApplyWordRecommendation,
+  protectedEntities,
+  blockedLlmSuggestions,
+  rejectedPhantomCount,
+  integrityVerifierResult,
+  integrityVerifierRunning,
+  integrityVerifierError,
+  onVerifyCandidateEdit,
   theme,
   onThemeChange,
   t,
@@ -249,6 +274,7 @@ export function RightInspectorPanel({
       >
         <TabsList>
           <TabsTrigger value="writing">{t.inspector.tabs.writing}</TabsTrigger>
+          <TabsTrigger value="integrity">{t.inspector.tabs.integrity}</TabsTrigger>
           <TabsTrigger value="ai">{t.inspector.tabs.ai}</TabsTrigger>
           <TabsTrigger value="stats">{t.inspector.tabs.stats}</TabsTrigger>
           <TabsTrigger value="history">{t.inspector.tabs.history}</TabsTrigger>
@@ -292,6 +318,26 @@ export function RightInspectorPanel({
             onRunLlmReview={onRunLlmAcademicReview}
             onRunWordSynonyms={onRunWordSynonyms}
             onApplyWordRecommendation={onApplyWordRecommendation}
+            onCancelAiJob={onCancelAiJob}
+            t={t}
+          />
+        </TabsContent>
+
+        {/* Phase 8 Scientific Integrity Guard Audit & Verifier Tab */}
+        <TabsContent value="integrity">
+          <IntegrityGuardPanel
+            isDesktopRuntime={isDesktopRuntime}
+            protectedEntities={protectedEntities}
+            activeSuggestions={writingSuggestions}
+            blockedLlmSuggestions={blockedLlmSuggestions}
+            rejectedPhantomCount={rejectedPhantomCount}
+            selection={selection}
+            verifierResult={integrityVerifierResult}
+            verifierRunning={integrityVerifierRunning}
+            verifierError={integrityVerifierError}
+            aiJobEvent={aiJobEvent}
+            aiBusy={aiBusy}
+            onVerifyCandidateEdit={onVerifyCandidateEdit}
             onCancelAiJob={onCancelAiJob}
             t={t}
           />

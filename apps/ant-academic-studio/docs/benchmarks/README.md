@@ -81,6 +81,12 @@ Bu klasör, Aşama 4, 5, 10 ve 11 boyunca gerçek referans donanımda gerçekle�
 - **Gerçek Localhost `qwen3.5:4b` çıkarımı:** `academic_review` (TR soğuk `99.505 ms` / `8,83 tok/sn`; EN sıcak `10.362 ms` / `13,05 tok/sn`, `0` hayalet öneri, `json_valid=true`), `word_synonyms` (TR `12,33 tok/sn` — 4 Türkçe alternatif; EN `11,23 tok/sn` — 4 İngilizce alternatif), zirve VRAM `2.583 MB` → `unload_all` sonrası `0 MB`.
 - **Gerçek Tauri 2 Debug EXE başlatma:** Pencere açılışı `1.897 ms`, boşta Rust Private RAM `4,41 MB`, açılışta başlatılan Python süreci `0`.
 
+### 3.7 Aşama 8 Scientific Integrity Guard (`MiniLM-L12-v2`) Ölçümleri (2026-12-09)
+- **Ayrıntılı rapor:** [phase-08-integrity-guard.md](phase-08-integrity-guard.md)
+- **Çevrim dışı `MiniLM-L12-v2` sıcak denetim süresi:** `12–29 ms` (güvenli yeniden ifade `0,9780 pass`, korelasyon→nedensellik `0,8062` skoruna rağmen deterministik kilitle `blocked`, sayı/`p` tahrifatı `0,7592` skoruna rağmen `blocked`, şiddetli konu sapması `0,1152 blocked`).
+- **Uçtan uca `qwen3.5:4b` → `MiniLM` + boşaltma:** `13,16 tok/sn`, `MiniLM` toplu koruma `29 ms`, `unload_all` ile `690,84 MB` RAM ve `2.582 MB → 0 MB` VRAM serbest bırakıldı.
+- **Gerçek Tauri 2 Debug EXE başlatma (`15,26 MB`):** Pencere açılışı `1.927 ms`, boşta Rust Private RAM `4,43 MB`, açılışta başlatılan Python süreci `0`.
+
 ---
 
 ## 4. Gelecek Benchmark Dosya Şeması
@@ -88,5 +94,6 @@ Bu klasör, Aşama 4, 5, 10 ve 11 boyunca gerçek referans donanımda gerçekle�
 - [phase-04-runtime-baseline.md](phase-04-runtime-baseline.md) — ✅ Aşama 4 Python worker soğuk/sıcak açılış, RAM, VRAM, canlı iptal ve boşaltma ölçümleri kaydedildi.
 - [phase-05-detector-calibration.md](phase-05-detector-calibration.md) — ✅ Aşama 5 `BERTurk (norm_v2 compat)` + `XLM-R` duyarlılık, dil yönlendirme, uzunluk kapısı ve uyuşmazlık ölçümleri kaydedildi.
 - [phase-07-writing-assistant.md](phase-07-writing-assistant.md) — ✅ Aşama 7 gerçek yerel `qwen3.5:4b` akademik inceleme, bağlamsal kelime önerici, VRAM boşaltma ve masaüstü açılış ölçümleri kaydedildi.
+- [phase-08-integrity-guard.md](phase-08-integrity-guard.md) — ✅ Aşama 8 gerçek çevrim dışı `MiniLM-L12-v2` + deterministik Scientific Integrity Guard (korelasyon→nedensellik & sayısal tuzak kanıtları dahil) ölçümleri kaydedildi.
 - `docs/benchmarks/phase-10-onnx-vs-pytorch.md` — PyTorch FP32 vs ONNX FP32/INT8 hız, RAM ve doğruluk/ECE karşılaştırması.
 - `docs/benchmarks/phase-11-scientific-validation.md` — ≥200 örneklik pilot veri seti 16 metrik raporu (belge bazlı ayrım, ESL & Türkçe FPR analizi, izinli ücretsiz rakip kıyası).

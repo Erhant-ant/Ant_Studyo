@@ -2,7 +2,7 @@ import type { TranslationCatalog } from "./types";
 
 export const enUS: TranslationCatalog = {
   appTagline: "Local Academic Writing & Analysis Studio",
-  phaseBadge: "Phase 7 — Academic Editing",
+  phaseBadge: "Phase 8 — Scientific Integrity Guard",
   skipToMain: "Skip to main editor",
   closeLabel: "Close",
   languageSwitchLabel: "Interface language",
@@ -126,6 +126,7 @@ export const enUS: TranslationCatalog = {
       openWritingAssistant: "Open Language & Style Assistant",
       toggleWritingHighlights: "Toggle Writing Suggestion Underlines",
       runLocalAcademicReview: "Run Local Qwen3.5 Academic Review",
+      openIntegrityGuard: "Open Scientific Integrity Guard",
     },
   },
   settings: {
@@ -151,6 +152,7 @@ export const enUS: TranslationCatalog = {
     resizeHandleLabel: "Resize right inspection panel width",
     tabs: {
       writing: "Writing",
+      integrity: "Integrity",
       ai: "AI Detection",
       stats: "Statistics",
       history: "History",
@@ -443,6 +445,50 @@ export const enUS: TranslationCatalog = {
     ignoredEmpty: "No rules ignored in this document.",
     removeEntryLabel: "Remove",
     restoreRuleLabel: "Restore",
+    blockedApplyTooltip:
+      "Blocked by Scientific Integrity Guard: edit may alter numbers, citations, negation, causality, or meaning.",
+    blockedIntegrityCountNote: "LLM suggestions blocked for scientific integrity violations:",
+  },
+  integrityGuard: {
+    heading: "Scientific Integrity Guard",
+    statusPass: "Verified",
+    statusWarn: "Review Needed",
+    statusBlocked: "Blocked",
+    entitiesHeading: "Protected Scientific Entities in Manuscript",
+    entitiesSubtitle:
+      "Live invariant counts tracked across numbers, statistics, citations, and claims",
+    entityNumbers: "Numbers / %",
+    entityStats: "Stats / n",
+    entityCitations: "Citations / Years",
+    entityDoisUrls: "DOIs / URLs",
+    entityNegations: "Negations",
+    entityCorrelations: "Correlations",
+    auditHeading: "Suggestion Integrity Audit",
+    auditSummaryPass: "Verified",
+    auditSummaryWarn: "Warned",
+    auditSummaryBlocked: "Blocked",
+    auditSummaryPhantom: "Phantom Dropped",
+    auditCleanTitle: "No blocked or warned suggestions",
+    auditCleanDesc:
+      "Any edit violating numeric, statistical, citation, DOI, negation, causality, or MiniLM semantic invariants is audited transparently here.",
+    blockedBadgeNote: "Applying this edit is locked by the Scientific Integrity Guard.",
+    minilmSimilarityLabel: "MiniLM Similarity",
+    minilmNotStandaloneNote:
+      "MiniLM semantic similarity is never treated as standalone proof of meaning preservation; deterministic invariant locks always execute first.",
+    minilmDesktopOnlyNote:
+      "Browser preview runs deterministic invariant locks only; offline MiniLM-L12-v2 cosine similarity runs inside the Tauri 2 desktop runtime.",
+    verifierHeading: "Candidate Edit Verifier",
+    verifierOriginalLabel: "Original sentence or span",
+    verifierOriginalPlaceholder:
+      "e.g., There is a statistically significant correlation between variables (r = 0.42, p < 0.05).",
+    verifierSuggestedLabel: "Proposed edit",
+    verifierSuggestedPlaceholder: "e.g., Variable A directly causes Variable B.",
+    verifierButton: "Verify Integrity",
+    verifierUseSelection: "Use Selection",
+    antiEvasionNotice:
+      "Anti-evasion policy: automated AI-detector bypass or humanizer rewriting loops are strictly prohibited.",
+    blockedApplyToast:
+      "Blocked suggestion was not applied due to a scientific integrity violation.",
   },
   metrics: {
     words: "Words",

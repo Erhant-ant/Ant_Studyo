@@ -11,7 +11,6 @@ Scientific integrity & anti-evasion invariants:
 
 from __future__ import annotations
 
-import re
 import threading
 import time
 from typing import Any, Literal
@@ -19,6 +18,10 @@ from typing import Any, Literal
 from adapters.base import ProgressCallback, check_cancelled
 from adapters.ollama_adapter import DEFAULT_OLLAMA_MODEL, generate_ollama_structured
 from memory_manager import ModelMemoryManager
+from pipeline.integrity_guard import (
+    evaluate_integrity_deterministic,
+    evaluate_pairs_with_integrity_guard,
+)
 from protocol import OllamaGeneratePayload
 
 LanguageCode = Literal["tr-TR", "en-US"]
@@ -86,30 +89,6 @@ WORD_SYNONYMS_SCHEMA: dict[str, Any] = {
     "required": ["context_role", "recommendations"],
 }
 
-_NUMBER_RE = re.compile(r"\b\d+(?:[.,]\d+)?%?\b")
-_CITATION_OR_DOI_RE = re.compile(
-    r"(?:\b10\.\d{4,9}/\S+|\([^()]*\b(?:19|20)\d{2}[a-z]?[^()]*\)|https?://\S+)",
-    re.IGNORECASE,
-)
-_NEGATION_TR_RE = re.compile(
-    r"\b(?:değil\w*|yok\w*|hiç\w*|olmayan\w*|bulunmamak\w*|saptanmamış\w*|etkilememek\w*)",
-    re.IGNORECASE,
-)
-_NEGATION_EN_RE = re.compile(
-    r"\b(?:not|no|never|neither|nor|without|none|cannot|did\s+not|does\s+not|do\s+not)\b",
-    re.IGNORECASE,
-)
-_CORRELATION_RE = re.compile(
-    r"\b(?:ilişki\w*|korelasyon\w*|bağlantı\w*|birliktelik\w*|"
-    r"correlation\w*|association\w*|associated|relationship\w*|linked)\b",
-    re.IGNORECASE,
-)
-_CAUSATION_RE = re.compile(
-    r"\b(?:neden\s+ol\w*|yol\s+aç\w*|etkile(?:mek|r|di|miş|yen)\w*|sebep\s+ol\w*|"
-    r"belirlemek\w*|causes?|causing|drives?|determines?|leads?\s+to|results?\s+in)\b",
-    re.IGNORECASE,
-)
-
 
 def _tr_lower(text: str) -> str:
     return text.replace("I", "ı").replace("İ", "i").lower()
@@ -130,48 +109,43 @@ def inspect_preliminary_integrity_warning(
     suggested: str,
     language: LanguageCode,
 ) -> str | None:
-    """Preliminary Phase 7 guard warning when an edit touches sensitive scientific elements."""
-    is_tr = language == "tr-TR"
-    reasons: list[str] = []
-
-    orig_nums = sorted(_NUMBER_RE.findall(original))
-    sugg_nums = sorted(_NUMBER_RE.findall(suggested))
-    if orig_nums != sugg_nums:
-        reasons.append(
-            "sayısal değer veya yüzde değişiyor"
-            if is_tr
-            else "numeric values or percentages differ"
-        )
-
-    orig_cites = sorted(_CITATION_OR_DOI_RE.findall(original))
-    sugg_cites = sorted(_CITATION_OR_DOI_RE.findall(suggested))
-    if orig_cites != sugg_cites:
-        reasons.append(
-            "atıf, DOI veya URL etkileniyor" if is_tr else "citation, DOI, or URL is altered"
-        )
-
-    neg_re = _NEGATION_TR_RE if is_tr else _NEGATION_EN_RE
-    if bool(neg_re.search(original)) != bool(neg_re.search(suggested)):
-        reasons.append(
-            "olumsuzluk ifadesi değişebilir" if is_tr else "negation polarity may change"
-        )
-
-    if (
-        _CORRELATION_RE.search(original)
-        and not _CAUSATION_RE.search(original)
-        and _CAUSATION_RE.search(suggested)
-    ):
-        reasons.append(
-            "ilişki ifadesi nedensellik iddiasına dönüşebilir"
-            if is_tr
-            else "correlation phrasing may shift into a causal claim"
-        )
-
-    if not reasons:
+    """Delegates to the full Phase 8 deterministic Scientific Integrity Guard."""
+    report = evaluate_integrity_deterministic(
+        original=original,
+        suggested=suggested,
+        language=language,
+    )
+    if not report["violations"]:
         return None
+    messages = [
+        (_tr_lower(msg[:1]) + msg[1:]) if msg else msg
+        for msg in (str(v["message"]) for v in report["violations"])
+    ]
+    prefix = (
+        "Bilimsel bütünlük uyarısı: "
+        if language == "tr-TR"
+        else "Scientific integrity notice: "
+    )
+    return prefix + " ".join(messages)
 
-    prefix = "Bilimsel bütünlük uyarısı: " if is_tr else "Scientific integrity notice: "
-    return prefix + "; ".join(reasons) + "."
+
+def _format_warning_from_integrity(
+    integrity: dict[str, Any],
+    language: LanguageCode,
+) -> str | None:
+    violations = integrity.get("violations") or []
+    if not violations:
+        return None
+    joined = " ".join(str(v["message"]) for v in violations)
+    if integrity.get("status") == "blocked":
+        prefix = "Engellendi: " if language == "tr-TR" else "Blocked: "
+        return f"{prefix}{joined}"
+    prefix = (
+        "Bilimsel bütünlük uyarısı: "
+        if language == "tr-TR"
+        else "Scientific integrity notice: "
+    )
+    return f"{prefix}{joined}"
 
 
 def verify_academic_suggestions(
@@ -217,7 +191,13 @@ def verify_academic_suggestions(
         used_spans.add(span_key)
 
         rule_code = f"llm_{category}"
-        warning = inspect_preliminary_integrity_warning(original, suggested, language)
+        integrity = evaluate_integrity_deterministic(
+            original=original,
+            suggested=suggested,
+            language=language,
+            source_text=source_text,
+        )
+        warning = _format_warning_from_integrity(integrity, language)
         verified.append(
             {
                 "id": f"llm-{category}-{start_char}-{end_char}",
@@ -235,6 +215,7 @@ def verify_academic_suggestions(
                     else "Academic clarity and style suggestion."
                 ),
                 "validation_warning": warning,
+                "integrity": integrity,
             }
         )
         if len(verified) >= max_suggestions:
@@ -285,7 +266,9 @@ def normalize_word_recommendations(
                 ).strip(),
                 "nuance_note": str(entry.get("nuance_note") or "").strip(),
                 "why_suitable": str(entry.get("why_suitable") or "").strip(),
-                "usage_example": str(entry.get("usage_example") or "").strip(),
+                "usage_example": str(entry.get("usage_example") or "")
+                .replace("**", "")
+                .strip(),
             }
         )
         if len(cleaned) >= 6:
@@ -444,9 +427,32 @@ def run_academic_review_pipeline(
         max_suggestions=max_suggestions,
     )
 
+    # Phase 8 mandatory Scientific Integrity Guard + single-batch offline MiniLM semantic check
+    minilm_ms: int | None = None
+    safe_suggestions: list[dict[str, Any]] = []
+    blocked_suggestions: list[dict[str, Any]] = []
+    if verified:
+        pairs = [(item["original"], item["suggested"]) for item in verified]
+        reports, minilm_ms = evaluate_pairs_with_integrity_guard(
+            pairs=pairs,
+            language=language,
+            memory=memory,
+            source_text=text,
+            use_minilm=True,
+            cancel_event=cancel_event,
+            on_progress=on_progress,
+        )
+        for item, report in zip(verified, reports, strict=True):
+            item["integrity"] = report
+            item["validation_warning"] = _format_warning_from_integrity(report, language)
+            if report["status"] == "blocked":
+                blocked_suggestions.append(item)
+            else:
+                safe_suggestions.append(item)
+
     duration_ms = int((time.perf_counter() - t0) * 1000)
     if on_progress:
-        on_progress("Verified academic review suggestions", 100)
+        on_progress("Verified academic review suggestions with Scientific Integrity Guard", 100)
 
     return {
         "engine": "ant-writing-assistant-v1",
@@ -454,9 +460,12 @@ def run_academic_review_pipeline(
         "language": language,
         "profile": profile,
         "json_valid": bool(raw["json_valid"]),
-        "suggestions": verified,
+        "suggestions": safe_suggestions,
+        "blocked_suggestions": blocked_suggestions,
         "rejected_phantom_count": rejected_phantom,
+        "blocked_integrity_count": len(blocked_suggestions),
         "duration_ms": duration_ms,
+        "minilm_duration_ms": minilm_ms,
         "tokens_per_sec": raw.get("tokens_per_sec"),
         "ram_rss_mb": memory.current_rss_mb(),
     }

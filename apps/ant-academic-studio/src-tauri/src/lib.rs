@@ -64,6 +64,7 @@ pub fn run() {
             commands::remove_ignored_rule,
             commands::run_academic_review,
             commands::run_word_synonyms,
+            commands::verify_scientific_integrity,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Ant Academic Studio");
