@@ -20,6 +20,12 @@ pub enum AppError {
 
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
+
+    #[error("Local AI worker error: {0}")]
+    Worker(String),
+
+    #[error("Operation cancelled: {0}")]
+    Cancelled(String),
 }
 
 #[derive(Debug, Serialize)]
@@ -37,6 +43,8 @@ impl From<AppError> for SerializableError {
             AppError::NotFound(_) => "NOT_FOUND",
             AppError::LockPoisoned => "LOCK_ERROR",
             AppError::Io(_) => "IO_ERROR",
+            AppError::Worker(_) => "WORKER_ERROR",
+            AppError::Cancelled(_) => "CANCELLED",
         };
         Self {
             code,

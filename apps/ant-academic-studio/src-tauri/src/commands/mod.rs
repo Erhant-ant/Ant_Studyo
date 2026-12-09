@@ -3,11 +3,13 @@ use crate::db::{
     UpdateDocumentInput,
 };
 use crate::error::SerializableError;
+use crate::queue::{AiJobEvent, AiProbeInput, AiProbeResult, AiRuntimeStatus, AiUnloadResult};
 use crate::security::validate_loopback_ollama_url;
 use crate::text::{analyze_metrics, TextMetrics};
 use crate::AppState;
 use serde::Serialize;
-use tauri::State;
+use std::sync::Arc;
+use tauri::{AppHandle, Emitter, State};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,7 +42,7 @@ pub fn get_app_diagnostics(state: State<'_, AppState>) -> Result<AppDiagnostics,
     Ok(AppDiagnostics {
         app_name: "Ant Academic Studio".to_string(),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
-        phase: "Phase 3 — Academic Editor".to_string(),
+        phase: "Phase 4 — Local AI Engines".to_string(),
         runtime: "tauri-desktop".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
@@ -120,4 +122,66 @@ pub fn restore_document_version(
 #[tauri::command]
 pub fn analyze_text_metrics(text: String) -> TextMetrics {
     analyze_metrics(&text)
+}
+
+#[tauri::command]
+pub async fn get_ai_runtime_status(
+    state: State<'_, AppState>,
+    start_if_stopped: Option<bool>,
+) -> Result<AiRuntimeStatus, SerializableError> {
+    Ok(state
+        .ai
+        .get_status(start_if_stopped.unwrap_or(false))
+        .await?)
+}
+
+#[tauri::command]
+pub async fn set_ai_performance_profile(
+    state: State<'_, AppState>,
+    profile: String,
+) -> Result<String, SerializableError> {
+    Ok(state.ai.set_profile(&profile).await?)
+}
+
+#[tauri::command]
+pub async fn start_ai_worker(
+    state: State<'_, AppState>,
+) -> Result<AiRuntimeStatus, SerializableError> {
+    Ok(state.ai.get_status(true).await?)
+}
+
+#[tauri::command]
+pub async fn stop_ai_worker(state: State<'_, AppState>) -> Result<bool, SerializableError> {
+    Ok(state.ai.stop_worker().await?)
+}
+
+#[tauri::command]
+pub async fn run_ai_model_probe(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: AiProbeInput,
+) -> Result<AiProbeResult, SerializableError> {
+    let sink: Arc<dyn Fn(AiJobEvent) + Send + Sync> = Arc::new(move |ev| {
+        let _ = app.emit("ai://job-event", ev);
+    });
+    Ok(state.ai.run_model_probe(input, Some(sink)).await?)
+}
+
+#[tauri::command]
+pub async fn cancel_ai_job(
+    state: State<'_, AppState>,
+    job_id: Option<String>,
+) -> Result<bool, SerializableError> {
+    Ok(state.ai.cancel_job(job_id).await?)
+}
+
+#[tauri::command]
+pub async fn unload_ai_models(
+    state: State<'_, AppState>,
+    include_ollama: Option<bool>,
+) -> Result<AiUnloadResult, SerializableError> {
+    Ok(state
+        .ai
+        .unload_all_models(include_ollama.unwrap_or(true))
+        .await?)
 }

@@ -1,7 +1,7 @@
 # Geliştirme Yol Haritası ve MVP / Gelişmiş Sürüm Kapsamı (`ROADMAP.md`)
 
 **Proje:** Ant Academic Studio (`apps/ant-academic-studio`)  
-**Aşama:** Aşama 3 Tamamlandı (Kullanıcı Onayı Bekleniyor)  
+**Aşama:** Aşama 4 Tamamlandı (Kullanıcı Onayı Bekleniyor)  
 **Tarih:** 2026-12-09  
 
 ---
@@ -37,8 +37,8 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 | **Aşama 0** | Araştırma, Rakip/Literatür Analizi, Tasarım Konseptleri ve Mimari | 6 (`WP-0.1`..`WP-0.6`) | **6** | **%100** | Tamamlandı (Onaylandı) |
 | **Aşama 1** | Proje Temeli (Tauri 2, React, TS, SQLite, Test & Build) | 5 (`WP-1.1`..`WP-1.5`) | **5** | **%100** | Tamamlandı (Onaylandı) |
 | **Aşama 2** | Profesyonel Tasarım Sistemi (3 Tema, Bileşenler, Görsel Test) | 5 (`WP-2.1`..`WP-2.5`) | **5** | **%100** | Tamamlandı (Onaylandı) |
-| **Aşama 3** | Akademik Editör (Tiptap, Sekmeler, Sürüm, DOCX/MD) | 6 (`WP-3.1`..`WP-3.6`) | **6** | **%100** | Tamamlandı (Onay bekliyor) |
-| **Aşama 4** | Yerel AI Motorları (Python Worker, Kuyruk, İptal, Ollama) | 5 (`WP-4.1`..`WP-4.5`) | 0 | %0 | Beklemede |
+| **Aşama 3** | Akademik Editör (Tiptap, Sekmeler, Sürüm, DOCX/MD) | 6 (`WP-3.1`..`WP-3.6`) | **6** | **%100** | Tamamlandı (Onaylandı) |
+| **Aşama 4** | Yerel AI Motorları (Python Worker, Kuyruk, İptal, Ollama) | 5 (`WP-4.1`..`WP-4.5`) | **5** | **%100** | Tamamlandı (Onay bekliyor) |
 | **Aşama 5** | AI Dedektörü (`BERTurk`, `XLM-R`, Segmentasyon, Kalibrasyon) | 6 (`WP-5.1`..`WP-5.6`) | 0 | %0 | Beklemede |
 | **Aşama 6** | GPTZero Tarzı Analiz Arayüzü (Vurgular, Filtreler, Rapor) | 5 (`WP-6.1`..`WP-6.5`) | 0 | %0 | Beklemede |
 | **Aşama 7** | Grammarly Tarzı Akademik Düzenleme ve Kelime Önerici | 6 (`WP-7.1`..`WP-7.6`) | 0 | %0 | Beklemede |
@@ -47,7 +47,7 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 | **Aşama 10** | Optimizasyon, ONNX Kıyaslaması ve Güvenlik Denetimi | 4 (`WP-10.1`..`WP-10.4`) | 0 | %0 | Beklemede |
 | **Aşama 11** | Bilimsel AI Dedektörü Doğrulaması (Pilot Veri Seti & Metrikler) | 4 (`WP-11.1`..`WP-11.4`) | 0 | %0 | Beklemede |
 | **Aşama 12** | Yayına Hazırlık (Windows Installer, Temiz Kurulum, Release) | 4 (`WP-12.1`..`WP-12.4`) | 0 | %0 | Beklemede |
-| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **22** | **%33,85** (`22/65`) | **Aşama 3 Tamamlandı** |
+| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **27** | **%41,54** (`27/65`) | **Aşama 4 Tamamlandı** |
 
 ### Aşama 0 İş Paketleri (`WP-0.1` – `WP-0.6`)
 - `WP-0.1` — Monorepo & yerel donanım/ortam salt okunur denetimi ✅
@@ -78,3 +78,10 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 - `WP-3.4` — Türkçe `I/İ/ı/i` duyarlı Bul ve Değiştir çubuğu (`Ctrl+F` / `Ctrl+H`, sonraki/önceki eşleşme, büyük/küçük harf duyarlılığı, tekli/toplu değiştirme) ✅
 - `WP-3.5` — Güvenli çevrim dışı `.docx` / `.md` / `.txt` içe-dışa aktarım (ZIP bombası/path traversal/XXE DOCTYPE/ENTITY koruması, native Sanitizer API + `DOMPurify` XSS temizliği, Windows yasaklı dosya adı arındırması ve tembel yüklemeli DOCX kodek parçaları) ✅
 - `WP-3.6` — Birim/güvenlik/DOCX roundtrip/entegrasyon (`16/16`), Rust (`9/9`), `RUSTFLAGS="-D warnings"`, 3 çözünürlük/DPI Playwright E2E (`3/3`), ekran görüntüsü görsel kalite denetimi ve gerçek Tauri `.exe` açılış + SQLite `v2` göç doğrulaması ✅
+
+### Aşama 4 İş Paketleri (`WP-4.1` – `WP-4.5`)
+- `WP-4.1` — İzole Python 3.13.16 NDJSON worker (`python-worker/`), Windows `PeekNamedPipe` kilitsiz stdin okuyucu (`stdin_reader.py`), 3 performans profili (`economic` / `balanced` / `high_performance`), LRU & boşta otomatik boşaltma bellek yöneticisi ✅
+- `WP-4.2` — Tembel çevrim dışı HF adaptörleri (`BERTurk v2`, `XLM-R`, `MiniLM-L12-v2` — `local_files_only=True`, `trust_remote_code=False`, `safetensors`) ve yalnız `127.0.0.1:11434` Ollama adaptörü (`qwen3.5:4b` `think:false` + JSON Schema + akış iptali + `keep_alive:0` VRAM boşaltma; `deepseek-v4-pro-9b-heretic:latest` engelli) ✅
+- `WP-4.3` — Rust alt süreç denetleyicisi (`src-tauri/src/worker/`), tek ağır AI görev kuyruğu (`src-tauri/src/queue/`), `ai://job-event` ilerleme akışı, `RunEvent::Exit` yetim süreç temizliği ve 7 Tauri IPC komutu ✅
+- `WP-4.4` — Tip güvenli Zod AI IPC istemcisi ve sağ inceleme panelinde dürüst **Yerel AI Motoru** denetimleri (sıfır sahte çıkarım, profil seçimi, yaşam döngüsü ve gerçek yerel doğrulama) ✅
+- `WP-4.5` — Gerçek yerel model inference testleri (`11/11` Pytest + Ruff), Rust (`12/12`, `-D warnings`), Vitest (`17/17`), 3 DPI Playwright E2E (`3/3`), görsel denetim, gerçek Tauri `.exe` tembel açılış testi (`0` Python süreci) ve `phase-04-runtime-baseline.md` benchmark kaydı ✅

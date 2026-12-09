@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { BrowserPreviewWorkspaceClient } from "../../src/lib/ipc/client";
-import { CreateDocumentInputSchema } from "../../src/lib/ipc/schemas";
+import {
+  AiPerformanceProfileSchema,
+  AiProbeInputSchema,
+  AiRuntimeStatusSchema,
+  CreateDocumentInputSchema,
+} from "../../src/lib/ipc/schemas";
 
 describe("IPC Zod schemas and BrowserPreviewWorkspaceClient", () => {
-  it("rejects empty titles and unsupported languages", () => {
+  it("rejects empty titles, unsupported languages, and invalid AI profiles/targets", () => {
     expect(
       CreateDocumentInputSchema.safeParse({
         title: "   ",
@@ -21,9 +26,14 @@ describe("IPC Zod schemas and BrowserPreviewWorkspaceClient", () => {
         contentText: "Text",
       }).success,
     ).toBe(false);
+
+    expect(AiPerformanceProfileSchema.safeParse("economic").success).toBe(true);
+    expect(AiPerformanceProfileSchema.safeParse("turbo").success).toBe(false);
+    expect(AiProbeInputSchema.safeParse({ target: "ollama_qwen" }).success).toBe(true);
+    expect(AiProbeInputSchema.safeParse({ target: "deepseek" }).success).toBe(false);
   });
 
-  it("supports create, update, Turkish search, non-destructive version restore, and delete", async () => {
+  it("supports create, update, Turkish search, non-destructive version restore, delete, and honest browser AI guard", async () => {
     const client = new BrowserPreviewWorkspaceClient();
     const diag = await client.getAppDiagnostics();
 
@@ -31,6 +41,15 @@ describe("IPC Zod schemas and BrowserPreviewWorkspaceClient", () => {
     expect(diag.database.schemaVersion).toBe(2);
     expect(diag.security.localOnly).toBe(true);
     expect(diag.security.telemetryEnabled).toBe(false);
+
+    const aiStatus = AiRuntimeStatusSchema.parse(await client.getAiRuntimeStatus(false));
+    expect(aiStatus.workerRunning).toBe(false);
+    expect(aiStatus.offlineEnforced).toBe(true);
+    expect(aiStatus.trustRemoteCode).toBe(false);
+    await expect(client.setAiPerformanceProfile("economic")).resolves.toBe("economic");
+    await expect(client.runAiModelProbe({ target: "minilm" })).rejects.toThrow(
+      /native Tauri desktop runtime/i,
+    );
 
     const created = await client.createDocument({
       title: "İstatistiksel Yöntem Bölümü",

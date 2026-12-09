@@ -2,6 +2,24 @@
 
 Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimini ve [Semantic Versioning](https://semver.org/) ilkelerini izler.
 
+## [Unreleased] — Aşama 4 (2026-12-09)
+
+### Eklendi
+- **İzole Python 3.13.16 NDJSON AI Worker (`python-worker/`):**
+  - `worker.py`, `protocol.py`, `stdin_reader.py`, `memory_manager.py`: Açılışta `torch`/`transformers` yüklemeden `751 ms` içinde başlayan (`41,88 MB` boşta RAM), `economic` / `balanced` / `high_performance` performans profilleriyle LRU ve zaman aşımı tabanlı model boşaltma yapan izole alt süreç.
+  - Çevrim dışı HF adaptörleri (`adapters/berturk_adapter.py`, `xlmr_adapter.py`, `minilm_adapter.py`, `hf_offline.py`): `HF_HUB_OFFLINE=1`, `local_files_only=True`, `trust_remote_code=False`, `safetensors`-yalnız yükleme ve ham kalibre edilmemiş çıktı uyarısı.
+  - Localhost Ollama adaptörü (`adapters/ollama_adapter.py`): Yalnız `127.0.0.1:11434` / `localhost:11434` zorunluluğu, `qwen3.5:4b` varsayılanı (`think: false`, `temperature: 0.1`, `num_ctx: 4096`, JSON Schema, akış içi işbirlikli iptal ve `keep_alive: 0` ile `0 MB` VRAM boşaltma), `deepseek-v4-pro-9b-heretic:latest` (ve tüm `heretic`/`uncensored`) açık politika engeli.
+- **Rust Alt Süreç Denetleyicisi & Tek Ağır Görev Kuyruğu (`src-tauri/src/worker/`, `src-tauri/src/queue/`):**
+  - `shell=False` ve `CREATE_NO_WINDOW` ile tembel Python alt süreç başlatma, `Semaphore(1)` tabanlı tek ağır görev kuyruğu, `ai://job-event` canlı ilerleme akışı, `RunEvent::Exit` çıkış temizliği ve 7 yeni Tauri IPC komutu (`get_ai_runtime_status`, `set_ai_performance_profile`, `start_ai_worker`, `stop_ai_worker`, `run_ai_model_probe`, `cancel_ai_job`, `unload_ai_models`).
+- **Dürüst Yerel AI Motoru Arayüzü (`src/app/RightInspectorPanel.tsx`, `src/App.tsx`, `src/lib/ipc/`):**
+  - `Sistem` sekmesinde performans profili seçimi, masaüstünde gerçek worker başlatma/durdurma/RAM-VRAM boşaltma ve gerçek model doğrulama butonları; tarayıcı önizlemesinde sıfır sahte sonuç ilkesiyle açık masaüstü bildirimi.
+- **Gerçek Model Çıkarımı & Benchmark (`python-worker/tests/`, `docs/benchmarks/phase-04-runtime-baseline.md`):**
+  - `MiniLM`, `BERTurk v2`, `XLM-R` ve localhost `Ollama qwen3.5:4b` gerçek yerel inference, canlı iptal (`820 ms`) ve RAM/VRAM geri kazanımı (`1.313 MB` RAM, `2.581 MB → 0 MB` VRAM) doğrulandı.
+
+### Düzeltildi
+- Windows 11 UCRT üzerinde açık `stdin` borusunda bloklu `readline()` ile `numpy 2.5.5` C-uzantısı DLL yüklemesi arasındaki kilitlenme, `PeekNamedPipe` + `os.read` kullanan kilitsiz `stdin_reader.py` ve ana iş parçacığı yürütme modeliyle kökten çözüldü ve regresyon testi eklendi.
+- Sağ inceleme panelindeki `Yerel AI Motoru` başlık ve durum rozeti `340px` genişlikte tek satıra hizalanacak şekilde sadeleştirildi.
+
 ## [Unreleased] — Aşama 3 (2026-12-09)
 
 ### Eklendi

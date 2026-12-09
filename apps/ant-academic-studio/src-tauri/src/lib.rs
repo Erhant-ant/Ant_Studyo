@@ -1,21 +1,25 @@
 pub mod commands;
 pub mod db;
 pub mod error;
+pub mod queue;
 pub mod security;
 pub mod text;
+pub mod worker;
 
 use db::Database;
+use queue::AiRuntimeService;
 use std::path::PathBuf;
-use tauri::Manager;
+use tauri::{Manager, RunEvent};
 
 pub struct AppState {
     pub db: Database,
     pub workspace_dir: PathBuf,
+    pub ai: AiRuntimeService,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .setup(|app| {
             let app_data_dir = app
                 .path()
@@ -28,6 +32,7 @@ pub fn run() {
             app.manage(AppState {
                 db,
                 workspace_dir: app_data_dir,
+                ai: AiRuntimeService::default(),
             });
             Ok(())
         })
@@ -42,7 +47,22 @@ pub fn run() {
             commands::list_document_versions,
             commands::restore_document_version,
             commands::analyze_text_metrics,
+            commands::get_ai_runtime_status,
+            commands::set_ai_performance_profile,
+            commands::start_ai_worker,
+            commands::stop_ai_worker,
+            commands::run_ai_model_probe,
+            commands::cancel_ai_job,
+            commands::unload_ai_models,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Ant Academic Studio");
+        .build(tauri::generate_context!())
+        .expect("error while building Ant Academic Studio");
+
+    app.run(|app_handle, event| {
+        if let RunEvent::Exit = event {
+            if let Some(state) = app_handle.try_state::<AppState>() {
+                state.ai.kill_on_exit();
+            }
+        }
+    });
 }

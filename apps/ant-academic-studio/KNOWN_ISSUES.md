@@ -1,7 +1,7 @@
 # Bilinen Sorunlar, Ortam Eksikleri ve Açık Riskler (`KNOWN_ISSUES.md`)
 
 **Proje:** Ant Academic Studio (`apps/ant-academic-studio`)  
-**Son Güncelleme:** 2026-12-09 (Aşama 3)  
+**Son Güncelleme:** 2026-12-09 (Aşama 4)  
 
 Bu dosya, gizlenmeden kayıt altına alınan tüm teknik eksikleri, ortam bulgularını ve kullanıcı onayı gerektiren karar noktalarını listeler.
 
@@ -13,10 +13,11 @@ Bu dosya, gizlenmeden kayıt altına alınan tüm teknik eksikleri, ortam bulgul
 | :--- | :--- | :--- | :--- |
 | **KI-01** | **`pnpm` ve `corepack` kurulu değil** (`node v26.12.1`, `npm 11.20.0` kurulu). | **Çözüldü (Aşama 1):** Kullanıcı onayıyla `npm 11.20.0` benimsendi. | Küresel paket değişikliği yapılmadan `npm` ile devam edilir. |
 | **KI-02** | **Visual Studio C++ Build Tools (`cl.exe` / `link.exe`)** | **Çözüldü (Aşama 1):** Visual Studio Community 2026 (`MSVC 14.51.36231`) ve Windows SDK `10.0.26100.0` `vswhere` ile doğrulandı; Tauri 2 derlemesi başarılı. | — |
-| **KI-03** | **`pytest` ve `ruff` mevcut AI sanal ortamında (`%LOCALAPPDATA%\AntAcademicAI\.venv`) kurulu değil.** | Aşama 4 Python test ve lint çalıştırılması | Paylaşılan AI ortamını değiştirmeden `uv run --with pytest --with ruff` veya kullanıcı onayıyla izole geliştirme bağımlılığı kullanmak. |
+| **KI-03** | **`pytest` ve `ruff` mevcut AI sanal ortamında (`%LOCALAPPDATA%\AntAcademicAI\.venv`) kurulu değil.** | **Çözüldü (Aşama 4):** Kullanıcı onayıyla paylaşılan `.venv` değiştirilmeden `uv run --no-project --python ... --with pytest --with ruff` kullanılıyor. | Paylaşılan AI ortamına dokunulmaz. |
 | **KI-11** | **Yerel Rust kurulumunda `clippy` bileşeni (ve `rustup`) yüklü değil.** | `cargo clippy` doğrudan çalıştırılamıyor (sistem Rust ortamına dokunulmaz). | Her aşamada `RUSTFLAGS="-D warnings" cargo check --all-targets` ile tüm Rust derleyici uyarıları hata sayılır; CI'da `clippy` çalıştırılır. |
 | **KI-12** | **Aşama 1 Debug Tauri derlemesinde WebView2 boşta özel RAM `259,17 MB`** (`Rust: 5,67 MB` + `WebView2 158: 253,5 MB`). | Aşama 0 hedefi olan `< 220 MB` değerinin debug derlemede ~39 MB üzerinde. | Aşama 10'da release derleme (`--release`) ve WebView2 bellek optimizasyonları ile yeniden ölçülecektir. |
 | **KI-13** | **Aşama 3 ana giriş JS paketi `967,50 kB` (`305,13 kB` gzip)** (`Tiptap`/`ProseMirror` + `React` + `Radix` + `DOMPurify`; Rollup 500 kB bilgi uyarısı). | DOCX kodekleri (`~485 kB`) tembel yüklemeyle ayrıldı; ana editör paketi açılışta tek parça yüklenmektedir. | Aşama 10'da `rollupOptions.output.manualChunks` parçalama ve 50.000+ kelimelik büyük belge stres testleri uygulanacaktır. |
+| **KI-14** | **Python worker içinde ilk HF model yüklemesi (`torch` + `transformers` ilk import dahil) `~11 sn` sürmektedir** (sonraki model yüklemeleri `0,7–3,3 sn`). | Uygulama açılışını etkilemez (tembel başlatma); ancak ilk analizde kullanıcıya canlı ilerleme göstergesi (`ai://job-event`) sunulur. | Aşama 10'da ONNX Runtime karşılaştırması ile PyTorch import yükü olmadan alternatif çıkarım ölçülecektir. |
 
 ---
 

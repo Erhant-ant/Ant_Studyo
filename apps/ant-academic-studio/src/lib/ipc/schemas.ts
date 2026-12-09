@@ -106,3 +106,83 @@ export const TextMetricsSchema = z.object({
   paragraphs: z.number().int().nonnegative(),
 });
 export type TextMetrics = z.infer<typeof TextMetricsSchema>;
+
+export const AiPerformanceProfileSchema = z.enum(["economic", "balanced", "high_performance"]);
+export type AiPerformanceProfile = z.infer<typeof AiPerformanceProfileSchema>;
+
+export const AiProbeTargetSchema = z.enum(["berturk", "xlmr", "minilm", "ollama_qwen"]);
+export type AiProbeTarget = z.infer<typeof AiProbeTargetSchema>;
+
+export const ModelSlotStatusSchema = z.object({
+  key: z.string(),
+  hfId: z.string(),
+  role: z.string(),
+  cachedLocally: z.boolean(),
+  loaded: z.boolean(),
+  snapshotDir: z.string().nullable().optional(),
+  lastLoadMs: z.number().int().nonnegative().nullable().optional(),
+});
+export type ModelSlotStatus = z.infer<typeof ModelSlotStatusSchema>;
+
+export const OllamaStatusSchema = z.object({
+  endpoint: z.string(),
+  reachable: z.boolean(),
+  defaultModel: z.string(),
+  defaultModelAvailable: z.boolean(),
+  installedModels: z.array(z.string()),
+  blockedModels: z.array(z.string()),
+  error: z.string().nullable().optional(),
+});
+export type OllamaStatus = z.infer<typeof OllamaStatusSchema>;
+
+export const AiRuntimeStatusSchema = z.object({
+  pythonAvailable: z.boolean(),
+  workerRunning: z.boolean(),
+  workerPid: z.number().int().positive().nullable().optional(),
+  pythonVersion: z.string().nullable().optional(),
+  profile: AiPerformanceProfileSchema,
+  ramRssMb: z.number().nonnegative(),
+  activeJobId: z.string().nullable().optional(),
+  offlineEnforced: z.boolean(),
+  trustRemoteCode: z.boolean(),
+  models: z.array(ModelSlotStatusSchema),
+  ollama: OllamaStatusSchema,
+  error: z.string().nullable().optional(),
+});
+export type AiRuntimeStatus = z.infer<typeof AiRuntimeStatusSchema>;
+
+export const AiProbeInputSchema = z.object({
+  target: AiProbeTargetSchema,
+  text: z.string().optional(),
+  jobId: z.string().optional(),
+});
+export type AiProbeInput = z.input<typeof AiProbeInputSchema>;
+
+export const AiProbeResultSchema = z.object({
+  jobId: z.string(),
+  target: z.string(),
+  loadMs: z.number().int().nonnegative(),
+  inferenceMs: z.number().int().nonnegative(),
+  ramRssMb: z.number().nonnegative(),
+  tokensPerSec: z.number().nullable().optional(),
+  calibrated: z.boolean().nullable().optional(),
+  jsonValid: z.boolean().nullable().optional(),
+  details: z.record(z.string(), z.unknown()),
+});
+export type AiProbeResult = z.infer<typeof AiProbeResultSchema>;
+
+export const AiUnloadResultSchema = z.object({
+  unloadedHfModels: z.array(z.string()),
+  ollamaUnloaded: z.boolean(),
+  ramAfterMb: z.number().nonnegative(),
+  ramFreedMb: z.number().nonnegative(),
+});
+export type AiUnloadResult = z.infer<typeof AiUnloadResultSchema>;
+
+export const AiJobEventSchema = z.object({
+  jobId: z.string(),
+  state: z.enum(["queued", "running", "completed", "cancelled", "error"]),
+  message: z.string(),
+  percent: z.number().int().min(0).max(100),
+});
+export type AiJobEvent = z.infer<typeof AiJobEventSchema>;

@@ -196,6 +196,44 @@ export interface TranslationCatalog {
     errorTitle: string;
     retry: string;
   };
+  aiEngine: {
+    heading: string;
+    desktopOnlyNotice: string;
+    workerStatusLabel: string;
+    workerStopped: string;
+    workerRunning: string;
+    startWorker: string;
+    stopWorker: string;
+    unloadMemory: string;
+    profileLabel: string;
+    profiles: {
+      economic: string;
+      economicHint: string;
+      balanced: string;
+      balancedHint: string;
+      high_performance: string;
+      high_performanceHint: string;
+    };
+    modelsHeading: string;
+    cachedBadge: string;
+    loadedBadge: string;
+    missingBadge: string;
+    ollamaHeading: string;
+    ollamaReachable: string;
+    ollamaOffline: string;
+    blockedModelsLabel: string;
+    probesHeading: string;
+    probeHint: string;
+    cancelJob: string;
+    probeLabels: {
+      minilm: string;
+      berturk: string;
+      xlmr: string;
+      ollama_qwen: string;
+    };
+    lastProbeHeading: string;
+    uncalibratedWarning: string;
+  };
   workspace: {
     heading: string;
     viewingSavedBadge: string;

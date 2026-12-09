@@ -32,10 +32,16 @@ describe("App Phase 3 Academic Editor & Multi-Tab Integration", () => {
     await user.keyboard("{ArrowLeft}");
     expect(separator).toHaveAttribute("aria-valuenow", "356");
 
-    // Verify Sistem tab shows schema v2 & loopback Ollama
+    // Verify Sistem tab shows schema v2, loopback Ollama, and Phase 4 Local AI Engine controls
     await user.click(screen.getByRole("tab", { name: "Sistem" }));
     expect(await screen.findByText(/Sıfır Bulut • Sıfır Telemetri/i)).toBeInTheDocument();
     expect(screen.getByText("http://127.0.0.1:11434")).toBeInTheDocument();
+    expect(screen.getByText("Yerel AI Motoru")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ekonomik" }));
+    expect(screen.getByRole("button", { name: "Ekonomik" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
 
     // Open Command Palette via Ctrl+K and switch to Scholarly Paper theme
     await user.keyboard("{Control>}k{/Control}");
@@ -90,7 +96,7 @@ describe("App Phase 3 Academic Editor & Multi-Tab Integration", () => {
     await user.keyboard("{Control>}{Shift>}f{/Shift}{/Control}");
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
-  });
+  }, 15_000);
 
   it("renders honest ErrorAlert when diagnostics fail", async () => {
     const user = userEvent.setup();
@@ -102,5 +108,100 @@ describe("App Phase 3 Academic Editor & Multi-Tab Integration", () => {
     render(<App client={brokenClient} />);
     await user.click(screen.getByRole("tab", { name: "Sistem" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Simulated SQLite error");
+  });
+
+  it("wires desktop Local AI Engine lifecycle, model probe readout, and memory unload cleanly", async () => {
+    const user = userEvent.setup();
+    const desktopClient = new BrowserPreviewWorkspaceClient();
+    let workerRunning = false;
+    desktopClient.isDesktopRuntime = () => true;
+    desktopClient.getAiRuntimeStatus = async (startIfStopped = false) => {
+      if (startIfStopped) workerRunning = true;
+      return {
+        pythonAvailable: true,
+        workerRunning,
+        workerPid: workerRunning ? 4242 : null,
+        pythonVersion: workerRunning ? "3.13.16" : null,
+        profile: "balanced",
+        ramRssMb: workerRunning ? 34.5 : 0,
+        activeJobId: null,
+        offlineEnforced: true,
+        trustRemoteCode: false,
+        models: workerRunning
+          ? [
+              {
+                key: "berturk",
+                hfId: "ads2009/turkish-ai-text-detector-berturk-v2",
+                role: "Turkish AI Signal Detector #1",
+                cachedLocally: true,
+                loaded: false,
+                snapshotDir: "bc9df3aa",
+                lastLoadMs: null,
+              },
+              {
+                key: "minilm",
+                hfId: "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+                role: "384-dim Embeddings",
+                cachedLocally: true,
+                loaded: true,
+                snapshotDir: "e8f8c211",
+                lastLoadMs: 1420,
+              },
+            ]
+          : [],
+        ollama: {
+          endpoint: "http://127.0.0.1:11434",
+          reachable: workerRunning,
+          defaultModel: "qwen3.5:4b",
+          defaultModelAvailable: workerRunning,
+          installedModels: workerRunning ? ["qwen3.5:4b"] : [],
+          blockedModels: workerRunning ? ["deepseek-v4-pro-9b-heretic:latest"] : [],
+          error: null,
+        },
+        error: null,
+      };
+    };
+    desktopClient.startAiWorker = async () => desktopClient.getAiRuntimeStatus(true);
+    desktopClient.stopAiWorker = async () => {
+      workerRunning = false;
+      return true;
+    };
+    desktopClient.runAiModelProbe = async (input) => {
+      workerRunning = true;
+      return {
+        jobId: input.jobId ?? "probe-1",
+        target: input.target,
+        loadMs: 1200,
+        inferenceMs: 185,
+        ramRssMb: 642.4,
+        tokensPerSec: null,
+        calibrated: false,
+        jsonValid: null,
+        details: { target: input.target },
+      };
+    };
+
+    render(<App client={desktopClient} />);
+    await user.click(screen.getByRole("tab", { name: "Sistem" }));
+
+    // Initially stopped (lazy spawn: 0 MB RAM)
+    expect(await screen.findByRole("button", { name: "Başlat" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Başlat" }));
+
+    // Worker running -> offline HF models & blocked Ollama model displayed honestly
+    expect(await screen.findByText("deepseek-v4-pro-9b-heretic:latest")).toBeInTheDocument();
+    expect(screen.getByText("RAM'de")).toBeInTheDocument();
+
+    // Trigger BERTurk probe -> shows real metrics + uncalibrated warning
+    await user.click(screen.getByRole("button", { name: "BERTurk v2" }));
+    expect(await screen.findByText("Load: 1200 ms")).toBeInTheDocument();
+    expect(screen.getByText("Infer: 185 ms")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Aşama 5 kalibrasyonu öncesi yazarlık kanıtı değildir/i),
+    ).toBeInTheDocument();
+
+    // Stop worker cleanly
+    await user.click(screen.getByRole("button", { name: "Durdur" }));
+    expect(await screen.findByRole("button", { name: "Başlat" })).toBeInTheDocument();
   });
 });

@@ -57,11 +57,18 @@ Bu klasör, Aşama 4, 5, 10 ve 11 boyunca gerçek referans donanımda gerçekle�
 - **Gerçek Tauri 2 Debug EXE başlatma:** Pencere açılışı `2.309 ms` • Boşta Rust ana süreç RAM `6,09 MB` Private / `33,97 MB` WorkingSet • Yerel SQLite veritabanı otomatik olarak `schema_version = 2` (`content_html`) şemasına veri kayıpsız yükseldi.
 - **Playwright E2E (3 çözünürlük × 3 DPI):** `1366×768 @ %100` (`2,6 sn`), `1920×1080 @ %125` (`2,4 sn`), `2560×1440 @ %150` (`2,7 sn`) — 0 konsol hatası, 0 yatay taşma.
 
+### 3.3 Aşama 4 Yerel AI Motorları Ölçümleri (2026-12-09)
+- **Ayrıntılı rapor:** [phase-04-runtime-baseline.md](phase-04-runtime-baseline.md)
+- **Tembel başlatma:** Tauri 2 masaüstü açılışında `0` Python süreci başlatıldı (`Rust Private RAM: 3,97 MB`, `0 MB` AI RAM, `0 MB` VRAM).
+- **İzole NDJSON Python worker:** Soğuk açılış `751 ms`, boşta RAM `41,88 MB` (`torch` açılışta yüklenmez).
+- **Gerçek yerel çıkarım (`balanced`):** `MiniLM` `48 ms`, `BERTurk v2` `49 ms` (`load 675 ms`), `XLM-R` `81 ms` (`load 3.335 ms`), Ollama `qwen3.5:4b` `11,92 tok/sn` (`json_valid=true`, `2.581 MB` VRAM).
+- **İptal ve boşaltma:** Canlı akış iptali `820 ms` (`+220 ms` tepki); `unload_all` ile `1.313,02 MB` RAM ve `2.581 MB → 0 MB` VRAM anında serbest bırakıldı.
+
 ---
 
 ## 4. Gelecek Benchmark Dosya Şeması
 
-- `docs/benchmarks/phase-04-runtime-baseline.md` — Python worker soğuk/sıcak açılış, RAM, idle unload ve iptal süreleri.
+- [phase-04-runtime-baseline.md](phase-04-runtime-baseline.md) — ✅ Aşama 4 Python worker soğuk/sıcak açılış, RAM, VRAM, canlı iptal ve boşaltma ölçümleri kaydedildi.
 - `docs/benchmarks/phase-05-detector-calibration.md` — `BERTurk (norm_v2)` + `XLM-R` uzunluk ve uyuşmazlık testleri.
 - `docs/benchmarks/phase-10-onnx-vs-pytorch.md` — PyTorch FP32 vs ONNX FP32/INT8 hız, RAM ve doğruluk/ECE karşılaştırması.
 - `docs/benchmarks/phase-11-scientific-validation.md` — ≥200 örneklik pilot veri seti 16 metrik raporu (belge bazlı ayrım, ESL & Türkçe FPR analizi, izinli ücretsiz rakip kıyası).

@@ -1,13 +1,18 @@
 import {
   AlertTriangle,
   CheckCircle2,
+  Cpu,
   GitMerge,
   HelpCircle,
   History,
+  Play,
+  Power,
   RefreshCw,
   RotateCcw,
   Save,
   ShieldCheck,
+  Square,
+  Trash2,
 } from "lucide-react";
 import {
   Badge,
@@ -23,6 +28,11 @@ import {
 import type { EditorSelectionInfo } from "../editor/AcademicEditor";
 import type { TranslationCatalog } from "../i18n/types";
 import type {
+  AiJobEvent,
+  AiPerformanceProfile,
+  AiProbeResult,
+  AiProbeTarget,
+  AiRuntimeStatus,
   AppDiagnostics,
   AppLocale,
   DocumentProfile,
@@ -45,6 +55,18 @@ export interface RightInspectorPanelProps {
   loadingDiag: boolean;
   diagError: string | null;
   onRefreshDiagnostics: () => void;
+  isDesktopRuntime: boolean;
+  aiStatus: AiRuntimeStatus | null;
+  aiBusy: boolean;
+  aiJobEvent: AiJobEvent | null;
+  aiError: string | null;
+  lastProbe: AiProbeResult | null;
+  onSetAiProfile: (profile: AiPerformanceProfile) => void;
+  onStartAiWorker: () => void;
+  onStopAiWorker: () => void;
+  onUnloadAiModels: () => void;
+  onRunAiProbe: (target: AiProbeTarget) => void;
+  onCancelAiJob: () => void;
   theme: ThemeId;
   onThemeChange: (theme: ThemeId) => void;
   t: TranslationCatalog;
@@ -75,6 +97,18 @@ export function RightInspectorPanel({
   loadingDiag,
   diagError,
   onRefreshDiagnostics,
+  isDesktopRuntime,
+  aiStatus,
+  aiBusy,
+  aiJobEvent,
+  aiError,
+  lastProbe,
+  onSetAiProfile,
+  onStartAiWorker,
+  onStopAiWorker,
+  onUnloadAiModels,
+  onRunAiProbe,
+  onCancelAiJob,
   theme,
   onThemeChange,
   t,
@@ -391,6 +425,299 @@ export function RightInspectorPanel({
               </dl>
             )
           )}
+
+          {/* Phase 4 Local AI Engine Controls */}
+          <section
+            aria-labelledby="local-ai-engine-heading"
+            className="space-y-2.5 border-t pt-3 text-xs"
+            style={{ borderColor: "var(--border-subtle)" }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Cpu
+                  size={15}
+                  aria-hidden="true"
+                  className="shrink-0"
+                  style={{ color: "var(--brand-primary)" }}
+                />
+                <h2
+                  id="local-ai-engine-heading"
+                  className="m-0 truncate text-xs font-semibold uppercase tracking-wide"
+                >
+                  {t.aiEngine.heading}
+                </h2>
+              </div>
+              <Badge
+                variant={aiStatus?.workerRunning ? "brand" : "neutral"}
+                className="shrink-0 whitespace-nowrap"
+              >
+                {aiStatus?.workerRunning ? t.aiEngine.workerRunning : t.aiEngine.workerStopped}
+              </Badge>
+            </div>
+
+            {aiError && <ErrorAlert title={t.diagnostics.errorTitle} message={aiError} />}
+
+            {/* Performance Profile Selector */}
+            <div
+              className="space-y-2 rounded-md border p-2.5"
+              style={{
+                borderColor: "var(--border-subtle)",
+                backgroundColor: "var(--bg-surface)",
+              }}
+            >
+              <div className="text-[11px] font-medium" style={{ color: "var(--text-secondary)" }}>
+                {t.aiEngine.profileLabel}
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {(["economic", "balanced", "high_performance"] as const).map((profileKey) => {
+                  const active = (aiStatus?.profile ?? "balanced") === profileKey;
+                  return (
+                    <Button
+                      key={profileKey}
+                      size="sm"
+                      variant={active ? "primary" : "secondary"}
+                      aria-pressed={active}
+                      disabled={aiBusy}
+                      onClick={() => onSetAiProfile(profileKey)}
+                      className="px-1.5 text-[11px]"
+                    >
+                      {t.aiEngine.profiles[profileKey]}
+                    </Button>
+                  );
+                })}
+              </div>
+              <p
+                className="m-0 text-[11px] leading-snug"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                {t.aiEngine.profiles[`${aiStatus?.profile ?? "balanced"}Hint`]}
+              </p>
+            </div>
+
+            {!isDesktopRuntime ? (
+              <p
+                className="m-0 rounded-md border p-2.5 text-[11px] leading-relaxed"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  backgroundColor: "var(--bg-surface)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                {t.aiEngine.desktopOnlyNotice}
+              </p>
+            ) : (
+              <>
+                {/* Worker Lifecycle & Memory Bar */}
+                <div
+                  className="space-y-2 rounded-md border p-2.5"
+                  style={{
+                    borderColor: "var(--border-subtle)",
+                    backgroundColor: "var(--bg-surface)",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span style={{ color: "var(--text-secondary)" }}>
+                      {t.aiEngine.workerStatusLabel}
+                    </span>
+                    <span className="font-semibold tabular-nums">
+                      {aiStatus?.workerRunning
+                        ? `Py ${aiStatus.pythonVersion ?? "3.13"} • ${aiStatus.ramRssMb.toFixed(1)} MB`
+                        : t.aiEngine.workerStopped}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {!aiStatus?.workerRunning ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={aiBusy}
+                        onClick={onStartAiWorker}
+                      >
+                        <Play size={12} aria-hidden="true" />
+                        {t.aiEngine.startWorker}
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={aiBusy}
+                        onClick={onStopAiWorker}
+                      >
+                        <Power size={12} aria-hidden="true" />
+                        {t.aiEngine.stopWorker}
+                      </Button>
+                    )}
+
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={aiBusy || !aiStatus?.workerRunning}
+                      onClick={onUnloadAiModels}
+                    >
+                      <Trash2 size={12} aria-hidden="true" />
+                      {t.aiEngine.unloadMemory}
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Offline HF Cache & Ollama Status (when worker is running) */}
+                {aiStatus?.workerRunning && (
+                  <div
+                    className="space-y-2 rounded-md border p-2.5"
+                    style={{
+                      borderColor: "var(--border-subtle)",
+                      backgroundColor: "var(--bg-surface)",
+                    }}
+                  >
+                    <div
+                      className="text-[11px] font-medium"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      {t.aiEngine.modelsHeading}
+                    </div>
+                    <ul className="m-0 list-none space-y-1.5 p-0">
+                      {aiStatus.models.map((m) => (
+                        <li
+                          key={m.key}
+                          className="flex items-center justify-between gap-2 text-[11px]"
+                        >
+                          <span className="truncate font-medium">{m.key}</span>
+                          <Badge
+                            variant={m.loaded ? "brand" : m.cachedLocally ? "neutral" : "uncertain"}
+                          >
+                            {m.loaded
+                              ? t.aiEngine.loadedBadge
+                              : m.cachedLocally
+                                ? t.aiEngine.cachedBadge
+                                : t.aiEngine.missingBadge}
+                          </Badge>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div
+                      className="border-t pt-2 space-y-1"
+                      style={{ borderColor: "var(--border-subtle)" }}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span style={{ color: "var(--text-secondary)" }}>
+                          {t.aiEngine.ollamaHeading}
+                        </span>
+                        <Badge variant={aiStatus.ollama.reachable ? "brand" : "uncertain"}>
+                          {aiStatus.ollama.reachable
+                            ? t.aiEngine.ollamaReachable
+                            : t.aiEngine.ollamaOffline}
+                        </Badge>
+                      </div>
+                      {aiStatus.ollama.blockedModels.length > 0 && (
+                        <p
+                          className="m-0 text-[10px] leading-snug"
+                          style={{ color: "var(--text-secondary)" }}
+                        >
+                          {t.aiEngine.blockedModelsLabel}{" "}
+                          <span className="font-mono">
+                            {aiStatus.ollama.blockedModels.join(", ")}
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Real Local Inference Diagnostic Probes */}
+                <div
+                  className="space-y-2 rounded-md border p-2.5"
+                  style={{
+                    borderColor: "var(--border-subtle)",
+                    backgroundColor: "var(--bg-surface)",
+                  }}
+                >
+                  <div
+                    className="text-[11px] font-medium"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    {t.aiEngine.probesHeading}
+                  </div>
+                  <p
+                    className="m-0 text-[11px] leading-snug"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    {t.aiEngine.probeHint}
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(["minilm", "berturk", "xlmr", "ollama_qwen"] as const).map((target) => (
+                      <Button
+                        key={target}
+                        size="sm"
+                        variant="secondary"
+                        disabled={aiBusy}
+                        onClick={() => onRunAiProbe(target)}
+                        className="justify-center text-[11px]"
+                      >
+                        {t.aiEngine.probeLabels[target]}
+                      </Button>
+                    ))}
+                  </div>
+
+                  {aiBusy && (
+                    <div
+                      className="space-y-1.5 rounded border p-2 text-[11px]"
+                      style={{
+                        borderColor: "var(--border-strong)",
+                        backgroundColor: "var(--bg-subtle)",
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-medium">
+                          {aiJobEvent?.message ?? t.diagnostics.loading}
+                        </span>
+                        <span className="tabular-nums">{aiJobEvent?.percent ?? 10}%</span>
+                      </div>
+                      <Button size="sm" variant="danger" onClick={onCancelAiJob}>
+                        <Square size={11} aria-hidden="true" />
+                        {t.aiEngine.cancelJob}
+                      </Button>
+                    </div>
+                  )}
+
+                  {lastProbe && (
+                    <div
+                      className="space-y-1 rounded border p-2 text-[11px]"
+                      style={{
+                        borderColor: "var(--border-subtle)",
+                        backgroundColor: "var(--bg-subtle)",
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2 font-semibold">
+                        <span>{t.aiEngine.lastProbeHeading}</span>
+                        <span className="font-mono">{lastProbe.target}</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1 tabular-nums">
+                        <span>Load: {lastProbe.loadMs} ms</span>
+                        <span>Infer: {lastProbe.inferenceMs} ms</span>
+                        <span>RAM: {lastProbe.ramRssMb.toFixed(1)} MB</span>
+                        {lastProbe.tokensPerSec != null && (
+                          <span>{lastProbe.tokensPerSec.toFixed(2)} tok/s</span>
+                        )}
+                        {lastProbe.jsonValid != null && (
+                          <span>JSON: {lastProbe.jsonValid ? "OK" : "Invalid"}</span>
+                        )}
+                      </div>
+                      {lastProbe.calibrated === false && (
+                        <p
+                          className="m-0 pt-1 text-[10px]"
+                          style={{ color: "var(--text-secondary)" }}
+                        >
+                          {t.aiEngine.uncalibratedWarning}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </section>
         </TabsContent>
 
         {/* Design & Signal Grammar Reference Tab */}

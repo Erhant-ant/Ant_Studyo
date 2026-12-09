@@ -3,7 +3,7 @@
 **Yerel, ücretsiz, gizlilik öncelikli ve bilimsel bütünlük korumalı akademik yazım, metin analizi ve yapay zekâ sinyal inceleme masaüstü uygulaması.**
 
 - **Monorepo Konumu:** `apps/ant-academic-studio` (`Ant_Studyo`)
-- **Mevcut Durum:** **Aşama 3 Tamamlandı** (`v0.1.0-alpha.0`) — Tiptap v3 akademik zengin metin editörü (yalnız MIT), çoklu belge sekmeleri, 1,5 sn debounced otomatik kaydetme, SQLite `v2` sürüm geçmişi (`before_restore` korumalı yıkıcı olmayan geri yükleme), Türkçe `İ/i` duyarlı Bul & Değiştir, güvenli yerel `.docx`/`.md`/`.txt` içe-dışa aktarım ve 3 özgün WCAG 2.2 AA/AAA tema tamamlandı. *(Aşama 4 — Yerel AI Motorları kullanıcı onayıyla başlayacaktır.)*
+- **Mevcut Durum:** **Aşama 4 Tamamlandı** (`v0.1.0-alpha.0`) — İzole Python 3.13.16 NDJSON AI worker, Rust tek ağır görev kuyruğu & iptal mekanizması, 3 performans profili (`Ekonomik` / `Dengeli` / `Yüksek`), çevrim dışı `BERTurk v2` / `XLM-R` / `MiniLM-L12-v2` ve localhost Ollama `qwen3.5:4b` (`think: false`, JSON Schema, `keep_alive: 0` VRAM boşaltma) adaptörleri gerçek yerel inference testleriyle tamamlandı. *(Aşama 5 — AI Dedektörü Pipeline & Kalibrasyon kullanıcı onayıyla başlayacaktır.)*
 - **Lisans:** MIT License (bkz. [LICENSES.md](LICENSES.md))
 - **Geliştirme Dalı:** `feat/ant-academic-studio`
 

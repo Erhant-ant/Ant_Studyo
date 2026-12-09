@@ -1,8 +1,21 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { BRAND } from "../../config/brand";
 import { computeTextMetrics } from "../../core/textMetrics";
 import { normalizeTurkishForSearch } from "../../core/turkishLocale";
 import {
+  type AiJobEvent,
+  AiJobEventSchema,
+  type AiPerformanceProfile,
+  AiPerformanceProfileSchema,
+  type AiProbeInput,
+  AiProbeInputSchema,
+  type AiProbeResult,
+  AiProbeResultSchema,
+  type AiRuntimeStatus,
+  AiRuntimeStatusSchema,
+  type AiUnloadResult,
+  AiUnloadResultSchema,
   type AppDiagnostics,
   AppDiagnosticsSchema,
   type CreateDocumentInput,
@@ -33,6 +46,14 @@ export interface WorkspaceClient {
   listDocumentVersions(documentId: string): Promise<DocumentVersion[]>;
   restoreDocumentVersion(documentId: string, versionId: string): Promise<DocumentSummary>;
   analyzeTextMetrics(text: string): Promise<TextMetrics>;
+  getAiRuntimeStatus(startIfStopped?: boolean): Promise<AiRuntimeStatus>;
+  setAiPerformanceProfile(profile: AiPerformanceProfile): Promise<AiPerformanceProfile>;
+  startAiWorker(): Promise<AiRuntimeStatus>;
+  stopAiWorker(): Promise<boolean>;
+  runAiModelProbe(input: AiProbeInput): Promise<AiProbeResult>;
+  cancelAiJob(jobId?: string): Promise<boolean>;
+  unloadAiModels(includeOllama?: boolean): Promise<AiUnloadResult>;
+  onAiJobEvent(listener: (event: AiJobEvent) => void): Promise<() => void>;
 }
 
 export function isTauriDesktop(): boolean {
@@ -102,11 +123,59 @@ class TauriWorkspaceClient implements WorkspaceClient {
     const raw = await invoke<unknown>("analyze_text_metrics", { text });
     return TextMetricsSchema.parse(raw);
   }
+
+  async getAiRuntimeStatus(startIfStopped = false): Promise<AiRuntimeStatus> {
+    const raw = await invoke<unknown>("get_ai_runtime_status", { startIfStopped });
+    return AiRuntimeStatusSchema.parse(raw);
+  }
+
+  async setAiPerformanceProfile(profile: AiPerformanceProfile): Promise<AiPerformanceProfile> {
+    const validated = AiPerformanceProfileSchema.parse(profile);
+    const raw = await invoke<unknown>("set_ai_performance_profile", { profile: validated });
+    return AiPerformanceProfileSchema.parse(raw);
+  }
+
+  async startAiWorker(): Promise<AiRuntimeStatus> {
+    const raw = await invoke<unknown>("start_ai_worker");
+    return AiRuntimeStatusSchema.parse(raw);
+  }
+
+  async stopAiWorker(): Promise<boolean> {
+    const raw = await invoke<unknown>("stop_ai_worker");
+    return Boolean(raw);
+  }
+
+  async runAiModelProbe(input: AiProbeInput): Promise<AiProbeResult> {
+    const validated = AiProbeInputSchema.parse(input);
+    const raw = await invoke<unknown>("run_ai_model_probe", { input: validated });
+    return AiProbeResultSchema.parse(raw);
+  }
+
+  async cancelAiJob(jobId?: string): Promise<boolean> {
+    const raw = await invoke<unknown>("cancel_ai_job", { jobId: jobId ?? null });
+    return Boolean(raw);
+  }
+
+  async unloadAiModels(includeOllama = true): Promise<AiUnloadResult> {
+    const raw = await invoke<unknown>("unload_ai_models", { includeOllama });
+    return AiUnloadResultSchema.parse(raw);
+  }
+
+  async onAiJobEvent(listener: (event: AiJobEvent) => void): Promise<() => void> {
+    const unlisten = await listen<unknown>("ai://job-event", (ev) => {
+      const parsed = AiJobEventSchema.safeParse(ev.payload);
+      if (parsed.success) {
+        listener(parsed.data);
+      }
+    });
+    return unlisten;
+  }
 }
 
 export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
   private docs: DocumentSummary[] = [];
   private versions = new Map<string, DocumentVersion[]>();
+  private aiProfile: AiPerformanceProfile = "balanced";
 
   isDesktopRuntime(): boolean {
     return false;
@@ -116,7 +185,7 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
     return AppDiagnosticsSchema.parse({
       appName: BRAND.name,
       appVersion: BRAND.version,
-      phase: "Phase 3 — Academic Editor",
+      phase: "Phase 4 — Local AI Engines",
       runtime: "browser-preview",
       platform: "web",
       arch: "browser",
@@ -256,6 +325,67 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
 
   async analyzeTextMetrics(text: string): Promise<TextMetrics> {
     return TextMetricsSchema.parse(computeTextMetrics(text));
+  }
+
+  async getAiRuntimeStatus(_startIfStopped = false): Promise<AiRuntimeStatus> {
+    return AiRuntimeStatusSchema.parse({
+      pythonAvailable: false,
+      workerRunning: false,
+      workerPid: null,
+      pythonVersion: null,
+      profile: this.aiProfile,
+      ramRssMb: 0,
+      activeJobId: null,
+      offlineEnforced: true,
+      trustRemoteCode: false,
+      models: [],
+      ollama: {
+        endpoint: BRAND.ollamaLoopbackUrl,
+        reachable: false,
+        defaultModel: "qwen3.5:4b",
+        defaultModelAvailable: false,
+        installedModels: [],
+        blockedModels: [],
+        error: null,
+      },
+      error: null,
+    });
+  }
+
+  async setAiPerformanceProfile(profile: AiPerformanceProfile): Promise<AiPerformanceProfile> {
+    this.aiProfile = AiPerformanceProfileSchema.parse(profile);
+    return this.aiProfile;
+  }
+
+  async startAiWorker(): Promise<AiRuntimeStatus> {
+    return this.getAiRuntimeStatus(false);
+  }
+
+  async stopAiWorker(): Promise<boolean> {
+    return false;
+  }
+
+  async runAiModelProbe(_input: AiProbeInput): Promise<AiProbeResult> {
+    throw new Error(
+      "Local Python/Ollama inference requires the native Tauri desktop runtime (zero mock results).",
+    );
+  }
+
+  async cancelAiJob(_jobId?: string): Promise<boolean> {
+    return false;
+  }
+
+  async unloadAiModels(_includeOllama = true): Promise<AiUnloadResult> {
+    return AiUnloadResultSchema.parse({
+      unloadedHfModels: [],
+      ollamaUnloaded: false,
+      ramAfterMb: 0,
+      ramFreedMb: 0,
+    });
+  }
+
+  async onAiJobEvent(_listener: (event: AiJobEvent) => void): Promise<() => void> {
+    return () => {};
   }
 }
 

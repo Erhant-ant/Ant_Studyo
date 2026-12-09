@@ -67,6 +67,11 @@ import { AcademicEditor, type EditorSelectionInfo } from "./editor/AcademicEdito
 import { getCatalog } from "./i18n";
 import { createWorkspaceClient, type WorkspaceClient } from "./lib/ipc/client";
 import type {
+  AiJobEvent,
+  AiPerformanceProfile,
+  AiProbeResult,
+  AiProbeTarget,
+  AiRuntimeStatus,
   AppDiagnostics,
   AppLocale,
   DocumentProfile,
@@ -158,6 +163,13 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
   const [diagError, setDiagError] = useState<string | null>(null);
   const [loadingDiag, setLoadingDiag] = useState(true);
 
+  const [aiStatus, setAiStatus] = useState<AiRuntimeStatus | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiJobEvent, setAiJobEvent] = useState<AiJobEvent | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [lastProbe, setLastProbe] = useState<AiProbeResult | null>(null);
+  const activeAiJobIdRef = useRef<string | null>(null);
+
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [tabs, setTabs] = useState<OpenTab[]>(() => [createBlankTab(prefs.locale)]);
   const [activeTabId, setActiveTabId] = useState<string>(() => tabs[0]?.tabId ?? "tab-1");
@@ -223,12 +235,14 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
       setLoadingDiag(true);
       setDiagError(null);
       try {
-        const [diag, docs] = await Promise.all([
+        const [diag, docs, ai] = await Promise.all([
           client.getAppDiagnostics(),
           activeQuery.trim() ? client.searchDocuments(activeQuery) : client.listDocuments(),
+          client.getAiRuntimeStatus(false),
         ]);
         setDiagnostics(diag);
         setDocuments(docs);
+        setAiStatus(ai);
       } catch (err) {
         setDiagError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -257,6 +271,123 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
   useEffect(() => {
     void loadWorkspace("");
   }, [loadWorkspace]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    void client
+      .onAiJobEvent((ev) => {
+        if (!disposed) {
+          setAiJobEvent(ev);
+        }
+      })
+      .then((fn) => {
+        if (disposed) {
+          fn();
+        } else {
+          unlisten = fn;
+        }
+      });
+    return () => {
+      disposed = true;
+      if (unlisten) unlisten();
+    };
+  }, [client]);
+
+  const handleSetAiProfile = useCallback(
+    async (profile: AiPerformanceProfile) => {
+      setAiError(null);
+      try {
+        await client.setAiPerformanceProfile(profile);
+        const updated = await client.getAiRuntimeStatus(false);
+        setAiStatus(updated);
+      } catch (err) {
+        setAiError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [client],
+  );
+
+  const handleStartAiWorker = useCallback(async () => {
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      const updated = await client.startAiWorker();
+      setAiStatus(updated);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAiBusy(false);
+    }
+  }, [client]);
+
+  const handleStopAiWorker = useCallback(async () => {
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      await client.stopAiWorker();
+      const updated = await client.getAiRuntimeStatus(false);
+      setAiStatus(updated);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAiBusy(false);
+    }
+  }, [client]);
+
+  const handleUnloadAiModels = useCallback(async () => {
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      await client.unloadAiModels(true);
+      const updated = await client.getAiRuntimeStatus(false);
+      setAiStatus(updated);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAiBusy(false);
+    }
+  }, [client]);
+
+  const handleRunAiProbe = useCallback(
+    async (target: AiProbeTarget) => {
+      const jobId = `probe-${target}-${Date.now()}`;
+      activeAiJobIdRef.current = jobId;
+      setAiBusy(true);
+      setAiError(null);
+      setAiJobEvent({
+        jobId,
+        state: "queued",
+        message: `${target}...`,
+        percent: 5,
+      });
+      try {
+        const sample = activeTab.contentText.trim();
+        const res = await client.runAiModelProbe({
+          target,
+          jobId,
+          ...(sample.length >= 20 ? { text: sample.slice(0, 1200) } : {}),
+        });
+        setLastProbe(res);
+        const updated = await client.getAiRuntimeStatus(false);
+        setAiStatus(updated);
+      } catch (err) {
+        setAiError(err instanceof Error ? err.message : String(err));
+      } finally {
+        activeAiJobIdRef.current = null;
+        setAiBusy(false);
+      }
+    },
+    [activeTab.contentText, client],
+  );
+
+  const handleCancelAiJob = useCallback(async () => {
+    try {
+      await client.cancelAiJob(activeAiJobIdRef.current ?? undefined);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : String(err));
+    }
+  }, [client]);
 
   useEffect(() => {
     void loadVersions(activeTab.docId);
@@ -1427,6 +1558,18 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                 loadingDiag={loadingDiag}
                 diagError={diagError}
                 onRefreshDiagnostics={() => void loadWorkspace(searchQuery)}
+                isDesktopRuntime={client.isDesktopRuntime()}
+                aiStatus={aiStatus}
+                aiBusy={aiBusy}
+                aiJobEvent={aiJobEvent}
+                aiError={aiError}
+                lastProbe={lastProbe}
+                onSetAiProfile={(profile) => void handleSetAiProfile(profile)}
+                onStartAiWorker={() => void handleStartAiWorker()}
+                onStopAiWorker={() => void handleStopAiWorker()}
+                onUnloadAiModels={() => void handleUnloadAiModels()}
+                onRunAiProbe={(target) => void handleRunAiProbe(target)}
+                onCancelAiJob={() => void handleCancelAiJob()}
                 theme={prefs.theme}
                 onThemeChange={(nextTheme) => updatePrefs((p) => ({ ...p, theme: nextTheme }))}
                 t={t}

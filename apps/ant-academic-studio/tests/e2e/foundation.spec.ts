@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("Phase 3 Tiptap academic editor renders cleanly with multi-tabs, Find/Replace, History, MD import, and 3 themes", async ({
+test("Phase 4 Local AI Engine UI + Phase 3 Tiptap academic editor render cleanly across viewports", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -14,9 +14,19 @@ test("Phase 3 Tiptap academic editor renders cleanly with multi-tabs, Find/Repla
   await page.goto("/");
 
   await expect(page.getByRole("heading", { level: 1, name: "Ant Academic Studio" })).toBeVisible();
+  await expect(page.getByText("Aşama 4 — Yerel AI Motorları")).toBeVisible();
   await expect(
     page.getByRole("toolbar", { name: "Akademik biçimlendirme araç çubuğu" }),
   ).toBeVisible();
+
+  // Verify Sistem tab shows Local AI Engine controls and performance profile switching
+  await page.getByRole("tab", { name: "Sistem", exact: true }).click();
+  await expect(page.getByText("Yerel AI Motoru")).toBeVisible();
+  await page.getByRole("button", { name: "Ekonomik", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Ekonomik", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 
   // Verify zero horizontal overflow at viewport & DPI
   const hasOverflow = await page.evaluate(
