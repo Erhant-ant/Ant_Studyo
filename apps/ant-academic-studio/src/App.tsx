@@ -1,15 +1,58 @@
 import {
-  CheckCircle2,
-  Database,
+  Command,
+  FilePlus2,
   FileText,
-  RefreshCw,
+  Lock,
+  Maximize2,
+  Minimize2,
+  Palette,
+  PanelLeft,
+  PanelRight,
   Search,
-  ShieldCheck,
+  Settings,
+  SlidersHorizontal,
   Trash2,
+  X,
 } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useId, useMemo, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { CommandPalette, type PaletteAction } from "./app/CommandPalette";
+import { RightInspectorPanel } from "./app/RightInspectorPanel";
+import { SettingsDialog } from "./app/SettingsDialog";
 import { BRAND } from "./config/brand";
+import {
+  clampRightPanelWidth,
+  DEFAULT_PREFERENCES,
+  type FontProfile,
+  loadPreferences,
+  RIGHT_PANEL_MAX_WIDTH,
+  RIGHT_PANEL_MIN_WIDTH,
+  savePreferences,
+  syncColorSchemeMeta,
+  type UiPreferences,
+} from "./core/preferences";
 import { computeTextMetrics } from "./core/textMetrics";
+import {
+  Badge,
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  EmptyState,
+  Tooltip,
+  TooltipProvider,
+} from "./design-system";
 import { getCatalog } from "./i18n";
 import { createWorkspaceClient, type WorkspaceClient } from "./lib/ipc/client";
 import type {
@@ -22,44 +65,69 @@ import type {
 
 export interface AppProps {
   client?: WorkspaceClient;
+  initialPreferences?: Partial<UiPreferences>;
 }
 
-export function App({ client: injectedClient }: AppProps = {}) {
+const FONT_CLASS_MAP: Record<FontProfile, string> = {
+  academic: "doc-font-academic",
+  thesis: "doc-font-thesis",
+  ui: "doc-font-ui",
+};
+
+export function App({ client: injectedClient, initialPreferences }: AppProps = {}) {
   const client = useMemo(() => injectedClient ?? createWorkspaceClient(), [injectedClient]);
 
-  const [locale, setLocale] = useState<AppLocale>("tr-TR");
-  const [theme, setTheme] = useState<ThemeId>("emerald-desk");
+  const [prefs, setPrefs] = useState<UiPreferences>(() => ({
+    ...loadPreferences(),
+    ...initialPreferences,
+  }));
+  const [focusMode, setFocusMode] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
+
   const [diagnostics, setDiagnostics] = useState<AppDiagnostics | null>(null);
   const [diagError, setDiagError] = useState<string | null>(null);
-  const [loadingDiag, setLoadingDiag] = useState<boolean>(true);
+  const [loadingDiag, setLoadingDiag] = useState(true);
 
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
-  const [title, setTitle] = useState<string>("");
+  const [activeDocId, setActiveDocId] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
   const [docLanguage, setDocLanguage] = useState<AppLocale>("tr-TR");
   const [profile, setProfile] = useState<DocumentProfile>("article");
-  const [contentText, setContentText] = useState<string>("");
-  const [searchQuery, setSearchQuery] = useState<string>("");
-  const [saving, setSaving] = useState<boolean>(false);
+  const [contentText, setContentText] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [liveStatus, setLiveStatus] = useState<string>("");
+  const [liveStatus, setLiveStatus] = useState("");
 
-  const t = getCatalog(locale);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const t = getCatalog(prefs.locale);
   const liveMetrics = useMemo(() => computeTextMetrics(contentText), [contentText]);
 
   const titleInputId = useId();
   const langSelectId = useId();
   const profileSelectId = useId();
+  const fontSelectId = useId();
   const contentInputId = useId();
   const searchInputId = useId();
-  const themeSelectId = useId();
+
+  const updatePrefs = useCallback((updater: (prev: UiPreferences) => UiPreferences) => {
+    setPrefs((prev) => {
+      const next = updater(prev);
+      savePreferences(next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
-    document.documentElement.lang = locale === "tr-TR" ? "tr" : "en";
-  }, [locale]);
+    document.documentElement.lang = prefs.locale === "tr-TR" ? "tr" : "en";
+  }, [prefs.locale]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    document.documentElement.dataset.theme = prefs.theme;
+    syncColorSchemeMeta(prefs.theme);
+  }, [prefs.theme]);
 
   const loadWorkspace = useCallback(
     async (activeQuery: string) => {
@@ -85,6 +153,89 @@ export function App({ client: injectedClient }: AppProps = {}) {
     void loadWorkspace("");
   }, [loadWorkspace]);
 
+  const startNewDraft = useCallback(() => {
+    setActiveDocId(null);
+    setTitle("");
+    setContentText("");
+    setFormError(null);
+    window.setTimeout(() => titleInputRef.current?.focus(), 0);
+  }, []);
+
+  const selectDocument = useCallback((doc: DocumentSummary) => {
+    setActiveDocId(doc.id);
+    setTitle(doc.title);
+    setDocLanguage(doc.language);
+    setProfile(doc.profile);
+    setContentText(doc.contentText);
+    setFormError(null);
+  }, []);
+
+  // Global keyboard shortcuts (Ctrl+K, Ctrl+\, Ctrl+Shift+\, Ctrl+Shift+F, Escape)
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      } else if (mod && !event.shiftKey && event.key === "\\") {
+        event.preventDefault();
+        setFocusMode(false);
+        updatePrefs((prev) => ({ ...prev, leftCollapsed: !prev.leftCollapsed }));
+      } else if (mod && event.shiftKey && (event.key === "|" || event.key === "\\")) {
+        event.preventDefault();
+        setFocusMode(false);
+        updatePrefs((prev) => ({ ...prev, rightCollapsed: !prev.rightCollapsed }));
+      } else if (mod && event.shiftKey && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        setFocusMode((prev) => !prev);
+      } else if (event.key === "Escape" && focusMode && !paletteOpen && !settingsOpen) {
+        setFocusMode(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [focusMode, paletteOpen, settingsOpen, updatePrefs]);
+
+  // Right panel pointer drag resize
+  useEffect(() => {
+    if (!isResizing) return;
+    const onPointerMove = (event: PointerEvent) => {
+      const nextWidth = clampRightPanelWidth(window.innerWidth - event.clientX);
+      updatePrefs((prev) => ({ ...prev, rightWidth: nextWidth }));
+    };
+    const onPointerUp = () => setIsResizing(false);
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+    };
+  }, [isResizing, updatePrefs]);
+
+  const handleResizerKeyDown = (event: ReactKeyboardEvent<HTMLHRElement>) => {
+    const step = 16;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      updatePrefs((prev) => ({
+        ...prev,
+        rightWidth: clampRightPanelWidth(prev.rightWidth + step),
+      }));
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      updatePrefs((prev) => ({
+        ...prev,
+        rightWidth: clampRightPanelWidth(prev.rightWidth - step),
+      }));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      updatePrefs((prev) => ({ ...prev, rightWidth: RIGHT_PANEL_MIN_WIDTH }));
+    } else if (event.key === "End") {
+      event.preventDefault();
+      updatePrefs((prev) => ({ ...prev, rightWidth: RIGHT_PANEL_MAX_WIDTH }));
+    }
+  };
+
   const handleSearchChange = async (value: string) => {
     setSearchQuery(value);
     try {
@@ -108,14 +259,13 @@ export function App({ client: injectedClient }: AppProps = {}) {
 
     setSaving(true);
     try {
-      await client.createDocument({
+      const created = await client.createDocument({
         title: trimmedTitle,
         language: docLanguage,
         profile,
         contentText,
       });
-      setTitle("");
-      setContentText("");
+      setActiveDocId(created.id);
       setLiveStatus(t.workspace.statusSaved);
       await loadWorkspace(searchQuery);
     } catch (err) {
@@ -128,6 +278,9 @@ export function App({ client: injectedClient }: AppProps = {}) {
   const handleDeleteDocument = async (id: string) => {
     try {
       await client.deleteDocument(id);
+      if (activeDocId === id) {
+        startNewDraft();
+      }
       setLiveStatus(t.workspace.statusDeleted);
       await loadWorkspace(searchQuery);
     } catch (err) {
@@ -135,32 +288,170 @@ export function App({ client: injectedClient }: AppProps = {}) {
     }
   };
 
-  const runtimeLabel =
+  const handleResetLayout = useCallback(() => {
+    updatePrefs((prev) => ({
+      ...prev,
+      leftCollapsed: DEFAULT_PREFERENCES.leftCollapsed,
+      rightCollapsed: DEFAULT_PREFERENCES.rightCollapsed,
+      rightWidth: DEFAULT_PREFERENCES.rightWidth,
+    }));
+    setFocusMode(false);
+    setLiveStatus(t.settings.resetDone);
+  }, [t.settings.resetDone, updatePrefs]);
+
+  const paletteActions: PaletteAction[] = useMemo(
+    () => [
+      {
+        id: "new-doc",
+        label: t.commandPalette.commands.newDocument,
+        keywords: "new yeni belge taslak",
+        onSelect: startNewDraft,
+      },
+      {
+        id: "theme-emerald",
+        label: t.commandPalette.commands.themeEmerald,
+        keywords: "theme tema light emerald açık",
+        onSelect: () => updatePrefs((p) => ({ ...p, theme: "emerald-desk" })),
+      },
+      {
+        id: "theme-obsidian",
+        label: t.commandPalette.commands.themeObsidian,
+        keywords: "theme tema dark obsidian koyu",
+        onSelect: () => updatePrefs((p) => ({ ...p, theme: "obsidian-slate" })),
+      },
+      {
+        id: "theme-paper",
+        label: t.commandPalette.commands.themePaper,
+        keywords: "theme tema paper kağıt akademik",
+        onSelect: () => updatePrefs((p) => ({ ...p, theme: "scholarly-paper" })),
+      },
+      {
+        id: "font-academic",
+        label: t.commandPalette.commands.fontAcademic,
+        keywords: "font serif source",
+        onSelect: () => updatePrefs((p) => ({ ...p, fontProfile: "academic" })),
+      },
+      {
+        id: "font-thesis",
+        label: t.commandPalette.commands.fontThesis,
+        keywords: "font thesis tez times roman tinos",
+        onSelect: () => updatePrefs((p) => ({ ...p, fontProfile: "thesis" })),
+      },
+      {
+        id: "font-ui",
+        label: t.commandPalette.commands.fontUi,
+        keywords: "font sans inter",
+        onSelect: () => updatePrefs((p) => ({ ...p, fontProfile: "ui" })),
+      },
+      {
+        id: "locale-tr",
+        label: t.commandPalette.commands.localeTr,
+        keywords: "language dil türkçe tr",
+        onSelect: () => updatePrefs((p) => ({ ...p, locale: "tr-TR" })),
+      },
+      {
+        id: "locale-en",
+        label: t.commandPalette.commands.localeEn,
+        keywords: "language dil english en",
+        onSelect: () => updatePrefs((p) => ({ ...p, locale: "en-US" })),
+      },
+      {
+        id: "toggle-left",
+        label: t.commandPalette.commands.toggleLeft,
+        shortcut: "Ctrl+\\",
+        keywords: "sidebar left sol panel",
+        onSelect: () => {
+          setFocusMode(false);
+          updatePrefs((p) => ({ ...p, leftCollapsed: !p.leftCollapsed }));
+        },
+      },
+      {
+        id: "toggle-right",
+        label: t.commandPalette.commands.toggleRight,
+        shortcut: "Ctrl+Shift+\\",
+        keywords: "inspector right sağ panel",
+        onSelect: () => {
+          setFocusMode(false);
+          updatePrefs((p) => ({ ...p, rightCollapsed: !p.rightCollapsed }));
+        },
+      },
+      {
+        id: "toggle-focus",
+        label: t.commandPalette.commands.toggleFocus,
+        shortcut: "Ctrl+Shift+F",
+        keywords: "focus odak tam ekran",
+        onSelect: () => setFocusMode((prev) => !prev),
+      },
+      {
+        id: "open-settings",
+        label: t.commandPalette.commands.openSettings,
+        keywords: "settings ayarlar tercih",
+        onSelect: () => setSettingsOpen(true),
+      },
+      {
+        id: "refresh-diag",
+        label: t.commandPalette.commands.refreshDiagnostics,
+        keywords: "diagnostics sistem yenile sqlite",
+        onSelect: () => void loadWorkspace(searchQuery),
+      },
+    ],
+    [loadWorkspace, searchQuery, startNewDraft, t.commandPalette.commands, updatePrefs],
+  );
+
+  const showLeftPanel = !focusMode;
+  const showRightPanel = !focusMode && !prefs.rightCollapsed;
+  const runtimeShort =
     diagnostics?.runtime === "tauri-desktop"
-      ? t.runtimeLabels.tauriDesktop
-      : t.runtimeLabels.browserPreview;
+      ? t.runtimeLabels.tauriShort
+      : t.runtimeLabels.browserShort;
 
   return (
-    <div
-      className="min-h-screen flex flex-col"
-      style={{ backgroundColor: "var(--bg-app)", color: "var(--text-primary)" }}
-    >
-      <a
-        href="#main-content"
-        className="visually-hidden fixed top-2 left-2 z-50 rounded px-3 py-2 text-sm font-medium"
-        style={{ backgroundColor: "var(--brand-primary)", color: "var(--brand-on-primary)" }}
+    <TooltipProvider>
+      <div
+        className="flex h-screen flex-col overflow-hidden"
+        style={{ backgroundColor: "var(--bg-app)", color: "var(--text-primary)" }}
       >
-        {t.skipToMain}
-      </a>
+        <a
+          href="#main-editor"
+          className="visually-hidden fixed left-2 top-2 z-50 rounded px-3 py-2 text-xs font-medium"
+          style={{
+            backgroundColor: "var(--brand-primary)",
+            color: "var(--brand-on-primary)",
+          }}
+        >
+          {t.skipToMain}
+        </a>
 
-      <header
-        className="border-b px-5 py-3"
-        style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-      >
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div role="status" aria-live="polite" className="visually-hidden">
+          {liveStatus}
+        </div>
+
+        {/* Top Desktop Bar (44px) */}
+        <header
+          className="flex h-11 shrink-0 items-center justify-between gap-2 border-b px-3"
+          style={{
+            backgroundColor: "var(--bg-surface)",
+            borderColor: "var(--border-subtle)",
+          }}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <Tooltip content={t.topbar.toggleLeftPanel} shortcut="Ctrl+\">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t.topbar.toggleLeftPanel}
+                aria-expanded={!prefs.leftCollapsed && !focusMode}
+                onClick={() => {
+                  setFocusMode(false);
+                  updatePrefs((p) => ({ ...p, leftCollapsed: !p.leftCollapsed }));
+                }}
+              >
+                <PanelLeft size={16} aria-hidden="true" />
+              </Button>
+            </Tooltip>
+
             <div
-              className="flex h-9 w-9 items-center justify-center rounded-md text-sm font-bold"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-xs font-bold"
               style={{
                 backgroundColor: "var(--brand-primary)",
                 color: "var(--brand-on-primary)",
@@ -169,264 +460,409 @@ export function App({ client: injectedClient }: AppProps = {}) {
             >
               A
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base font-semibold tracking-tight m-0">{BRAND.name}</h1>
-                <span
-                  className="rounded px-2 py-0.5 text-xs font-medium"
-                  style={{
-                    backgroundColor: "var(--bg-accent-soft)",
-                    color: "var(--text-accent)",
-                  }}
-                >
-                  {t.phaseBadge}
-                </span>
-              </div>
-              <p className="m-0 text-xs" style={{ color: "var(--text-secondary)" }}>
-                {t.appTagline}
-              </p>
+
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="m-0 truncate text-sm font-semibold tracking-tight">{BRAND.name}</h1>
+              <Badge variant="brand" className="hidden sm:inline-flex">
+                {t.phaseBadge}
+              </Badge>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5">
-              <label
-                htmlFor={themeSelectId}
-                className="text-xs font-medium"
-                style={{ color: "var(--text-secondary)" }}
+          <div className="flex items-center gap-1.5">
+            <Tooltip content={t.topbar.commandPaletteButton} shortcut="Ctrl+K">
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label={t.topbar.commandPaletteButton}
+                onClick={() => setPaletteOpen(true)}
               >
-                {t.themeLabel}
-              </label>
-              <select
-                id={themeSelectId}
-                value={theme}
-                onChange={(e) => setTheme(e.target.value as ThemeId)}
-                className="min-h-8 rounded border px-2 py-1 text-xs"
-                style={{
-                  backgroundColor: "var(--bg-subtle)",
-                  borderColor: "var(--border-subtle)",
-                  color: "var(--text-primary)",
+                <Command size={13} aria-hidden="true" />
+                <span className="hidden md:inline">{t.topbar.commandPaletteHint}</span>
+                <kbd
+                  className="rounded border px-1 text-[10px] tabular-nums"
+                  style={{
+                    borderColor: "var(--border-subtle)",
+                    backgroundColor: "var(--bg-subtle)",
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  Ctrl+K
+                </kbd>
+              </Button>
+            </Tooltip>
+
+            <Tooltip
+              content={focusMode ? t.topbar.focusModeExit : t.topbar.focusModeEnter}
+              shortcut="Ctrl+Shift+F"
+            >
+              <Button
+                variant={focusMode ? "primary" : "ghost"}
+                size="icon"
+                aria-label={focusMode ? t.topbar.focusModeExit : t.topbar.focusModeEnter}
+                aria-pressed={focusMode}
+                onClick={() => setFocusMode((prev) => !prev)}
+              >
+                {focusMode ? (
+                  <Minimize2 size={15} aria-hidden="true" />
+                ) : (
+                  <Maximize2 size={15} aria-hidden="true" />
+                )}
+              </Button>
+            </Tooltip>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={t.topbar.menuButton}>
+                  <SlidersHorizontal size={15} aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>{t.topbar.menuThemeGroup}</DropdownMenuLabel>
+                {(
+                  [
+                    ["emerald-desk", t.themes.emeraldDesk],
+                    ["obsidian-slate", t.themes.obsidianSlate],
+                    ["scholarly-paper", t.themes.scholarlyPaper],
+                  ] as const
+                ).map(([themeId, label]) => (
+                  <DropdownMenuItem
+                    key={themeId}
+                    icon={<Palette size={13} />}
+                    onSelect={() => updatePrefs((p) => ({ ...p, theme: themeId as ThemeId }))}
+                  >
+                    {prefs.theme === themeId ? `• ${label}` : label}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{t.topbar.menuLanguageGroup}</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => updatePrefs((p) => ({ ...p, locale: "tr-TR" }))}>
+                  {prefs.locale === "tr-TR" ? "• Türkçe (tr-TR)" : "Türkçe (tr-TR)"}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => updatePrefs((p) => ({ ...p, locale: "en-US" }))}>
+                  {prefs.locale === "en-US" ? "• English (en-US)" : "English (en-US)"}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  icon={<Settings size={13} />}
+                  onSelect={() => setSettingsOpen(true)}
+                >
+                  {t.topbar.menuSettings}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <Tooltip content={t.topbar.toggleRightPanel} shortcut="Ctrl+Shift+\">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t.topbar.toggleRightPanel}
+                aria-expanded={showRightPanel}
+                onClick={() => {
+                  setFocusMode(false);
+                  updatePrefs((p) => ({ ...p, rightCollapsed: !p.rightCollapsed }));
                 }}
               >
-                <option value="emerald-desk">{t.themes.emeraldDesk}</option>
-                <option value="obsidian-slate">{t.themes.obsidianSlate}</option>
-                <option value="scholarly-paper">{t.themes.scholarlyPaper}</option>
-              </select>
-            </div>
-
-            <fieldset
-              className="flex items-center rounded border p-0.5"
-              style={{
-                borderColor: "var(--border-subtle)",
-                backgroundColor: "var(--bg-subtle)",
-              }}
-            >
-              <legend className="visually-hidden">{t.languageSwitchLabel}</legend>
-              <button
-                type="button"
-                aria-pressed={locale === "tr-TR"}
-                onClick={() => setLocale("tr-TR")}
-                className="min-h-7 min-w-9 rounded px-2 text-xs font-medium cursor-pointer"
-                style={
-                  locale === "tr-TR"
-                    ? {
-                        backgroundColor: "var(--brand-primary)",
-                        color: "var(--brand-on-primary)",
-                      }
-                    : { backgroundColor: "transparent", color: "var(--text-secondary)" }
-                }
-              >
-                TR
-              </button>
-              <button
-                type="button"
-                aria-pressed={locale === "en-US"}
-                onClick={() => setLocale("en-US")}
-                className="min-h-7 min-w-9 rounded px-2 text-xs font-medium cursor-pointer"
-                style={
-                  locale === "en-US"
-                    ? {
-                        backgroundColor: "var(--brand-primary)",
-                        color: "var(--brand-on-primary)",
-                      }
-                    : { backgroundColor: "transparent", color: "var(--text-secondary)" }
-                }
-              >
-                EN
-              </button>
-            </fieldset>
+                <PanelRight size={16} aria-hidden="true" />
+              </Button>
+            </Tooltip>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 py-6">
-        <div role="status" aria-live="polite" className="visually-hidden">
-          {liveStatus}
-        </div>
-
-        <section
-          aria-labelledby="diagnostics-heading"
-          className="mb-6 rounded-lg border p-4"
-          style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-        >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <ShieldCheck size={18} aria-hidden="true" style={{ color: "var(--brand-primary)" }} />
-              <h2 id="diagnostics-heading" className="m-0 text-sm font-semibold">
-                {t.diagnostics.heading}
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => void loadWorkspace(searchQuery)}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium cursor-pointer"
+        {/* Main 3-Panel Body */}
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          {/* Left Navigation Sidebar */}
+          {showLeftPanel && (
+            <nav
+              aria-label={t.sidebar.navLabel}
+              className="flex shrink-0 flex-col border-r transition-[width] duration-150"
               style={{
+                width: prefs.leftCollapsed ? "52px" : "248px",
+                backgroundColor: "var(--bg-panel)",
                 borderColor: "var(--border-subtle)",
-                backgroundColor: "var(--bg-subtle)",
-                color: "var(--text-primary)",
               }}
             >
-              <RefreshCw size={14} aria-hidden="true" />
-              {t.diagnostics.refresh}
-            </button>
-          </div>
+              {prefs.leftCollapsed ? (
+                <div className="flex flex-1 flex-col items-center justify-between py-3">
+                  <Tooltip content={t.sidebar.newDocument} side="right">
+                    <Button
+                      variant="primary"
+                      size="icon"
+                      aria-label={t.sidebar.newDocument}
+                      onClick={startNewDraft}
+                    >
+                      <FilePlus2 size={16} aria-hidden="true" />
+                    </Button>
+                  </Tooltip>
+                  <Tooltip content={t.sidebar.settings} side="right">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t.sidebar.settings}
+                      onClick={() => setSettingsOpen(true)}
+                    >
+                      <Settings size={16} aria-hidden="true" />
+                    </Button>
+                  </Tooltip>
+                </div>
+              ) : (
+                <>
+                  <div
+                    className="space-y-2.5 border-b p-3"
+                    style={{ borderColor: "var(--border-subtle)" }}
+                  >
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      className="w-full justify-center"
+                      onClick={startNewDraft}
+                    >
+                      <FilePlus2 size={14} aria-hidden="true" />
+                      {t.sidebar.newDocument}
+                    </Button>
 
-          {diagError && (
-            <div
-              role="alert"
-              className="mb-3 rounded border px-3 py-2 text-xs"
-              style={{
-                backgroundColor: "var(--error-bg)",
-                color: "var(--error-text)",
-                borderColor: "var(--error-text)",
-              }}
-            >
-              {t.diagnostics.errorPrefix} {diagError}
-            </div>
+                    <div>
+                      <label htmlFor={searchInputId} className="visually-hidden">
+                        {t.sidebar.searchLabel}
+                      </label>
+                      <div className="relative">
+                        <Search
+                          size={13}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"
+                          style={{ color: "var(--text-secondary)" }}
+                        />
+                        <input
+                          id={searchInputId}
+                          type="search"
+                          value={searchQuery}
+                          onChange={(e) => void handleSearchChange(e.target.value)}
+                          placeholder={t.sidebar.searchPlaceholder}
+                          className="min-h-8 w-full rounded-md border py-1 pl-8 pr-7 text-xs"
+                          style={{
+                            backgroundColor: "var(--bg-surface)",
+                            borderColor: "var(--border-subtle)",
+                            color: "var(--text-primary)",
+                          }}
+                        />
+                        {searchQuery && (
+                          <button
+                            type="button"
+                            aria-label={t.sidebar.clearSearch}
+                            onClick={() => void handleSearchChange("")}
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 cursor-pointer"
+                            style={{ color: "var(--text-secondary)" }}
+                          >
+                            <X size={13} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 overflow-y-auto p-3">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span
+                        className="text-[11px] font-semibold uppercase tracking-wider"
+                        style={{ color: "var(--text-secondary)" }}
+                      >
+                        {t.sidebar.recentDocuments}
+                      </span>
+                      <span
+                        className="rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums"
+                        style={{
+                          backgroundColor: "var(--bg-accent-soft)",
+                          color: "var(--text-accent)",
+                        }}
+                      >
+                        {documents.length}
+                      </span>
+                    </div>
+
+                    {documents.length === 0 ? (
+                      <EmptyState
+                        icon={<FileText size={18} />}
+                        title={
+                          searchQuery.trim() ? t.sidebar.emptySearchTitle : t.sidebar.emptyTitle
+                        }
+                        description={
+                          searchQuery.trim()
+                            ? t.sidebar.emptySearchDescription
+                            : t.sidebar.emptyDescription
+                        }
+                      />
+                    ) : (
+                      <ul className="m-0 list-none space-y-1.5 p-0">
+                        {documents.map((doc) => {
+                          const isSelected = activeDocId === doc.id;
+                          return (
+                            <li
+                              key={doc.id}
+                              className="group flex items-start justify-between gap-1 rounded-md border p-2"
+                              style={{
+                                borderColor: isSelected
+                                  ? "var(--brand-primary)"
+                                  : "var(--border-subtle)",
+                                backgroundColor: isSelected
+                                  ? "var(--bg-accent-soft)"
+                                  : "var(--bg-surface)",
+                              }}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => selectDocument(doc)}
+                                className="min-w-0 flex-1 text-left cursor-pointer bg-transparent border-0 p-0"
+                                style={{ color: "var(--text-primary)" }}
+                              >
+                                <div className="truncate text-xs font-semibold">{doc.title}</div>
+                                <div
+                                  className="mt-0.5 text-[11px]"
+                                  style={{ color: "var(--text-secondary)" }}
+                                >
+                                  {doc.language} •{" "}
+                                  <span className="tabular-nums">{doc.wordCount}</span>{" "}
+                                  {t.sidebar.wordsUnit}
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`${t.sidebar.deleteDocument}: ${doc.title}`}
+                                onClick={() => void handleDeleteDocument(doc.id)}
+                                className="inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded border-0 bg-transparent p-1 cursor-pointer"
+                                style={{ color: "var(--error-text)" }}
+                              >
+                                <Trash2 size={13} aria-hidden="true" />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div className="border-t p-2.5" style={{ borderColor: "var(--border-subtle)" }}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full justify-start"
+                      onClick={() => setSettingsOpen(true)}
+                    >
+                      <Settings size={14} aria-hidden="true" />
+                      {t.sidebar.settings}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </nav>
           )}
 
-          {loadingDiag && !diagnostics ? (
-            <p className="m-0 text-xs" style={{ color: "var(--text-secondary)" }}>
-              {t.diagnostics.loading}
-            </p>
-          ) : (
-            diagnostics && (
-              <dl className="m-0 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
-                <div
-                  className="rounded border p-2.5"
-                  style={{
-                    borderColor: "var(--border-subtle)",
-                    backgroundColor: "var(--bg-subtle)",
-                  }}
-                >
-                  <dt className="font-medium" style={{ color: "var(--text-secondary)" }}>
-                    {t.diagnostics.runtime}
-                  </dt>
-                  <dd className="m-0 mt-1 font-semibold">{runtimeLabel}</dd>
-                </div>
-
-                <div
-                  className="rounded border p-2.5"
-                  style={{
-                    borderColor: "var(--border-subtle)",
-                    backgroundColor: "var(--bg-subtle)",
-                  }}
-                >
-                  <dt className="font-medium" style={{ color: "var(--text-secondary)" }}>
-                    {t.diagnostics.database}
-                  </dt>
-                  <dd className="m-0 mt-1 flex items-center gap-1.5 font-semibold">
-                    <CheckCircle2
-                      size={14}
-                      aria-hidden="true"
-                      style={{ color: "var(--brand-primary)" }}
-                    />
-                    <span>
-                      {t.diagnostics.ready} (SQLite{" "}
-                      <span className="tabular-nums">{diagnostics.database.sqliteVersion}</span>)
-                    </span>
-                  </dd>
-                </div>
-
-                <div
-                  className="rounded border p-2.5"
-                  style={{
-                    borderColor: "var(--border-subtle)",
-                    backgroundColor: "var(--bg-subtle)",
-                  }}
-                >
-                  <dt className="font-medium" style={{ color: "var(--text-secondary)" }}>
-                    {t.diagnostics.fts5} / {t.diagnostics.schema}
-                  </dt>
-                  <dd className="m-0 mt-1 font-semibold">
-                    {diagnostics.database.fts5Enabled
-                      ? t.diagnostics.enabled
-                      : t.diagnostics.disabled}{" "}
-                    • <span className="tabular-nums">v{diagnostics.database.schemaVersion}</span>
-                  </dd>
-                </div>
-
-                <div
-                  className="rounded border p-2.5 sm:col-span-2"
-                  style={{
-                    borderColor: "var(--border-subtle)",
-                    backgroundColor: "var(--bg-subtle)",
-                  }}
-                >
-                  <dt className="font-medium" style={{ color: "var(--text-secondary)" }}>
-                    {t.diagnostics.privacy}
-                  </dt>
-                  <dd className="m-0 mt-1 font-semibold">{t.diagnostics.localOnlyValue}</dd>
-                </div>
-
-                <div
-                  className="rounded border p-2.5"
-                  style={{
-                    borderColor: "var(--border-subtle)",
-                    backgroundColor: "var(--bg-subtle)",
-                  }}
-                >
-                  <dt className="font-medium" style={{ color: "var(--text-secondary)" }}>
-                    {t.diagnostics.ollamaEndpoint}
-                  </dt>
-                  <dd className="m-0 mt-1 font-semibold tabular-nums">
-                    {diagnostics.security.ollamaEndpoint}
-                  </dd>
-                </div>
-              </dl>
-            )
-          )}
-        </section>
-
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <section
-            aria-labelledby="new-doc-heading"
-            className="rounded-lg border p-5 lg:col-span-7"
-            style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
+          {/* Center Academic Document Canvas */}
+          <main
+            id="main-editor"
+            tabIndex={-1}
+            className="flex min-w-0 flex-1 flex-col overflow-y-auto"
+            style={{ backgroundColor: "var(--bg-app)" }}
           >
-            <div className="mb-3 flex items-center gap-2">
-              <FileText size={18} aria-hidden="true" style={{ color: "var(--brand-primary)" }} />
-              <h2 id="new-doc-heading" className="m-0 text-sm font-semibold">
-                {t.workspace.heading}
-              </h2>
-            </div>
-            <p
-              className="mb-4 mt-0 text-xs leading-relaxed"
-              style={{ color: "var(--text-secondary)" }}
+            {/* Compact Editor Format / Metadata Bar */}
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2"
+              style={{
+                backgroundColor: "var(--bg-surface)",
+                borderColor: "var(--border-subtle)",
+              }}
             >
-              {t.workspace.description}
-            </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={activeDocId ? "brand" : "neutral"}>
+                  {activeDocId ? t.workspace.viewingSavedBadge : t.workspace.draftBadge}
+                </Badge>
 
-            <form onSubmit={(e) => void handleCreateDocument(e)} noValidate className="space-y-3">
-              <div>
-                <label
-                  htmlFor={titleInputId}
-                  className="mb-1 block text-xs font-medium"
-                  style={{ color: "var(--text-primary)" }}
+                <label htmlFor={langSelectId} className="visually-hidden">
+                  {t.workspace.languageLabel}
+                </label>
+                <select
+                  id={langSelectId}
+                  value={docLanguage}
+                  onChange={(e) => setDocLanguage(e.target.value as AppLocale)}
+                  className="min-h-8 rounded border px-2 text-xs"
+                  style={{
+                    backgroundColor: "var(--bg-subtle)",
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--text-primary)",
+                  }}
                 >
+                  <option value="tr-TR">Türkçe (tr-TR)</option>
+                  <option value="en-US">English (en-US)</option>
+                </select>
+
+                <label htmlFor={profileSelectId} className="visually-hidden">
+                  {t.workspace.profileLabel}
+                </label>
+                <select
+                  id={profileSelectId}
+                  value={profile}
+                  onChange={(e) => setProfile(e.target.value as DocumentProfile)}
+                  className="min-h-8 rounded border px-2 text-xs"
+                  style={{
+                    backgroundColor: "var(--bg-subtle)",
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--text-primary)",
+                  }}
+                >
+                  <option value="article">{t.workspace.profiles.article}</option>
+                  <option value="thesis">{t.workspace.profiles.thesis}</option>
+                  <option value="proposal">{t.workspace.profiles.proposal}</option>
+                </select>
+
+                <label htmlFor={fontSelectId} className="visually-hidden">
+                  {t.fonts.label}
+                </label>
+                <select
+                  id={fontSelectId}
+                  value={prefs.fontProfile}
+                  onChange={(e) =>
+                    updatePrefs((p) => ({ ...p, fontProfile: e.target.value as FontProfile }))
+                  }
+                  className="min-h-8 rounded border px-2 text-xs"
+                  style={{
+                    backgroundColor: "var(--bg-subtle)",
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--text-primary)",
+                  }}
+                >
+                  <option value="academic">{t.fonts.academic}</option>
+                  <option value="thesis">{t.fonts.thesis}</option>
+                  <option value="ui">{t.fonts.ui}</option>
+                </select>
+              </div>
+
+              <Button
+                type="submit"
+                form="academic-draft-form"
+                variant="primary"
+                size="sm"
+                disabled={saving}
+              >
+                {saving ? t.workspace.savingButton : t.workspace.saveButton}
+              </Button>
+            </div>
+
+            {/* Paper-Centered Academic Surface */}
+            <div className="flex-1 px-4 py-6 sm:px-8">
+              <form
+                id="academic-draft-form"
+                onSubmit={(e) => void handleCreateDocument(e)}
+                noValidate
+                className="mx-auto flex max-w-3xl flex-col rounded-lg border p-6 sm:p-8"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                <label htmlFor={titleInputId} className="visually-hidden">
                   {t.workspace.titleLabel}
                 </label>
                 <input
+                  ref={titleInputRef}
                   id={titleInputId}
                   type="text"
                   value={title}
@@ -435,293 +871,145 @@ export function App({ client: injectedClient }: AppProps = {}) {
                   maxLength={200}
                   required
                   aria-invalid={formError ? "true" : undefined}
-                  className="w-full rounded border px-3 py-2 text-sm"
+                  className={`w-full border-0 border-b bg-transparent pb-3 text-xl font-semibold tracking-tight outline-none ${FONT_CLASS_MAP[prefs.fontProfile]}`}
                   style={{
-                    backgroundColor: "var(--bg-subtle)",
                     borderColor: "var(--border-subtle)",
                     color: "var(--text-primary)",
                   }}
                 />
-              </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor={langSelectId}
-                    className="mb-1 block text-xs font-medium"
-                    style={{ color: "var(--text-primary)" }}
+                {formError && (
+                  <p
+                    role="alert"
+                    className="mb-0 mt-2.5 text-xs font-medium"
+                    style={{ color: "var(--error-text)" }}
                   >
-                    {t.workspace.languageLabel}
-                  </label>
-                  <select
-                    id={langSelectId}
-                    value={docLanguage}
-                    onChange={(e) => setDocLanguage(e.target.value as AppLocale)}
-                    className="min-h-9 w-full rounded border px-2.5 py-1.5 text-sm"
-                    style={{
-                      backgroundColor: "var(--bg-subtle)",
-                      borderColor: "var(--border-subtle)",
-                      color: "var(--text-primary)",
-                    }}
-                  >
-                    <option value="tr-TR">Türkçe (tr-TR)</option>
-                    <option value="en-US">English (en-US)</option>
-                  </select>
-                </div>
+                    {formError}
+                  </p>
+                )}
 
-                <div>
-                  <label
-                    htmlFor={profileSelectId}
-                    className="mb-1 block text-xs font-medium"
-                    style={{ color: "var(--text-primary)" }}
-                  >
-                    {t.workspace.profileLabel}
-                  </label>
-                  <select
-                    id={profileSelectId}
-                    value={profile}
-                    onChange={(e) => setProfile(e.target.value as DocumentProfile)}
-                    className="min-h-9 w-full rounded border px-2.5 py-1.5 text-sm"
-                    style={{
-                      backgroundColor: "var(--bg-subtle)",
-                      borderColor: "var(--border-subtle)",
-                      color: "var(--text-primary)",
-                    }}
-                  >
-                    <option value="article">{t.workspace.profiles.article}</option>
-                    <option value="thesis">{t.workspace.profiles.thesis}</option>
-                    <option value="proposal">{t.workspace.profiles.proposal}</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor={contentInputId}
-                  className="mb-1 block text-xs font-medium"
-                  style={{ color: "var(--text-primary)" }}
-                >
+                <label htmlFor={contentInputId} className="visually-hidden">
                   {t.workspace.contentLabel}
                 </label>
                 <textarea
                   id={contentInputId}
-                  rows={5}
+                  rows={14}
                   value={contentText}
                   onChange={(e) => setContentText(e.target.value)}
                   placeholder={t.workspace.contentPlaceholder}
-                  className="w-full rounded border px-3 py-2 text-sm leading-relaxed"
-                  style={{
-                    backgroundColor: "var(--bg-subtle)",
-                    borderColor: "var(--border-subtle)",
-                    color: "var(--text-primary)",
-                  }}
+                  className={`mt-4 min-h-80 w-full resize-y border-0 bg-transparent text-base leading-8 outline-none ${FONT_CLASS_MAP[prefs.fontProfile]}`}
+                  style={{ color: "var(--text-primary)" }}
                 />
-              </div>
-
-              <div
-                className="flex flex-wrap items-center justify-between gap-2 rounded border px-3 py-2 text-xs"
-                style={{
-                  borderColor: "var(--border-subtle)",
-                  backgroundColor: "var(--bg-subtle)",
-                  color: "var(--text-secondary)",
-                }}
-              >
-                <div className="flex flex-wrap items-center gap-3">
-                  <span>
-                    {t.metrics.words}:{" "}
-                    <strong className="tabular-nums" style={{ color: "var(--text-primary)" }}>
-                      {liveMetrics.words}
-                    </strong>
-                  </span>
-                  <span>
-                    {t.metrics.characters}:{" "}
-                    <strong className="tabular-nums" style={{ color: "var(--text-primary)" }}>
-                      {liveMetrics.characters}
-                    </strong>
-                  </span>
-                  <span>
-                    {t.metrics.sentences}:{" "}
-                    <strong className="tabular-nums" style={{ color: "var(--text-primary)" }}>
-                      {liveMetrics.sentences}
-                    </strong>
-                  </span>
-                  <span>
-                    {t.metrics.paragraphs}:{" "}
-                    <strong className="tabular-nums" style={{ color: "var(--text-primary)" }}>
-                      {liveMetrics.paragraphs}
-                    </strong>
-                  </span>
-                </div>
-              </div>
-
-              {formError && (
-                <p
-                  role="alert"
-                  className="m-0 text-xs font-medium"
-                  style={{ color: "var(--error-text)" }}
-                >
-                  {formError}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex min-h-9 items-center justify-center rounded px-4 py-2 text-sm font-medium cursor-pointer disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--brand-primary)",
-                  color: "var(--brand-on-primary)",
-                }}
-              >
-                {saving ? t.workspace.savingButton : t.workspace.saveButton}
-              </button>
-            </form>
-          </section>
-
-          <section
-            aria-labelledby="stored-docs-heading"
-            className="rounded-lg border p-5 lg:col-span-5"
-            style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-          >
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Database size={18} aria-hidden="true" style={{ color: "var(--brand-primary)" }} />
-                <h2 id="stored-docs-heading" className="m-0 text-sm font-semibold">
-                  {t.workspace.documentsHeading}
-                </h2>
-              </div>
-              <span
-                className="rounded px-2 py-0.5 text-xs font-medium tabular-nums"
-                style={{ backgroundColor: "var(--bg-accent-soft)", color: "var(--text-accent)" }}
-              >
-                {documents.length}
-              </span>
+              </form>
             </div>
+          </main>
 
-            <div className="mb-3">
-              <label
-                htmlFor={searchInputId}
-                className="mb-1 block text-xs font-medium"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                {t.workspace.searchLabel}
-              </label>
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <Search
-                    size={14}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"
-                    style={{ color: "var(--text-secondary)" }}
-                  />
-                  <input
-                    id={searchInputId}
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => void handleSearchChange(e.target.value)}
-                    placeholder={t.workspace.searchPlaceholder}
-                    className="min-h-9 w-full rounded border py-1.5 pl-8 pr-3 text-xs"
-                    style={{
-                      backgroundColor: "var(--bg-subtle)",
-                      borderColor: "var(--border-subtle)",
-                      color: "var(--text-primary)",
-                    }}
-                  />
-                </div>
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => void handleSearchChange("")}
-                    className="min-h-9 rounded border px-2.5 text-xs font-medium cursor-pointer"
-                    style={{
-                      borderColor: "var(--border-subtle)",
-                      backgroundColor: "var(--bg-subtle)",
-                      color: "var(--text-primary)",
-                    }}
-                  >
-                    {t.workspace.clearSearch}
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {documents.length === 0 ? (
-              <p
-                className="rounded border border-dashed p-4 text-xs"
-                style={{
-                  borderColor: "var(--border-subtle)",
-                  color: "var(--text-secondary)",
+          {/* Resizable Right Inspection Panel */}
+          {showRightPanel && (
+            <>
+              <hr
+                tabIndex={0}
+                aria-orientation="vertical"
+                aria-label={t.inspector.resizeHandleLabel}
+                aria-valuemin={RIGHT_PANEL_MIN_WIDTH}
+                aria-valuemax={RIGHT_PANEL_MAX_WIDTH}
+                aria-valuenow={prefs.rightWidth}
+                data-resizing={isResizing ? "true" : "false"}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  setIsResizing(true);
                 }}
-              >
-                {searchQuery.trim() ? t.workspace.emptySearch : t.workspace.emptyList}
-              </p>
-            ) : (
-              <ul className="m-0 list-none space-y-2 p-0">
-                {documents.map((doc) => (
-                  <li
-                    key={doc.id}
-                    className="rounded border p-3"
-                    style={{
-                      borderColor: "var(--border-subtle)",
-                      backgroundColor: "var(--bg-subtle)",
-                    }}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="m-0 truncate text-sm font-semibold">{doc.title}</h3>
-                        <p
-                          className="m-0 mt-0.5 text-xs"
-                          style={{ color: "var(--text-secondary)" }}
-                        >
-                          {doc.language} • {t.workspace.profiles[doc.profile]} •{" "}
-                          <span className="tabular-nums">{doc.wordCount}</span>{" "}
-                          {t.workspace.wordsUnit}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteDocument(doc.id)}
-                        aria-label={`${t.workspace.deleteDocument}: ${doc.title}`}
-                        className="inline-flex min-h-8 min-w-8 items-center justify-center rounded border px-2 text-xs cursor-pointer"
-                        style={{
-                          borderColor: "var(--border-subtle)",
-                          backgroundColor: "var(--bg-surface)",
-                          color: "var(--error-text)",
-                        }}
-                      >
-                        <Trash2 size={14} aria-hidden="true" />
-                      </button>
-                    </div>
-                    {doc.contentText && (
-                      <p
-                        className="m-0 mt-2 line-clamp-2 text-xs leading-relaxed"
-                        style={{ color: "var(--text-secondary)" }}
-                      >
-                        {doc.contentText}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+                onKeyDown={handleResizerKeyDown}
+                className="panel-resizer m-0 h-full shrink-0 border-0"
+              />
+              <RightInspectorPanel
+                width={prefs.rightWidth}
+                metrics={liveMetrics}
+                activeDocId={activeDocId}
+                docLanguage={docLanguage}
+                docProfile={profile}
+                diagnostics={diagnostics}
+                loadingDiag={loadingDiag}
+                diagError={diagError}
+                onRefreshDiagnostics={() => void loadWorkspace(searchQuery)}
+                theme={prefs.theme}
+                onThemeChange={(nextTheme) => updatePrefs((p) => ({ ...p, theme: nextTheme }))}
+                t={t}
+              />
+            </>
+          )}
         </div>
-      </main>
 
-      <footer
-        className="border-t px-5 py-3 text-xs"
-        style={{
-          backgroundColor: "var(--bg-surface)",
-          borderColor: "var(--border-subtle)",
-          color: "var(--text-secondary)",
-        }}
-      >
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
-          <span>{t.footer.privacyNotice}</span>
-          <span>{t.footer.nextPhaseNote}</span>
-        </div>
-      </footer>
-    </div>
+        {/* Bottom Status Bar (28px) */}
+        <footer
+          className="flex h-7 shrink-0 items-center justify-between gap-3 border-t px-3 text-[11px]"
+          style={{
+            backgroundColor: "var(--bg-surface)",
+            borderColor: "var(--border-subtle)",
+            color: "var(--text-secondary)",
+          }}
+        >
+          <div className="flex items-center gap-3 overflow-hidden">
+            <span>
+              {t.metrics.words}:{" "}
+              <strong className="tabular-nums" style={{ color: "var(--text-primary)" }}>
+                {liveMetrics.words}
+              </strong>
+            </span>
+            <span>
+              {t.metrics.characters}:{" "}
+              <strong className="tabular-nums" style={{ color: "var(--text-primary)" }}>
+                {liveMetrics.characters}
+              </strong>
+            </span>
+            <span className="hidden sm:inline">
+              {t.metrics.sentences}:{" "}
+              <strong className="tabular-nums" style={{ color: "var(--text-primary)" }}>
+                {liveMetrics.sentences}
+              </strong>
+            </span>
+            <span className="hidden md:inline">
+              {t.metrics.paragraphs}:{" "}
+              <strong className="tabular-nums" style={{ color: "var(--text-primary)" }}>
+                {liveMetrics.paragraphs}
+              </strong>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="hidden sm:inline">{runtimeShort}</span>
+            <span
+              className="inline-flex items-center gap-1 font-medium"
+              style={{ color: "var(--text-accent)" }}
+            >
+              <Lock size={11} aria-hidden="true" />
+              {t.statusBar.localBadge}
+            </span>
+          </div>
+        </footer>
+
+        <CommandPalette
+          open={paletteOpen}
+          onOpenChange={setPaletteOpen}
+          actions={paletteActions}
+          t={t}
+        />
+
+        <SettingsDialog
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          theme={prefs.theme}
+          onThemeChange={(nextTheme) => updatePrefs((p) => ({ ...p, theme: nextTheme }))}
+          locale={prefs.locale}
+          onLocaleChange={(nextLocale) => updatePrefs((p) => ({ ...p, locale: nextLocale }))}
+          fontProfile={prefs.fontProfile}
+          onFontProfileChange={(nextFont) => updatePrefs((p) => ({ ...p, fontProfile: nextFont }))}
+          onResetLayout={handleResetLayout}
+          t={t}
+        />
+      </div>
+    </TooltipProvider>
   );
 }
+
 export default App;

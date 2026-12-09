@@ -2,6 +2,20 @@
 
 Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimini ve [Semantic Versioning](https://semver.org/) ilkelerini izler.
 
+## [Unreleased] — Aşama 2 (2026-12-09)
+
+### Eklendi
+- **Profesyonel Tasarım Sistemi (`WP-2.1`–`WP-2.5`):**
+  - 3 tam tema token sistemi (`src/styles/tokens.css`): `Emerald Desk`, `Obsidian Slate` (koyu modda `5,48:1` AA `#047857` buton kontrastı) ve `Scholarly Paper`; Windows `forced-colors` desteği ve dinamik `<meta name="color-scheme">` eşitlemesi.
+  - Yerel çevrim dışı font paketleri (`@fontsource` — yalnız `latin` ve `latin-ext` alt kümeleri): `Inter`, `Source Serif 4`, `JetBrains Mono` ve `Times New Roman` metrik eşdeğeri `Tinos`.
+  - Erişilebilir bileşen kütüphanesi (`src/design-system/`): `Button`, `Badge` (renk körü dostu desen/ikon/etiketli AI sinyal rozetleri), Radix `Tooltip`, `Tabs`, `Dialog`, `DropdownMenu`, `EmptyState`, `LoadingState` ve `ErrorAlert`.
+  - 3 panelli masaüstü çalışma alanı (`src/App.tsx`, `src/app/`): daraltılabilir sol gezinme (`Ctrl+\`), semantik `<hr>` ayırıcıyla klavye/fare yeniden boyutlandırılabilir sağ inceleme paneli (`280–520px`, `Ctrl+Shift+\`), Odak Modu (`Ctrl+Shift+F`), Türkçe-duyarlı Komut Paleti (`Ctrl+K`) ve yerel kalıcılıklı Ayarlar penceresi (`src/core/preferences.ts`).
+  - 3 çözünürlük ve DPI ölçeği için Playwright E2E doğrulaması (`1366×768 %100`, `1920×1080 %125`, `2560×1440 %150`).
+
+### Düzeltildi
+- Tema geçişi sırasında `transition-colors` kaynaklı gecikmeli renk karışması kaldırılarak tüm temalar arasında anlık geçiş sağlandı.
+- Sağ paneldeki sabit `"Durum / State"` etiketi `tr-TR` / `en-US` i18n kataloglarına taşındı.
+
 ## [Unreleased] — Aşama 1 (2026-12-09)
 
 ### Eklendi

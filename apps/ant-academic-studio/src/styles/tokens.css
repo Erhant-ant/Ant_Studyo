@@ -1,0 +1,206 @@
+/* Ant Academic Studio — Design Tokens (Phase 2)
+ * Three cohesive themes sharing one CSS custom property contract:
+ * 1. emerald-desk (Default Light — Grammarly & Linear inspired)
+ * 2. obsidian-slate (Professional Dark — low-glare graphite & emerald)
+ * 3. scholarly-paper (Academic Paper — warm ivory manuscript surface)
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg-app: #f7f9f8;
+  --bg-surface: #ffffff;
+  --bg-panel: #fbfdfc;
+  --bg-subtle: #f1f5f3;
+  --bg-hover: #ebf1ee;
+  --bg-accent-soft: #d1fae5;
+  --bg-overlay: rgba(15, 23, 20, 0.42);
+
+  /* Typography colors (WCAG 2.2 AA/AAA verified) */
+  --text-primary: #182522;
+  --text-secondary: #475569;
+  --text-muted: #526375;
+  --text-accent: #065f46;
+
+  /* Brand & interactive accents */
+  --brand-primary: #087f5b;
+  --brand-primary-hover: #065f46;
+  --brand-emerald-accent: #059669; /* Non-text accents & large icons only on light bg */
+  --brand-on-primary: #ffffff;
+
+  /* Borders & dividers */
+  --border-subtle: #e2e8e6;
+  --border-strong: #c7d4cf;
+  --focus-ring: #087f5b;
+
+  /* Status colors */
+  --error-text: #b91c1c;
+  --error-border: #dc2626;
+  --error-bg: #fef2f2;
+
+  /* AI Signal Grammar (Colorblind-safe: hue + intensity + border pattern + icon + label) */
+  --signal-human-1: #f0fdf7;
+  --signal-human-2: #dcfce7;
+  --signal-human-3: #bbf7d0;
+  --signal-human-4: #86efac;
+  --signal-human-border: #087f5b;
+  --signal-human-text: #065f46;
+
+  --signal-ai-1: #fefce8;
+  --signal-ai-2: #fef9c3;
+  --signal-ai-3: #fef08a;
+  --signal-ai-4: #fde047;
+  --signal-ai-border: #a16207;
+  --signal-ai-text: #854d0e;
+
+  --signal-mixed-bg: #fef3c7;
+  --signal-mixed-border: #b45309;
+  --signal-mixed-text: #92400e;
+
+  --signal-uncertain-bg: #f1f5f9;
+  --signal-uncertain-border: #64748b;
+  --signal-uncertain-text: #334155;
+
+  /* Typography families (bundled locally via @fontsource; Times New Roman is system-only) */
+  --font-ui: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-academic: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-thesis: "Times New Roman", "Tinos", Georgia, serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+
+  /* Elevation (restrained desktop chrome — overlays only) */
+  --shadow-popover: 0 8px 24px -4px rgba(15, 23, 20, 0.12), 0 2px 6px -1px rgba(15, 23, 20, 0.06);
+  --shadow-dialog: 0 20px 44px -10px rgba(15, 23, 20, 0.22), 0 4px 12px -2px rgba(15, 23, 20, 0.08);
+
+  /* Scrollbars */
+  --scrollbar-thumb: #b9c7c1;
+  --scrollbar-track: transparent;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+:root[data-theme="obsidian-slate"] {
+  color-scheme: dark;
+
+  --bg-app: #111816;
+  --bg-surface: #16201d;
+  --bg-panel: #141d1a;
+  --bg-subtle: #1d2a26;
+  --bg-hover: #243530;
+  --bg-accent-soft: #11382d;
+  --bg-overlay: rgba(4, 9, 7, 0.68);
+
+  --text-primary: #e8f0ed;
+  --text-secondary: #9caea7;
+  --text-muted: #8ea39b;
+  --text-accent: #6ee7b7;
+
+  /* Refined #047857 provides 5.48:1 AA contrast with white text at 14px */
+  --brand-primary: #047857;
+  --brand-primary-hover: #059669;
+  --brand-emerald-accent: #34d399;
+  --brand-on-primary: #ffffff;
+
+  --border-subtle: #273732;
+  --border-strong: #395048;
+  --focus-ring: #34d399;
+
+  --error-text: #fca5a5;
+  --error-border: #f87171;
+  --error-bg: #3b1518;
+
+  --signal-human-1: rgba(52, 211, 153, 0.09);
+  --signal-human-2: rgba(52, 211, 153, 0.16);
+  --signal-human-3: rgba(52, 211, 153, 0.24);
+  --signal-human-4: rgba(52, 211, 153, 0.32);
+  --signal-human-border: #34d399;
+  --signal-human-text: #6ee7b7;
+
+  --signal-ai-1: rgba(250, 204, 21, 0.09);
+  --signal-ai-2: rgba(250, 204, 21, 0.16);
+  --signal-ai-3: rgba(250, 204, 21, 0.24);
+  --signal-ai-4: rgba(250, 204, 21, 0.32);
+  --signal-ai-border: #facc15;
+  --signal-ai-text: #fde047;
+
+  --signal-mixed-bg: rgba(245, 158, 11, 0.18);
+  --signal-mixed-border: #fbbf24;
+  --signal-mixed-text: #fcd34d;
+
+  --signal-uncertain-bg: rgba(148, 163, 184, 0.16);
+  --signal-uncertain-border: #94a3b8;
+  --signal-uncertain-text: #cbd5e1;
+
+  --shadow-popover: 0 10px 28px -4px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-dialog: 0 24px 52px -12px rgba(0, 0, 0, 0.72), 0 6px 16px rgba(0, 0, 0, 0.45);
+
+  --scrollbar-thumb: #395048;
+  --scrollbar-track: transparent;
+}
+
+:root[data-theme="scholarly-paper"] {
+  color-scheme: light;
+
+  --bg-app: #f2efe9;
+  --bg-surface: #faf8f3;
+  --bg-panel: #f5f2eb;
+  --bg-subtle: #ede9df;
+  --bg-hover: #e5dfd2;
+  --bg-accent-soft: #dcefe6;
+  --bg-overlay: rgba(28, 25, 20, 0.42);
+
+  --text-primary: #1e2421;
+  --text-secondary: #525e58;
+  --text-muted: #5d6a63;
+  --text-accent: #08563f;
+
+  --brand-primary: #0a6b4e;
+  --brand-primary-hover: #06523b;
+  --brand-emerald-accent: #0a6b4e;
+  --brand-on-primary: #ffffff;
+
+  --border-subtle: #dfd9ce;
+  --border-strong: #c8bfb0;
+  --focus-ring: #0a6b4e;
+
+  --error-text: #b91c1c;
+  --error-border: #dc2626;
+  --error-bg: #fef2f2;
+
+  --signal-human-1: #edf7f1;
+  --signal-human-2: #d8efe3;
+  --signal-human-3: #bae2cd;
+  --signal-human-4: #8dd1af;
+  --signal-human-border: #0a6b4e;
+  --signal-human-text: #06523b;
+
+  --signal-ai-1: #fcf9e6;
+  --signal-ai-2: #faf2c2;
+  --signal-ai-3: #f6e692;
+  --signal-ai-4: #efd357;
+  --signal-ai-border: #9a5b0c;
+  --signal-ai-text: #7c4709;
+
+  --signal-mixed-bg: #f9ecc6;
+  --signal-mixed-border: #a1520a;
+  --signal-mixed-text: #854208;
+
+  --signal-uncertain-bg: #e9e6de;
+  --signal-uncertain-border: #636b67;
+  --signal-uncertain-text: #38403c;
+
+  --scrollbar-thumb: #c4bba9;
+  --scrollbar-track: transparent;
+}
+
+/* Windows High Contrast / Forced Colors Mode support */
+@media (forced-colors: active) {
+  :root {
+    --border-subtle: CanvasText;
+    --border-strong: CanvasText;
+    --focus-ring: Highlight;
+    --signal-human-border: Highlight;
+    --signal-ai-border: CanvasText;
+    --signal-mixed-border: CanvasText;
+    --signal-uncertain-border: GrayText;
+  }
+}

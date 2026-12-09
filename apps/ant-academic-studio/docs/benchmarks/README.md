@@ -46,6 +46,10 @@ Bu klasör, Aşama 4, 5, 10 ve 11 boyunca gerçek referans donanımda gerçekle�
 | Birleşik boşta Özel RAM (Private) | `259,17 MB` | Release derlemede Aşama 10'da yeniden ölçülecek |
 | Yerel SQLite FTS5 ilk açılış veritabanı | Oluşturuldu (`4.096 bayt`) | `%LOCALAPPDATA%\com.antstudyo.academic-studio\ant-academic-studio.sqlite3` |
 
+### 3.1 Aşama 2 Paket ve Çoklu DPI Doğrulama Ölçümleri (2026-12-09)
+- **Vite üretim paketi (`dist/`, Radix UI + `latin`/`latin-ext` yerel fontlar):** `478,77 kB` JS (`148,11 kB` gzip) • `29,37 kB` CSS (`6,62 kB` gzip) • `4,64 sn` derleme.
+- **Playwright E2E (3 çözünürlük × 3 DPI):** `1366×768 @ %100` (`2,2 sn`), `1920×1080 @ %125` (`2,3 sn`), `2560×1440 @ %150` (`2,5 sn`) — 0 konsol hatası, 0 yatay taşma.
+
 ---
 
 ## 4. Gelecek Benchmark Dosya Şeması

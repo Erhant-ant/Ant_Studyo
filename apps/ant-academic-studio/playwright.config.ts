@@ -13,19 +13,30 @@ export default defineConfig({
   },
   projects: [
     {
-      name: "msedge-1366",
+      name: "msedge-1366-dpi100",
       use: {
         ...devices["Desktop Edge"],
         channel: "msedge",
         viewport: { width: 1366, height: 768 },
+        deviceScaleFactor: 1,
       },
     },
     {
-      name: "msedge-1920",
+      name: "msedge-1920-dpi125",
       use: {
         ...devices["Desktop Edge"],
         channel: "msedge",
         viewport: { width: 1920, height: 1080 },
+        deviceScaleFactor: 1.25,
+      },
+    },
+    {
+      name: "msedge-2560-dpi150",
+      use: {
+        ...devices["Desktop Edge"],
+        channel: "msedge",
+        viewport: { width: 2560, height: 1440 },
+        deviceScaleFactor: 1.5,
       },
     },
   ],

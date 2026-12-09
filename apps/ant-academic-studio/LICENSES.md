@@ -25,11 +25,10 @@
 
 | Font | Lisans | Paketleme Politikası |
 | :--- | :---: | :--- |
-| **Inter** | SIL Open Font License (OFL) 1.1 | Yerel `.woff2` olarak paketlenir + `OFL.txt` dahil edilir |
-| **Manrope** *(isteğe bağlı)* | SIL OFL 1.1 | Yalnız seçilirse yerel paketlenir |
-| **Source Serif 4** | SIL OFL 1.1 | Yerel `.woff2` olarak paketlenir + `OFL.txt` dahil edilir |
-| **JetBrains Mono** | SIL OFL 1.1 | Yerel `.woff2` olarak paketlenir + `OFL.txt` dahil edilir |
-| **Liberation Serif** | SIL OFL 1.1 | `Times New Roman` metrik eşdeğeri olarak yerel `.woff2` paketlenir |
+| **Inter** (`@fontsource/inter`) | SIL Open Font License (OFL) 1.1 | Yerel `latin` + `latin-ext` `.woff2` olarak paketlendi |
+| **Source Serif 4** (`@fontsource/source-serif-4`) | SIL OFL 1.1 | Yerel `latin` + `latin-ext` `.woff2` olarak paketlendi |
+| **JetBrains Mono** (`@fontsource/jetbrains-mono`) | SIL OFL 1.1 | Yerel `latin` + `latin-ext` `.woff2` olarak paketlendi |
+| **Tinos** (`@fontsource/tinos`) | Apache License 2.0 | `Times New Roman` metrik eşdeğeri (Ascender/Steve Matteson) olarak yerel `latin` + `latin-ext` `.woff2` paketlendi |
 | **Times New Roman** | **Tescilli (Monotype / Microsoft)** | **ASLA paketlenmez veya yeniden dağıtılmaz.** Yalnızca kullanıcının Windows sisteminde zaten kurulu olan sistem fontu olarak CSS font yığınında referans verilir. |
 
 ---

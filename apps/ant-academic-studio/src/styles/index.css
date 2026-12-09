@@ -1,60 +1,5 @@
 @import "tailwindcss";
-
-:root {
-  color-scheme: light;
-  --bg-app: #f7f9f8;
-  --bg-surface: #ffffff;
-  --bg-subtle: #fbfdfc;
-  --bg-accent-soft: #d1fae5;
-  --text-primary: #182522;
-  --text-secondary: #475569;
-  --text-accent: #065f46;
-  --brand-primary: #087f5b;
-  --brand-primary-hover: #065f46;
-  --brand-on-primary: #ffffff;
-  --border-subtle: #e2e8e6;
-  --error-text: #b91c1c;
-  --error-bg: #fef2f2;
-  --focus-ring: #087f5b;
-  --font-ui: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
-}
-
-:root[data-theme="obsidian-slate"] {
-  color-scheme: dark;
-  --bg-app: #111816;
-  --bg-surface: #16201d;
-  --bg-subtle: #1d2a26;
-  --bg-accent-soft: #11382d;
-  --text-primary: #e8f0ed;
-  --text-secondary: #9caea7;
-  --text-accent: #34d399;
-  --brand-primary: #059669;
-  --brand-primary-hover: #087f5b;
-  --brand-on-primary: #ffffff;
-  --border-subtle: #2a3a35;
-  --error-text: #fca5a5;
-  --error-bg: #3b1518;
-  --focus-ring: #34d399;
-}
-
-:root[data-theme="scholarly-paper"] {
-  color-scheme: light;
-  --bg-app: #f2efe9;
-  --bg-surface: #faf8f3;
-  --bg-subtle: #f5f2eb;
-  --bg-accent-soft: #dcefe6;
-  --text-primary: #1e2421;
-  --text-secondary: #525e58;
-  --text-accent: #0a6b4e;
-  --brand-primary: #0a6b4e;
-  --brand-primary-hover: #06523b;
-  --brand-on-primary: #ffffff;
-  --border-subtle: #dfd9ce;
-  --error-text: #b91c1c;
-  --error-bg: #fef2f2;
-  --focus-ring: #0a6b4e;
-}
+@import "./tokens.css";
 
 *,
 *::before,
@@ -65,7 +10,7 @@
 html,
 body,
 #root {
-  min-height: 100%;
+  height: 100%;
   margin: 0;
   background-color: var(--bg-app);
   color: var(--text-primary);
@@ -73,7 +18,16 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
-:where(a, button, input, select, textarea):focus-visible {
+:where(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  [role="tab"],
+  [role="menuitem"],
+  [role="separator"]
+):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
@@ -93,6 +47,62 @@ body,
 .tabular-nums {
   font-variant-numeric: tabular-nums;
   font-family: var(--font-mono);
+}
+
+/* Document typography profiles */
+.doc-font-ui {
+  font-family: var(--font-ui);
+}
+
+.doc-font-academic {
+  font-family: var(--font-academic);
+}
+
+.doc-font-thesis {
+  font-family: var(--font-thesis);
+}
+
+/* Colorblind-safe AI signal span styles (ready for Phase 6 ProseMirror decorations) */
+.signal-span-human {
+  background-color: var(--signal-human-2);
+  border-bottom: 2px solid var(--signal-human-border);
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+.signal-span-ai {
+  background-color: var(--signal-ai-2);
+  border-bottom: 2px dashed var(--signal-ai-border);
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+.signal-span-mixed {
+  background-color: var(--signal-mixed-bg);
+  border-bottom: 3px double var(--signal-mixed-border);
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+.signal-span-uncertain {
+  background-color: var(--signal-uncertain-bg);
+  border-bottom: 2px dotted var(--signal-uncertain-border);
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+/* Keyboard / drag resize handle */
+.panel-resizer {
+  width: 5px;
+  cursor: col-resize;
+  background-color: transparent;
+  transition: background-color 120ms ease;
+}
+
+.panel-resizer:hover,
+.panel-resizer:focus-visible,
+.panel-resizer[data-resizing="true"] {
+  background-color: var(--brand-primary);
 }
 
 @media (prefers-reduced-motion: reduce) {

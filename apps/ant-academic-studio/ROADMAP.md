@@ -1,7 +1,7 @@
 # Geliştirme Yol Haritası ve MVP / Gelişmiş Sürüm Kapsamı (`ROADMAP.md`)
 
 **Proje:** Ant Academic Studio (`apps/ant-academic-studio`)  
-**Aşama:** Aşama 1 Tamamlandı (Kullanıcı Onayı Bekleniyor)  
+**Aşama:** Aşama 2 Tamamlandı (Kullanıcı Onayı Bekleniyor)  
 **Tarih:** 2026-12-09  
 
 ---
@@ -35,8 +35,8 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 | Aşama | Başlık | İş Paketi Sayısı | Tamamlanan | Aşama İlerlemesi | Durum |
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | **Aşama 0** | Araştırma, Rakip/Literatür Analizi, Tasarım Konseptleri ve Mimari | 6 (`WP-0.1`..`WP-0.6`) | **6** | **%100** | Tamamlandı (Onaylandı) |
-| **Aşama 1** | Proje Temeli (Tauri 2, React, TS, SQLite, Test & Build) | 5 (`WP-1.1`..`WP-1.5`) | **5** | **%100** | Tamamlandı (Onay bekliyor) |
-| **Aşama 2** | Profesyonel Tasarım Sistemi (3 Tema, Bileşenler, Görsel Test) | 5 (`WP-2.1`..`WP-2.5`) | 0 | %0 | Beklemede |
+| **Aşama 1** | Proje Temeli (Tauri 2, React, TS, SQLite, Test & Build) | 5 (`WP-1.1`..`WP-1.5`) | **5** | **%100** | Tamamlandı (Onaylandı) |
+| **Aşama 2** | Profesyonel Tasarım Sistemi (3 Tema, Bileşenler, Görsel Test) | 5 (`WP-2.1`..`WP-2.5`) | **5** | **%100** | Tamamlandı (Onay bekliyor) |
 | **Aşama 3** | Akademik Editör (Tiptap, Sekmeler, Sürüm, DOCX/MD) | 6 (`WP-3.1`..`WP-3.6`) | 0 | %0 | Beklemede |
 | **Aşama 4** | Yerel AI Motorları (Python Worker, Kuyruk, İptal, Ollama) | 5 (`WP-4.1`..`WP-4.5`) | 0 | %0 | Beklemede |
 | **Aşama 5** | AI Dedektörü (`BERTurk`, `XLM-R`, Segmentasyon, Kalibrasyon) | 6 (`WP-5.1`..`WP-5.6`) | 0 | %0 | Beklemede |
@@ -47,7 +47,7 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 | **Aşama 10** | Optimizasyon, ONNX Kıyaslaması ve Güvenlik Denetimi | 4 (`WP-10.1`..`WP-10.4`) | 0 | %0 | Beklemede |
 | **Aşama 11** | Bilimsel AI Dedektörü Doğrulaması (Pilot Veri Seti & Metrikler) | 4 (`WP-11.1`..`WP-11.4`) | 0 | %0 | Beklemede |
 | **Aşama 12** | Yayına Hazırlık (Windows Installer, Temiz Kurulum, Release) | 4 (`WP-12.1`..`WP-12.4`) | 0 | %0 | Beklemede |
-| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **11** | **%16,92** (`11/65`) | **Aşama 1 Tamamlandı** |
+| **TOPLAM** | **Genel Proje (Aşama 0–12)** | **65** | **16** | **%24,62** (`16/65`) | **Aşama 2 Tamamlandı** |
 
 ### Aşama 0 İş Paketleri (`WP-0.1` – `WP-0.6`)
 - `WP-0.1` — Monorepo & yerel donanım/ortam salt okunur denetimi ✅
@@ -63,3 +63,10 @@ Akademik üretkenliği derinleştiren, bilimsel olarak doğrulanan ve son kullan
 - `WP-1.3` — Tauri 2, Rust çekirdeği, gömülü SQLite + FTS5 göçleri (`v1`), path/loopback/FTS5 güvenlik korumaları ve uygulama simgeleri ✅
 - `WP-1.4` — Tip güvenli Zod Tauri IPC istemcisi, `tr-TR`/`en-US` i18n, Türkçe `I/İ/ı/i` yardımcıları, erişilebilir Aşama 1 kabuğu ve birim/entegrasyon/E2E testleri ✅
 - `WP-1.5` — `tsc`, Biome, Vitest (`7/7`), Rust (`8/8`), `RUSTFLAGS="-D warnings"`, Playwright E2E (`2/2`), gerçek Tauri `.exe` derlemesi ve açılış/RAM/SQLite doğrulaması ✅
+
+### Aşama 2 İş Paketleri (`WP-2.1` – `WP-2.5`)
+- `WP-2.1` — 3 tema CSS token sözleşmesi (`Emerald Desk`, `Obsidian Slate` `#047857` 5.48:1 AA düzeltmeli, `Scholarly Paper`), Windows High Contrast (`forced-colors`) ve `color-scheme` meta senkronizasyonu ✅
+- `WP-2.2` — Yerel `@fontsource` tipografi paketlemesi (`Inter`, `Source Serif 4`, `JetBrains Mono` SIL OFL 1.1 + `Tinos` Apache-2.0 — yalnız `latin` & `latin-ext`, sıfır CDN) ✅
+- `WP-2.3` — Erişilebilir Radix UI tasarım sistemi bileşenleri (`Button`, `Badge`, `Tooltip`, `Tabs`, `Dialog`, `DropdownMenu`, `EmptyState`, `LoadingState`, `ErrorAlert`) ✅
+- `WP-2.4` — 3 panelli masaüstü çalışma alanı (daraltılabilir sol panel `Ctrl+\`, klavye/fare ile yeniden boyutlandırılabilir sağ panel `280–520px` `Ctrl+Shift+\`, odak modu `Ctrl+Shift+F`, komut paleti `Ctrl+K`, Ayarlar penceresi) ✅
+- `WP-2.5` — Birim/entegrasyon (`11/11`), Rust (`8/8`), 3 çözünürlük/DPI Playwright E2E (`1366×768 %100`, `1920×1080 %125`, `2560×1440 %150` — `3/3`), ekran görüntüsü görsel kalite denetimi ve Tauri 2 masaüstü derlemesi ✅
