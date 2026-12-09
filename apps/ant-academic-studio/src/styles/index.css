@@ -62,12 +62,29 @@ body,
   font-family: var(--font-thesis);
 }
 
-/* Colorblind-safe AI signal span styles (ready for Phase 6 ProseMirror decorations) */
+/* Colorblind-safe AI signal span styles (Phase 6 ProseMirror visual decorations) */
 .signal-span-human {
   background-color: var(--signal-human-2);
   border-bottom: 2px solid var(--signal-human-border);
   border-radius: 2px;
   padding: 0 2px;
+  cursor: pointer;
+}
+
+.signal-span-human-1 {
+  background-color: var(--signal-human-1);
+}
+
+.signal-span-human-2 {
+  background-color: var(--signal-human-2);
+}
+
+.signal-span-human-3 {
+  background-color: var(--signal-human-3);
+}
+
+.signal-span-human-4 {
+  background-color: var(--signal-human-4);
 }
 
 .signal-span-ai {
@@ -75,6 +92,23 @@ body,
   border-bottom: 2px dashed var(--signal-ai-border);
   border-radius: 2px;
   padding: 0 2px;
+  cursor: pointer;
+}
+
+.signal-span-ai-1 {
+  background-color: var(--signal-ai-1);
+}
+
+.signal-span-ai-2 {
+  background-color: var(--signal-ai-2);
+}
+
+.signal-span-ai-3 {
+  background-color: var(--signal-ai-3);
+}
+
+.signal-span-ai-4 {
+  background-color: var(--signal-ai-4);
 }
 
 .signal-span-mixed {
@@ -82,6 +116,7 @@ body,
   border-bottom: 3px double var(--signal-mixed-border);
   border-radius: 2px;
   padding: 0 2px;
+  cursor: pointer;
 }
 
 .signal-span-uncertain {
@@ -89,6 +124,12 @@ body,
   border-bottom: 2px dotted var(--signal-uncertain-border);
   border-radius: 2px;
   padding: 0 2px;
+  cursor: pointer;
+}
+
+.signal-span-active {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
 /* Keyboard / drag resize handle */

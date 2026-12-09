@@ -2,7 +2,7 @@ import type { TranslationCatalog } from "./types";
 
 export const trTR: TranslationCatalog = {
   appTagline: "Yerel Akademik Yazım ve Analiz Stüdyosu",
-  phaseBadge: "Aşama 5 — AI Dedektörü",
+  phaseBadge: "Aşama 6 — AI Analiz Arayüzü",
   skipToMain: "Ana editöre geç",
   closeLabel: "Kapat",
   languageSwitchLabel: "Arayüz dili",
@@ -121,6 +121,8 @@ export const trTR: TranslationCatalog = {
       toggleFocus: "Odak Modunu Aç / Kapat",
       openSettings: "Ayarlar Penceresini Aç",
       refreshDiagnostics: "Yerel Sistem Durumunu Yenile",
+      runAiDetection: "AI Sinyal Analizini Çalıştır",
+      toggleAiHighlights: "AI Analiz Vurgularını Aç / Kapat",
     },
   },
   settings: {
@@ -145,6 +147,7 @@ export const trTR: TranslationCatalog = {
     regionLabel: "Sağ inceleme paneli",
     resizeHandleLabel: "Sağ panel genişliğini yeniden boyutlandır",
     tabs: {
+      ai: "AI Tespiti",
       stats: "İstatistik",
       history: "Geçmiş",
       system: "Sistem",
@@ -173,7 +176,7 @@ export const trTR: TranslationCatalog = {
     },
     designHeading: "Renk Körü Dostu Sinyal Grameri",
     designDisclaimer:
-      "Aşama 2–3 tasarım referansıdır. Canlı AI dedektör analizi Aşama 5–6'da bağlanacaktır; aşağıdakiler canlı analiz sonucu değildir.",
+      "Renk körü dostu vurgu grameri referansıdır. Canlı belge ve cümle vurguları AI Tespiti sekmesinden çalıştırılır.",
     signalSamples: {
       humanLabel: "İnsan uyumlu",
       humanText: "Örneklem büyüklüğü güç analizi ile önceden belirlenmiştir (düz çizgi).",
@@ -263,6 +266,106 @@ export const trTR: TranslationCatalog = {
     statusSaved: "Belge yerel depoya kaydedildi.",
     statusDeleted: "Belge yerel depodan silindi.",
     validationTitleRequired: "Kaydetmek için boş olmayan bir belge başlığı girin.",
+  },
+  aiDetector: {
+    heading: "AI Sinyal Analizi",
+    analyzeButton: "Metni Analiz Et",
+    reanalyzeButton: "Yeniden Analiz Et",
+    staleBadge: "Metin değişti",
+    desktopOnlyTitle: "Masaüstü Çalışma Zamanı Gerekli",
+    desktopOnlyDesc:
+      "Çevrim dışı BERTurk v2 ve XLM-R analizi yalnızca Tauri 2 masaüstü uygulamasında çalışır. Tarayıcı önizlemesinde sahte analiz skoru üretilmez.",
+    emptyTitle: "Henüz analiz çalıştırılmadı",
+    emptyDesc:
+      "En az 60 nitelikli kelime (önerilen ≥150) içeren akademik metninizde yerel AI sinyal dağılımını incelemek için analizi başlatın.",
+    highlightsOn: "Vurgular Açık",
+    highlightsOff: "Vurgular Kapalı",
+    granularityParagraph: "Paragraf",
+    granularitySentence: "Cümle",
+    sentenceReliabilityNote:
+      "Cümle bazlı analiz kısa bağlam nedeniyle belge analizinden daha az güvenilirdir; tekil cümleler kesin karar için kullanılmamalıdır.",
+    filters: {
+      all: "Tümü",
+      ai: "AI Sinyali",
+      human: "İnsan",
+      uncertain: "Belirsiz",
+      disagreement: "Uyuşmazlık",
+    },
+    measurementAHeading: "Ölçüm A — Belge Sınıflandırması",
+    measurementASubtitle: "Dedektör uyumu ve kalibrasyon durumu (bölüm oranından ayrıdır)",
+    measurementBHeading: "Ölçüm B — Metin Bölümü Dağılımı",
+    measurementBSubtitle:
+      "Kelime ağırlıklı bölüm dağılımı (hariç tutulan bölümler ayrı gösterilir)",
+    labels: {
+      human: "İnsan yazımıyla uyumlu",
+      ai: "AI üretimiyle uyumlu",
+      mixed: "Karma",
+      uncertain: "Belirsiz",
+      insufficient_text: "Yetersiz metin",
+      excluded: "Hariç tutuldu",
+    },
+    confidenceBands: {
+      high: "Yüksek sinyal tutarlılığı",
+      moderate: "Orta sinyal tutarlılığı",
+      low: "Düşük bağlam / ihtiyatlı",
+      none: "Kesin karar yok",
+    },
+    calibrationPrePhase11: "Ön Kalibrasyon (Aşama 11 Bekliyor)",
+    calibrationHoldout: "Doğrulanmış Holdout Kalibrasyonu",
+    mixedCompositionNote:
+      "Karma etiketi yalnızca insan-uyumlu ve AI-uyumlu bölümlerin birlikte bulunmasından türetilmiştir; 3 sınıflı model olasılığı değildir.",
+    disagreementBannerTitle: "Dedektörler Arası Uyuşmazlık",
+    disagreementBannerDesc:
+      "BERTurk v2 ve XLM-R belirgin biçimde çelişti. Ham skorlar ortalanmadı; sonuç bilimsel ihtiyat gereği Belirsiz olarak işaretlendi.",
+    detectorsHeading: "Dedektör Bazlı Şeffaf Çıktılar",
+    rawLabel: "Ham Softmax",
+    scaledLabel: "Ölçekli Sinyal",
+    segmentsEvaluated: "bölüm",
+    distributionHuman: "İnsan uyumlu",
+    distributionAi: "AI sinyali",
+    distributionUncertain: "Karma / Belirsiz",
+    distributionExcluded: "Hariç / Yetersiz",
+    segmentsHeading: "Paragraf İncelemesi",
+    sentencesHeading: "Cümle İncelemesi (Düşük Güvenilirlik)",
+    emptyFilterResult: "Seçili filtreyle eşleşen bölüm bulunamadı.",
+    jumpToText: "Editörde göster",
+    excludedPrefix: "Hariç tutuldu:",
+    exclusionReasons: {
+      bibliography_section: "Kaynakça bölümü",
+      heading_or_metadata: "Başlık / üst veri",
+      direct_quote: "Doğrudan alıntı",
+      citation_or_doi_line: "Atıf / DOI satırı",
+      table_or_code_or_formula: "Tablo / kod / formül",
+    },
+    compareHeading: "Sürüm Analizi Karşılaştırması",
+    compareSelectLabel: "Önceki analiz kaydı",
+    compareNone: "Karşılaştırma kapalı",
+    compareCurrent: "Güncel",
+    comparePrevious: "Önceki",
+    exportMd: "Rapor (.md)",
+    exportJson: "Rapor (.json)",
+    exportSuccess: "AI analiz raporu yerel olarak dışa aktarıldı:",
+    limitationsHeading: "Bilimsel Sınırlamalar ve Uyarılar",
+    warningMessages: {
+      not_authorship_proof:
+        "AI dedektörü kesin yazarlık kanıtı değildir; disiplin veya değerlendirme kararında tek başına kullanılamaz.",
+      uncalibrated_pre_phase11:
+        "Skorlar Aşama 11 bağımsız pilot veri setiyle henüz kalibre edilmemiştir; gerçek yazarlık olasılığı olarak yorumlanmamalıdır.",
+      berturk_norm_v2_approx:
+        "BERTurk v2 için upstream norm_v2 kaynak kodu açık olmadığından kayıpsız Türkçe Unicode uyumlu normalizasyon kullanılmıştır.",
+      xlmr_domain_shift:
+        "XLM-R modeli haber/ansiklopedi verisiyle eğitilmiştir; resmi akademik düzyazıda alan kayması kaynaklı yanlış pozitif üretebilir.",
+      esl_false_positive_caution:
+        "Ana dili İngilizce olmayan araştırmacıların İngilizce metinlerinde yanlış pozitif riski literatürde belgelenmiştir.",
+      insufficient_text:
+        "Nitelikli düz yazı 60 kelimenin altındadır; güvenilir analiz yapılamadığından skor üretilmedi.",
+      short_document_context:
+        "Metin 150 nitelikli kelimenin altındadır; belge düzeyindeki güven bandı ihtiyatlı tutulmuştur.",
+      model_disagreement:
+        "Yerel dedektörler arasında çelişki tespit edildi; bireysel model çıktılarını ayrı ayrı inceleyin.",
+      sentence_lower_reliability:
+        "Cümle bazlı sonuçlar kısa bağlam sebebiyle yüksek belirsizlik taşır.",
+    },
   },
   metrics: {
     words: "Kelime",

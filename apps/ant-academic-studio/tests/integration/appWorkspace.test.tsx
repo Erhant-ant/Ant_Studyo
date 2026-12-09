@@ -204,4 +204,187 @@ describe("App Phase 3 Academic Editor & Multi-Tab Integration", () => {
     await user.click(screen.getByRole("button", { name: "Durdur" }));
     expect(await screen.findByRole("button", { name: "Başlat" })).toBeInTheDocument();
   });
+
+  it("renders GPTZero-style AI Detection tab with ProseMirror decorations, filters, disagreement, and version compare", async () => {
+    const user = userEvent.setup();
+    const desktopClient = new BrowserPreviewWorkspaceClient();
+    desktopClient.isDesktopRuntime = () => true;
+
+    const p1 =
+      "İstanbul Üniversitesi eğitim fakültesinde yürütülen bu nicel araştırmada örneklem büyüklüğü belirlenmiştir.";
+    const p2 = "Bu çalışma çeşitli bağlamlarda kapsamlı ve bütünsel bir perspektif sunmaktadır.";
+    const fullText = `${p1}\n\n${p2}`;
+
+    const mockResult = {
+      engine: "ant-ai-detector-v1",
+      detected_language: "tr" as const,
+      models_used: ["berturk", "xlmr"],
+      model_versions: { berturk: "v2", xlmr: "v1" },
+      norm_v2_mode: "canonical_turkish_unicode_compat",
+      norm_v2_upstream_verified: false,
+      calibration_status: "uncalibrated_heuristic_temperature" as const,
+      duration_ms: 1450,
+      ram_rss_mb: 980,
+      document_classification: {
+        label: "uncertain" as const,
+        confidence_band: "none" as const,
+        calibration_status: "uncalibrated_heuristic_temperature" as const,
+        low_context_warning: false,
+        disagreement_detected: true,
+        mixed_derivation: null,
+        signal_scores: { human_signal: null, ai_signal: null, mixed_signal: null },
+        detector_summaries: [
+          {
+            model_key: "berturk" as const,
+            segments_evaluated: 2,
+            mean_raw_ai_prob: 0.04,
+            mean_scaled_ai_prob: 0.09,
+            verdict_counts: { human: 2, ai: 0, uncertain: 0 },
+          },
+          {
+            model_key: "xlmr" as const,
+            segments_evaluated: 2,
+            mean_raw_ai_prob: 0.98,
+            mean_scaled_ai_prob: 0.95,
+            verdict_counts: { human: 0, ai: 2, uncertain: 0 },
+          },
+        ],
+      },
+      segment_distribution: {
+        total_segments: 2,
+        analyzed_segments: 2,
+        excluded_segments: 0,
+        insufficient_segments: 0,
+        qualified_words: 160,
+        excluded_words: 0,
+        human_aligned_words: 80,
+        ai_aligned_words: 0,
+        mixed_or_uncertain_words: 80,
+        unscored_or_excluded_words: 0,
+        human_aligned_pct: 50,
+        ai_aligned_pct: 0,
+        mixed_or_uncertain_pct: 50,
+        unscored_or_excluded_pct: 0,
+      },
+      segments: [
+        {
+          index: 0,
+          text: p1,
+          start_char: 0,
+          end_char: p1.length,
+          word_count: 80,
+          language: "tr" as const,
+          excluded: false,
+          exclusion_reason: null,
+          window_count: 1,
+          label: "human" as const,
+          confidence_band: "moderate" as const,
+          signal_strength: 0.72,
+          disagreement: false,
+          disagreement_delta: 0.12,
+          short_segment_warning: false,
+          detector_votes: [],
+          sentences: [
+            {
+              index: 0,
+              text: p1,
+              start_char: 0,
+              end_char: p1.length,
+              word_count: 80,
+              label: "human" as const,
+              confidence_band: "moderate" as const,
+              signal_strength: 0.72,
+              disagreement: false,
+              disagreement_delta: 0.12,
+              lower_reliability: true as const,
+              detector_votes: [],
+            },
+          ],
+        },
+        {
+          index: 1,
+          text: p2,
+          start_char: p1.length + 2,
+          end_char: fullText.length,
+          word_count: 80,
+          language: "tr" as const,
+          excluded: false,
+          exclusion_reason: null,
+          window_count: 1,
+          label: "uncertain" as const,
+          confidence_band: "none" as const,
+          signal_strength: 0,
+          disagreement: true,
+          disagreement_delta: 0.86,
+          short_segment_warning: false,
+          detector_votes: [],
+          sentences: [],
+        },
+      ],
+      warnings: ["not_authorship_proof", "uncalibrated_pre_phase11", "model_disagreement"],
+    };
+
+    const createdDoc = await desktopClient.createDocument({
+      title: "AI Analiz Test Belgesi",
+      language: "tr-TR",
+      profile: "article",
+      contentText: fullText,
+      contentHtml: `<p>${p1}</p><p>${p2}</p>`,
+    });
+
+    desktopClient.runAiDetection = async () => mockResult;
+    desktopClient.listAnalysisRuns = async () => [
+      {
+        id: "prev-run-1",
+        documentId: createdDoc.id,
+        engine: "ant-ai-detector-v1",
+        modelVersionsJson: "{}",
+        calibrationState: "uncalibrated_heuristic_temperature",
+        resultJson: JSON.stringify({
+          ...mockResult,
+          segment_distribution: {
+            ...mockResult.segment_distribution,
+            human_aligned_pct: 25,
+            ai_aligned_pct: 25,
+          },
+        }),
+        durationMs: 1200,
+        createdAt: "2026-12-09T18:00:00Z",
+      },
+    ];
+
+    render(<App client={desktopClient} />);
+
+    // Open saved document from left sidebar
+    const docBtn = await screen.findByRole("button", { name: /^AI Analiz Test Belgesi/i });
+    await user.click(docBtn);
+
+    // Run AI detection on the active document
+    await user.click(screen.getByRole("button", { name: "Metni Analiz Et" }));
+
+    // Verify Measurement A, Measurement B, and Disagreement banner render
+    expect(await screen.findByText("Ölçüm A — Belge Sınıflandırması")).toBeInTheDocument();
+    expect(screen.getByText("Ölçüm B — Metin Bölümü Dağılımı")).toBeInTheDocument();
+    expect(screen.getByText("Dedektörler Arası Uyuşmazlık")).toBeInTheDocument();
+
+    // Verify ProseMirror visual decorations rendered in DOM
+    await waitFor(() => {
+      expect(document.querySelectorAll("[data-segment-index]").length).toBeGreaterThanOrEqual(2);
+    });
+
+    // Toggle highlights OFF -> decorations disappear
+    await user.click(screen.getByRole("button", { name: "Vurgular Açık" }));
+    await waitFor(() => {
+      expect(document.querySelectorAll("[data-segment-index]").length).toBe(0);
+    });
+
+    // Switch to Sentence granularity -> explicit lower-reliability note appears
+    await user.click(screen.getByRole("button", { name: /^Cümle$/ }));
+    expect(screen.getByText(/belge analizinden daha az güvenilirdir/i)).toBeInTheDocument();
+
+    // Compare against earlier persisted run
+    const compareSelect = screen.getByLabelText("Önceki analiz kaydı");
+    await user.selectOptions(compareSelect, "prev-run-1");
+    expect(screen.getByText("+25.0%")).toBeInTheDocument();
+  }, 15_000);
 });

@@ -118,6 +118,8 @@ export interface TranslationCatalog {
       toggleFocus: string;
       openSettings: string;
       refreshDiagnostics: string;
+      runAiDetection: string;
+      toggleAiHighlights: string;
     };
   };
   settings: {
@@ -141,6 +143,7 @@ export interface TranslationCatalog {
     regionLabel: string;
     resizeHandleLabel: string;
     tabs: {
+      ai: string;
       stats: string;
       history: string;
       system: string;
@@ -254,6 +257,81 @@ export interface TranslationCatalog {
     statusSaved: string;
     statusDeleted: string;
     validationTitleRequired: string;
+  };
+  aiDetector: {
+    heading: string;
+    analyzeButton: string;
+    reanalyzeButton: string;
+    staleBadge: string;
+    desktopOnlyTitle: string;
+    desktopOnlyDesc: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    highlightsOn: string;
+    highlightsOff: string;
+    granularityParagraph: string;
+    granularitySentence: string;
+    sentenceReliabilityNote: string;
+    filters: {
+      all: string;
+      ai: string;
+      human: string;
+      uncertain: string;
+      disagreement: string;
+    };
+    measurementAHeading: string;
+    measurementASubtitle: string;
+    measurementBHeading: string;
+    measurementBSubtitle: string;
+    labels: {
+      human: string;
+      ai: string;
+      mixed: string;
+      uncertain: string;
+      insufficient_text: string;
+      excluded: string;
+    };
+    confidenceBands: {
+      high: string;
+      moderate: string;
+      low: string;
+      none: string;
+    };
+    calibrationPrePhase11: string;
+    calibrationHoldout: string;
+    mixedCompositionNote: string;
+    disagreementBannerTitle: string;
+    disagreementBannerDesc: string;
+    detectorsHeading: string;
+    rawLabel: string;
+    scaledLabel: string;
+    segmentsEvaluated: string;
+    distributionHuman: string;
+    distributionAi: string;
+    distributionUncertain: string;
+    distributionExcluded: string;
+    segmentsHeading: string;
+    sentencesHeading: string;
+    emptyFilterResult: string;
+    jumpToText: string;
+    excludedPrefix: string;
+    exclusionReasons: {
+      bibliography_section: string;
+      heading_or_metadata: string;
+      direct_quote: string;
+      citation_or_doi_line: string;
+      table_or_code_or_formula: string;
+    };
+    compareHeading: string;
+    compareSelectLabel: string;
+    compareNone: string;
+    compareCurrent: string;
+    comparePrevious: string;
+    exportMd: string;
+    exportJson: string;
+    exportSuccess: string;
+    limitationsHeading: string;
+    warningMessages: Record<string, string>;
   };
   metrics: {
     words: string;

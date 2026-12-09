@@ -2,7 +2,7 @@ import type { TranslationCatalog } from "./types";
 
 export const enUS: TranslationCatalog = {
   appTagline: "Local Academic Writing & Analysis Studio",
-  phaseBadge: "Phase 5 — AI Detector",
+  phaseBadge: "Phase 6 — AI Analysis UI",
   skipToMain: "Skip to main editor",
   closeLabel: "Close",
   languageSwitchLabel: "Interface language",
@@ -121,6 +121,8 @@ export const enUS: TranslationCatalog = {
       toggleFocus: "Toggle Focus Mode",
       openSettings: "Open Settings Dialog",
       refreshDiagnostics: "Refresh Local System Diagnostics",
+      runAiDetection: "Run Local AI Signal Analysis",
+      toggleAiHighlights: "Toggle AI Analysis Highlights",
     },
   },
   settings: {
@@ -145,6 +147,7 @@ export const enUS: TranslationCatalog = {
     regionLabel: "Right inspection panel",
     resizeHandleLabel: "Resize right inspection panel width",
     tabs: {
+      ai: "AI Detection",
       stats: "Statistics",
       history: "History",
       system: "System",
@@ -172,7 +175,7 @@ export const enUS: TranslationCatalog = {
     },
     designHeading: "Colorblind-Safe Signal Grammar",
     designDisclaimer:
-      "Phase 2–3 design reference only. Live AI detection connects in Phases 5–6; samples below are not live scores.",
+      "Colorblind-safe signal grammar reference. Run live paragraph and sentence highlights from the AI Detection tab.",
     signalSamples: {
       humanLabel: "Human-aligned",
       humanText: "Sample size was determined via a priori power analysis (solid underline).",
@@ -261,6 +264,104 @@ export const enUS: TranslationCatalog = {
     statusSaved: "Document saved to local store.",
     statusDeleted: "Document deleted from local store.",
     validationTitleRequired: "Please enter a non-empty document title before saving.",
+  },
+  aiDetector: {
+    heading: "AI Signal Analysis",
+    analyzeButton: "Analyze Text",
+    reanalyzeButton: "Re-analyze",
+    staleBadge: "Text changed",
+    desktopOnlyTitle: "Desktop Runtime Required",
+    desktopOnlyDesc:
+      "Offline BERTurk v2 and XLM-R inference runs only inside the Tauri 2 desktop app. Browser preview never fabricates analysis scores.",
+    emptyTitle: "No analysis run yet",
+    emptyDesc:
+      "Run local AI signal analysis on manuscripts with at least 60 qualified prose words (150+ recommended).",
+    highlightsOn: "Highlights On",
+    highlightsOff: "Highlights Off",
+    granularityParagraph: "Paragraph",
+    granularitySentence: "Sentence",
+    sentenceReliabilityNote:
+      "Sentence-level signals carry lower reliability than document-level analysis due to short context; never judge authorship from single sentences.",
+    filters: {
+      all: "All",
+      ai: "AI Signal",
+      human: "Human",
+      uncertain: "Uncertain",
+      disagreement: "Disagreement",
+    },
+    measurementAHeading: "Measurement A — Document Classification",
+    measurementASubtitle: "Detector agreement & calibration status (separate from segment share)",
+    measurementBHeading: "Measurement B — Segment Distribution",
+    measurementBSubtitle: "Word-weighted share across prose segments (exclusions separated)",
+    labels: {
+      human: "Human-aligned",
+      ai: "AI-aligned",
+      mixed: "Mixed",
+      uncertain: "Uncertain",
+      insufficient_text: "Insufficient Text",
+      excluded: "Excluded",
+    },
+    confidenceBands: {
+      high: "High signal consistency",
+      moderate: "Moderate signal consistency",
+      low: "Low context / cautious",
+      none: "No decisive band",
+    },
+    calibrationPrePhase11: "Pre-Calibration (Phase 11 Pending)",
+    calibrationHoldout: "Verified Holdout Calibration",
+    mixedCompositionNote:
+      "Mixed verdict is derived strictly from coexisting human-aligned and AI-aligned blocks, not a 3-class model probability.",
+    disagreementBannerTitle: "Detector Disagreement Detected",
+    disagreementBannerDesc:
+      "BERTurk v2 and XLM-R strongly disagreed. Raw scores were not averaged; the verdict is marked Uncertain for scientific safety.",
+    detectorsHeading: "Per-Detector Transparent Outputs",
+    rawLabel: "Raw Softmax",
+    scaledLabel: "Scaled Signal",
+    segmentsEvaluated: "segments",
+    distributionHuman: "Human-aligned",
+    distributionAi: "AI-aligned",
+    distributionUncertain: "Mixed / Uncertain",
+    distributionExcluded: "Excluded / Short",
+    segmentsHeading: "Paragraph Breakdown",
+    sentencesHeading: "Sentence Breakdown (Lower Reliability)",
+    emptyFilterResult: "No segments match the active filter.",
+    jumpToText: "Reveal in editor",
+    excludedPrefix: "Excluded:",
+    exclusionReasons: {
+      bibliography_section: "Bibliography section",
+      heading_or_metadata: "Heading / metadata",
+      direct_quote: "Direct quote",
+      citation_or_doi_line: "Citation / DOI line",
+      table_or_code_or_formula: "Table / code / formula",
+    },
+    compareHeading: "Version Analysis Comparison",
+    compareSelectLabel: "Compare with earlier run",
+    compareNone: "Comparison off",
+    compareCurrent: "Current",
+    comparePrevious: "Previous",
+    exportMd: "Report (.md)",
+    exportJson: "Report (.json)",
+    exportSuccess: "AI analysis report exported locally:",
+    limitationsHeading: "Scientific Limitations & Notices",
+    warningMessages: {
+      not_authorship_proof:
+        "AI detection is not definitive proof of authorship and must not be used alone for academic misconduct decisions.",
+      uncalibrated_pre_phase11:
+        "Scores are not yet holdout-calibrated (Phase 11 pending) and must not be read as true authorship probabilities.",
+      berturk_norm_v2_approx:
+        "Upstream BERTurk norm_v2 source code is unpublished; lossless Turkish Unicode compatibility normalization was applied.",
+      xlmr_domain_shift:
+        "XLM-R was trained on news and encyclopedia corpora and may exhibit false positives on formal academic prose.",
+      esl_false_positive_caution:
+        "Non-native English academic writers face documented false-positive risk across automated detectors.",
+      insufficient_text: "Qualified prose is below 60 words; no AI/Human score was fabricated.",
+      short_document_context:
+        "Document has fewer than 150 qualified words; document confidence is capped conservatively.",
+      model_disagreement:
+        "Local detectors disagreed; inspect each model's individual scores transparently.",
+      sentence_lower_reliability:
+        "Sentence-level signals are less reliable than paragraph/document context.",
+    },
   },
   metrics: {
     words: "Words",

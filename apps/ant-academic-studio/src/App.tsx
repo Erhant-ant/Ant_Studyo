@@ -29,7 +29,7 @@ import {
   useState,
 } from "react";
 import { CommandPalette, type PaletteAction } from "./app/CommandPalette";
-import { RightInspectorPanel } from "./app/RightInspectorPanel";
+import { type InspectorTabId, RightInspectorPanel } from "./app/RightInspectorPanel";
 import { SettingsDialog } from "./app/SettingsDialog";
 import { BRAND } from "./config/brand";
 import {
@@ -63,15 +63,27 @@ import {
   Tooltip,
   TooltipProvider,
 } from "./design-system";
-import { AcademicEditor, type EditorSelectionInfo } from "./editor/AcademicEditor";
+import {
+  AcademicEditor,
+  type EditorSelectionInfo,
+  type ScrollToSignalRequest,
+} from "./editor/AcademicEditor";
+import type {
+  ActiveSignalFocus,
+  AiHighlightConfig,
+  AiHighlightFilter,
+  AiHighlightGranularity,
+} from "./editor/aiSignalDecorations";
 import { getCatalog } from "./i18n";
 import { createWorkspaceClient, type WorkspaceClient } from "./lib/ipc/client";
 import type {
+  AiDetectionResult,
   AiJobEvent,
   AiPerformanceProfile,
   AiProbeResult,
   AiProbeTarget,
   AiRuntimeStatus,
+  AnalysisRunRecord,
   AppDiagnostics,
   AppLocale,
   DocumentProfile,
@@ -169,6 +181,19 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
   const [aiError, setAiError] = useState<string | null>(null);
   const [lastProbe, setLastProbe] = useState<AiProbeResult | null>(null);
   const activeAiJobIdRef = useRef<string | null>(null);
+
+  const [inspectorTab, setInspectorTab] = useState<InspectorTabId>("ai");
+  const [aiDetectionsByTab, setAiDetectionsByTab] = useState<
+    Record<string, { result: AiDetectionResult; analyzedText: string }>
+  >({});
+  const [aiDetectionRunning, setAiDetectionRunning] = useState(false);
+  const [aiDetectionError, setAiDetectionError] = useState<string | null>(null);
+  const [aiHighlightsEnabled, setAiHighlightsEnabled] = useState(true);
+  const [aiGranularity, setAiGranularity] = useState<AiHighlightGranularity>("paragraph");
+  const [aiFilter, setAiFilter] = useState<AiHighlightFilter>("all");
+  const [activeSignalFocus, setActiveSignalFocus] = useState<ActiveSignalFocus | null>(null);
+  const [scrollSignalReq, setScrollSignalReq] = useState<ScrollToSignalRequest | null>(null);
+  const [analysisRuns, setAnalysisRuns] = useState<AnalysisRunRecord[]>([]);
 
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [tabs, setTabs] = useState<OpenTab[]>(() => [createBlankTab(prefs.locale)]);
@@ -389,9 +414,120 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
     }
   }, [client]);
 
+  const activeTabAnalysis = aiDetectionsByTab[activeTab.tabId] ?? null;
+  const activeDetectionResult = activeTabAnalysis?.result ?? null;
+  const activeDetectionStale = Boolean(
+    activeTabAnalysis && activeTabAnalysis.analyzedText !== activeTab.contentText,
+  );
+
+  const loadAnalysisRuns = useCallback(
+    async (docId: string | null) => {
+      if (!docId) {
+        setAnalysisRuns([]);
+        return;
+      }
+      try {
+        const runs = await client.listAnalysisRuns(docId);
+        setAnalysisRuns(runs);
+      } catch {
+        setAnalysisRuns([]);
+      }
+    },
+    [client],
+  );
+
+  const handleRunAiDetection = useCallback(async () => {
+    const text = activeTab.contentText;
+    if (!text.trim()) return;
+    const jobId = `detect-${Date.now()}`;
+    activeAiJobIdRef.current = jobId;
+    setInspectorTab("ai");
+    setAiDetectionRunning(true);
+    setAiDetectionError(null);
+    setAiJobEvent({
+      jobId,
+      state: "queued",
+      message: t.aiDetector.heading,
+      percent: 5,
+    });
+    try {
+      const result = await client.runAiDetection({
+        text,
+        language: activeTab.language,
+        ...(activeTab.docId ? { documentId: activeTab.docId } : {}),
+        includeSentences: true,
+        jobId,
+      });
+      setAiDetectionsByTab((prev) => ({
+        ...prev,
+        [activeTab.tabId]: { result, analyzedText: text },
+      }));
+      setActiveSignalFocus(null);
+      setAiHighlightsEnabled(true);
+      if (activeTab.docId) {
+        await loadAnalysisRuns(activeTab.docId);
+      }
+      const updatedAi = await client.getAiRuntimeStatus(false);
+      setAiStatus(updatedAi);
+    } catch (err) {
+      setAiDetectionError(err instanceof Error ? err.message : String(err));
+    } finally {
+      activeAiJobIdRef.current = null;
+      setAiDetectionRunning(false);
+    }
+  }, [
+    activeTab.contentText,
+    activeTab.docId,
+    activeTab.language,
+    activeTab.tabId,
+    client,
+    loadAnalysisRuns,
+    t.aiDetector.heading,
+  ]);
+
+  const handleFocusSignalFromPanel = useCallback((focus: ActiveSignalFocus) => {
+    setActiveSignalFocus(focus);
+    setScrollSignalReq({
+      segmentIndex: focus.segmentIndex,
+      sentenceIndex: focus.sentenceIndex ?? null,
+      nonce: Date.now(),
+    });
+  }, []);
+
+  const handleSignalClickFromEditor = useCallback(
+    (focus: ActiveSignalFocus) => {
+      setActiveSignalFocus(focus);
+      setInspectorTab("ai");
+      setFocusMode(false);
+      updatePrefs((prev) => (prev.rightCollapsed ? { ...prev, rightCollapsed: false } : prev));
+    },
+    [updatePrefs],
+  );
+
+  const aiHighlightConfig: AiHighlightConfig = useMemo(
+    () => ({
+      result: activeDetectionResult,
+      enabled: aiHighlightsEnabled,
+      granularity: aiGranularity,
+      filter: aiFilter,
+      activeFocus: activeSignalFocus,
+      labelNames: t.aiDetector.labels,
+    }),
+    [
+      activeDetectionResult,
+      activeSignalFocus,
+      aiFilter,
+      aiGranularity,
+      aiHighlightsEnabled,
+      t.aiDetector.labels,
+    ],
+  );
+
   useEffect(() => {
     void loadVersions(activeTab.docId);
-  }, [activeTab.docId, loadVersions]);
+    void loadAnalysisRuns(activeTab.docId);
+    setActiveSignalFocus(null);
+  }, [activeTab.docId, loadAnalysisRuns, loadVersions]);
 
   const openNewTab = useCallback(() => {
     const fresh = createBlankTab(prefs.locale);
@@ -781,6 +917,25 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
         onSelect: () => void handleExport("md"),
       },
       {
+        id: "run-ai-detection",
+        label: t.commandPalette.commands.runAiDetection,
+        keywords: "ai detect analiz dedektör gptzero",
+        onSelect: () => {
+          setInspectorTab("ai");
+          setFocusMode(false);
+          updatePrefs((p) => (p.rightCollapsed ? { ...p, rightCollapsed: false } : p));
+          if (client.isDesktopRuntime() && activeTab.contentText.trim()) {
+            void handleRunAiDetection();
+          }
+        },
+      },
+      {
+        id: "toggle-ai-highlights",
+        label: t.commandPalette.commands.toggleAiHighlights,
+        keywords: "ai highlight vurgu renk aç kapat",
+        onSelect: () => setAiHighlightsEnabled((prev) => !prev),
+      },
+      {
         id: "theme-emerald",
         label: t.commandPalette.commands.themeEmerald,
         keywords: "theme tema light emerald açık",
@@ -870,7 +1025,9 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
     ],
     [
       activeTab,
+      client,
       handleExport,
+      handleRunAiDetection,
       loadWorkspace,
       openNewTab,
       persistTab,
@@ -1520,6 +1677,9 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                     }));
                   }}
                   onSelectionChange={setSelection}
+                  aiHighlightConfig={aiHighlightConfig}
+                  scrollToSignalRequest={scrollSignalReq}
+                  onSignalClick={handleSignalClickFromEditor}
                   t={t}
                 />
               </div>
@@ -1546,6 +1706,9 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
               />
               <RightInspectorPanel
                 width={prefs.rightWidth}
+                activeTab={inspectorTab}
+                onActiveTabChange={setInspectorTab}
+                documentTitle={activeTab.title}
                 metrics={liveMetrics}
                 selection={selection}
                 activeDocId={activeTab.docId}
@@ -1560,7 +1723,7 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                 onRefreshDiagnostics={() => void loadWorkspace(searchQuery)}
                 isDesktopRuntime={client.isDesktopRuntime()}
                 aiStatus={aiStatus}
-                aiBusy={aiBusy}
+                aiBusy={aiBusy || aiDetectionRunning}
                 aiJobEvent={aiJobEvent}
                 aiError={aiError}
                 lastProbe={lastProbe}
@@ -1570,6 +1733,23 @@ export function App({ client: injectedClient, initialPreferences }: AppProps = {
                 onUnloadAiModels={() => void handleUnloadAiModels()}
                 onRunAiProbe={(target) => void handleRunAiProbe(target)}
                 onCancelAiJob={() => void handleCancelAiJob()}
+                aiDetectionResult={activeDetectionResult}
+                aiDetectionStale={activeDetectionStale}
+                aiDetectionRunning={aiDetectionRunning}
+                aiDetectionError={aiDetectionError}
+                aiHighlightsEnabled={aiHighlightsEnabled}
+                aiGranularity={aiGranularity}
+                aiFilter={aiFilter}
+                activeSignalFocus={activeSignalFocus}
+                analysisRuns={analysisRuns}
+                onRunAiDetection={() => void handleRunAiDetection()}
+                onToggleAiHighlights={() => setAiHighlightsEnabled((prev) => !prev)}
+                onAiGranularityChange={setAiGranularity}
+                onAiFilterChange={setAiFilter}
+                onFocusSignal={handleFocusSignalFromPanel}
+                onExportAiReportSuccess={(filename) =>
+                  setLiveStatus(`${t.aiDetector.exportSuccess} ${filename}`)
+                }
                 theme={prefs.theme}
                 onThemeChange={(nextTheme) => updatePrefs((p) => ({ ...p, theme: nextTheme }))}
                 t={t}

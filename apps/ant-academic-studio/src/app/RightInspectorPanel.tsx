@@ -26,13 +26,21 @@ import {
   TabsTrigger,
 } from "../design-system";
 import type { EditorSelectionInfo } from "../editor/AcademicEditor";
+import type {
+  ActiveSignalFocus,
+  AiHighlightFilter,
+  AiHighlightGranularity,
+} from "../editor/aiSignalDecorations";
+import { AiDetectorPanel } from "../features/ai-detector/AiDetectorPanel";
 import type { TranslationCatalog } from "../i18n/types";
 import type {
+  AiDetectionResult,
   AiJobEvent,
   AiPerformanceProfile,
   AiProbeResult,
   AiProbeTarget,
   AiRuntimeStatus,
+  AnalysisRunRecord,
   AppDiagnostics,
   AppLocale,
   DocumentProfile,
@@ -41,8 +49,13 @@ import type {
   ThemeId,
 } from "../lib/ipc/schemas";
 
+export type InspectorTabId = "ai" | "stats" | "history" | "system" | "design";
+
 export interface RightInspectorPanelProps {
   width: number;
+  activeTab: InspectorTabId;
+  onActiveTabChange: (tab: InspectorTabId) => void;
+  documentTitle: string;
   metrics: TextMetrics;
   selection: EditorSelectionInfo;
   activeDocId: string | null;
@@ -67,6 +80,21 @@ export interface RightInspectorPanelProps {
   onUnloadAiModels: () => void;
   onRunAiProbe: (target: AiProbeTarget) => void;
   onCancelAiJob: () => void;
+  aiDetectionResult: AiDetectionResult | null;
+  aiDetectionStale: boolean;
+  aiDetectionRunning: boolean;
+  aiDetectionError: string | null;
+  aiHighlightsEnabled: boolean;
+  aiGranularity: AiHighlightGranularity;
+  aiFilter: AiHighlightFilter;
+  activeSignalFocus: ActiveSignalFocus | null;
+  analysisRuns: AnalysisRunRecord[];
+  onRunAiDetection: () => void;
+  onToggleAiHighlights: () => void;
+  onAiGranularityChange: (granularity: AiHighlightGranularity) => void;
+  onAiFilterChange: (filter: AiHighlightFilter) => void;
+  onFocusSignal: (focus: ActiveSignalFocus) => void;
+  onExportAiReportSuccess: (filename: string) => void;
   theme: ThemeId;
   onThemeChange: (theme: ThemeId) => void;
   t: TranslationCatalog;
@@ -85,6 +113,9 @@ function formatTimestamp(iso: string, locale: string): string {
 
 export function RightInspectorPanel({
   width,
+  activeTab,
+  onActiveTabChange,
+  documentTitle,
   metrics,
   selection,
   activeDocId,
@@ -109,6 +140,21 @@ export function RightInspectorPanel({
   onUnloadAiModels,
   onRunAiProbe,
   onCancelAiJob,
+  aiDetectionResult,
+  aiDetectionStale,
+  aiDetectionRunning,
+  aiDetectionError,
+  aiHighlightsEnabled,
+  aiGranularity,
+  aiFilter,
+  activeSignalFocus,
+  analysisRuns,
+  onRunAiDetection,
+  onToggleAiHighlights,
+  onAiGranularityChange,
+  onAiFilterChange,
+  onFocusSignal,
+  onExportAiReportSuccess,
   theme,
   onThemeChange,
   t,
@@ -128,13 +174,45 @@ export function RightInspectorPanel({
         borderColor: "var(--border-subtle)",
       }}
     >
-      <Tabs defaultValue="stats" className="flex h-full flex-col">
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => onActiveTabChange(val as InspectorTabId)}
+        className="flex h-full flex-col"
+      >
         <TabsList>
+          <TabsTrigger value="ai">{t.inspector.tabs.ai}</TabsTrigger>
           <TabsTrigger value="stats">{t.inspector.tabs.stats}</TabsTrigger>
           <TabsTrigger value="history">{t.inspector.tabs.history}</TabsTrigger>
           <TabsTrigger value="system">{t.inspector.tabs.system}</TabsTrigger>
           <TabsTrigger value="design">{t.inspector.tabs.design}</TabsTrigger>
         </TabsList>
+
+        {/* Phase 6 GPTZero-Inspired AI Signal Detection Tab */}
+        <TabsContent value="ai">
+          <AiDetectorPanel
+            isDesktopRuntime={isDesktopRuntime}
+            documentTitle={documentTitle}
+            wordCount={metrics.words}
+            result={aiDetectionResult}
+            stale={aiDetectionStale}
+            running={aiDetectionRunning}
+            jobEvent={aiJobEvent}
+            error={aiDetectionError}
+            highlightsEnabled={aiHighlightsEnabled}
+            granularity={aiGranularity}
+            filter={aiFilter}
+            activeFocus={activeSignalFocus}
+            analysisRuns={analysisRuns}
+            onRunDetection={onRunAiDetection}
+            onCancelDetection={onCancelAiJob}
+            onToggleHighlights={onToggleAiHighlights}
+            onGranularityChange={onAiGranularityChange}
+            onFilterChange={onAiFilterChange}
+            onFocusSignal={onFocusSignal}
+            onExportSuccess={onExportAiReportSuccess}
+            t={t}
+          />
+        </TabsContent>
 
         {/* Live Statistics + Selection Info */}
         <TabsContent value="stats" className="space-y-4">

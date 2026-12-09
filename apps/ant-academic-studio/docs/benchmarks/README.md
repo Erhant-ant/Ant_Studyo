@@ -70,6 +70,11 @@ Bu klasör, Aşama 4, 5, 10 ve 11 boyunca gerçek referans donanımda gerçekle�
 - **İngilizce akademik örnek (`167` nitelikli kelime, yalnız `XLM-R`):** `3.941 ms` — dil yönlendirme Türkçe `BERTurk`'ü çağırmadı; `esl_false_positive_caution` ve `xlmr_domain_shift` uyarıları eklendi.
 - **Gerçek Tauri 2 Debug EXE başlatma (SQLite `v3`):** Pencere açılışı `3.216 ms`, Rust Private RAM `4,23 MB`, `NEW_PYTHON_SPAWNED=0`, yerel SQLite otomatik `v2 → v3` (`analysis_runs.model_versions_json`) göçü başarılı.
 
+### 3.5 Aşama 6 GPTZero Tarzı Analiz Arayüzü Ölçümleri (2026-12-09)
+- **Vite üretim paketi (`dist/`, ProseMirror dekorasyon katmanı + `AiDetectorPanel` + yerel rapor dışa aktarım):** Ana giriş paketi `1.033,08 kB` JS (`322,51 kB` gzip) • `33,95 kB` CSS (`7,49 kB` gzip) • `8,53 sn` derleme (DOCX kodekleri hâlâ tembel yüklemeyle ayrıdır).
+- **Gerçek Tauri 2 Debug EXE başlatma:** Pencere açılışı `2.275 ms`, boşta Rust Private RAM `5,86 MB`.
+- **Playwright 3-DPI E2E & Görsel Denetim:** `1366×768 @ %100`, `1920×1080 @ %125`, `2560×1440 @ %150` — `3/3` başarılı, 0 konsol hatası, 0 yatay taşma; `Emerald Desk` ve `Obsidian Slate` ekran görüntülerinde 3 renk körü dostu vurgu sınıfı ve hariç tutulan `Kaynakça` doğrulandı.
+
 ---
 
 ## 4. Gelecek Benchmark Dosya Şeması

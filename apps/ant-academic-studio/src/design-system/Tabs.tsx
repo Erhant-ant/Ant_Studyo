@@ -10,7 +10,7 @@ export function TabsList({
 }: ComponentPropsWithoutRef<typeof RadixTabs.List>) {
   return (
     <RadixTabs.List
-      className={`flex items-center gap-1 border-b px-2 pt-1.5 ${className}`}
+      className={`flex items-center gap-0.5 overflow-x-auto border-b px-2 pt-1.5 ${className}`}
       style={{ borderColor: "var(--border-subtle)", ...style }}
       {...props}
     />
@@ -23,7 +23,7 @@ export function TabsTrigger({
 }: ComponentPropsWithoutRef<typeof RadixTabs.Trigger>) {
   return (
     <RadixTabs.Trigger
-      className={`relative min-h-8 rounded-t px-2.5 py-1.5 text-xs font-medium cursor-pointer data-[state=active]:font-semibold data-[state=active]:border-b-2 ${className}`}
+      className={`relative min-h-8 shrink-0 whitespace-nowrap rounded-t px-2 py-1.5 text-xs font-medium cursor-pointer data-[state=active]:font-semibold data-[state=active]:border-b-2 ${className}`}
       style={{
         color: "var(--text-primary)",
         borderColor: "var(--brand-primary)",

@@ -204,7 +204,7 @@ export class BrowserPreviewWorkspaceClient implements WorkspaceClient {
     return AppDiagnosticsSchema.parse({
       appName: BRAND.name,
       appVersion: BRAND.version,
-      phase: "Phase 5 — AI Detector Engine",
+      phase: "Phase 6 — AI Analysis UI",
       runtime: "browser-preview",
       platform: "web",
       arch: "browser",

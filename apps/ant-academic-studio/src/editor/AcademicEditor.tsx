@@ -27,6 +27,14 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { computeTextMetrics } from "../core/textMetrics";
 import { Button, Tooltip } from "../design-system";
 import type { TranslationCatalog } from "../i18n/types";
+import {
+  type ActiveSignalFocus,
+  AI_SIGNAL_PLUGIN_KEY,
+  type AiHighlightConfig,
+  AiSignalHighlightExtension,
+  buildPlainTextOffsetMap,
+  mapPlainRangeToPm,
+} from "./aiSignalDecorations";
 import { findMatchesInDoc, type MatchRange } from "./findReplace";
 
 export interface EditorSelectionInfo {
@@ -34,6 +42,12 @@ export interface EditorSelectionInfo {
   words: number;
   from: number;
   to: number;
+}
+
+export interface ScrollToSignalRequest {
+  segmentIndex: number;
+  sentenceIndex?: number | null;
+  nonce: number;
 }
 
 export interface AcademicEditorProps {
@@ -45,6 +59,9 @@ export interface AcademicEditorProps {
   onFindBarOpenChange: (open: boolean) => void;
   onContentChange: (payload: { html: string; text: string }) => void;
   onSelectionChange: (selection: EditorSelectionInfo) => void;
+  aiHighlightConfig?: AiHighlightConfig | null;
+  scrollToSignalRequest?: ScrollToSignalRequest | null;
+  onSignalClick?: (focus: ActiveSignalFocus) => void;
   t: TranslationCatalog;
 }
 
@@ -57,6 +74,9 @@ export function AcademicEditor({
   onFindBarOpenChange,
   onContentChange,
   onSelectionChange,
+  aiHighlightConfig = null,
+  scrollToSignalRequest = null,
+  onSignalClick,
   t,
 }: AcademicEditorProps) {
   const [findQuery, setFindQuery] = useState("");
@@ -81,6 +101,7 @@ export function AcademicEditor({
       Placeholder.configure({
         placeholder,
       }),
+      AiSignalHighlightExtension,
     ],
     content: initialHtml || "<p></p>",
     editorProps: {
@@ -142,6 +163,39 @@ export function AcademicEditor({
       window.setTimeout(() => findInputRef.current?.focus(), 0);
     }
   }, [findBarOpen]);
+
+  // Update pure visual AI signal ProseMirror decorations without mutating doc/history
+  useEffect(() => {
+    if (!editor || !aiHighlightConfig) return;
+    const tr = editor.state.tr.setMeta(AI_SIGNAL_PLUGIN_KEY, aiHighlightConfig);
+    editor.view.dispatch(tr);
+  }, [aiHighlightConfig, editor]);
+
+  // Reveal and select a segment/sentence when clicked in the right AI Detector panel
+  useEffect(() => {
+    if (!editor || !scrollToSignalRequest || !aiHighlightConfig?.result) return;
+    const seg = aiHighlightConfig.result.segments.find(
+      (s) => s.index === scrollToSignalRequest.segmentIndex,
+    );
+    if (!seg) return;
+
+    let startChar = seg.start_char;
+    let endChar = seg.end_char;
+    if (scrollToSignalRequest.sentenceIndex != null) {
+      const sent = seg.sentences.find((s) => s.index === scrollToSignalRequest.sentenceIndex);
+      if (sent) {
+        startChar = sent.start_char;
+        endChar = sent.end_char;
+      }
+    }
+
+    const chunks = buildPlainTextOffsetMap(editor.state.doc);
+    const pmRange = mapPlainRangeToPm(chunks, startChar, endChar);
+    if (!pmRange) return;
+
+    editor.commands.setTextSelection({ from: pmRange.from, to: pmRange.to });
+    editor.commands.scrollIntoView();
+  }, [aiHighlightConfig?.result, editor, scrollToSignalRequest]);
 
   const matches: MatchRange[] = useMemo(() => {
     if (!editor || !findBarOpen || !findQuery) return [];
@@ -521,7 +575,26 @@ export function AcademicEditor({
       )}
 
       {/* Tiptap ProseMirror Surface */}
-      <EditorContent editor={editor} />
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: delegates click on highlighted signal spans inside contenteditable */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: keyboard navigation is handled natively by ProseMirror */}
+      <div
+        onClick={(event) => {
+          if (!onSignalClick) return;
+          const target = event.target as HTMLElement | null;
+          const span = target?.closest<HTMLElement>("[data-segment-index]");
+          if (!span) return;
+          const segIdx = Number(span.dataset.segmentIndex);
+          if (!Number.isInteger(segIdx)) return;
+          const sentRaw = span.dataset.sentenceIndex;
+          const sentIdx = sentRaw !== undefined ? Number(sentRaw) : null;
+          onSignalClick({
+            segmentIndex: segIdx,
+            sentenceIndex: sentIdx !== null && Number.isInteger(sentIdx) ? sentIdx : null,
+          });
+        }}
+      >
+        <EditorContent editor={editor} />
+      </div>
     </div>
   );
 }

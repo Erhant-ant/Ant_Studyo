@@ -2,6 +2,16 @@
 
 Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimini ve [Semantic Versioning](https://semver.org/) ilkelerini izler.
 
+## [Unreleased] — Aşama 6 (2026-12-09)
+
+### Eklendi
+- **ProseMirror Görsel Sinyal Dekorasyonları (`src/editor/aiSignalDecorations.ts`, `AcademicEditor.tsx`, `src/styles/index.css`):**
+  - Belgenin gerçek HTML/DOCX biçimlendirmesini ve geri al geçmişini değiştirmeyen saf `Decoration.inline` katmanı (`AiSignalHighlightExtension`), 4 yoğunluk kademeli yeşil (insan uyumlu, düz çizgi), 4 kademeli sarı (AI sinyali, kesikli çizgi), amber (karma, çift çizgi) ve nötr gri (belirsiz, noktalı çizgi) renk körü dostu vurgular.
+  - Editörde vurgulanan paragraf/cümleye tıklandığında sağ paneldeki detay kartına, sağ panel kartına tıklandığında ise editörde ilgili pasaja otomatik kaydırma.
+- **GPTZero Esintili AI Tespiti Sekmesi (`src/features/ai-detector/AiDetectorPanel.tsx`, `reportExport.ts`):**
+  - Kesin olarak ayrılmış **Ölçüm A** (belge sınıflandırması, kalibrasyon durumu, `Dedektörler Arası Uyuşmazlık` uyarısı ve `BERTurk v2`/`XLM-R` bireysel ham/ölçekli çıktıları) ve **Ölçüm B** (orantılı dağılım çubuğu ve hariç tutulan `Kaynakça`/alıntı/tablo kelime payı).
+  - Vurgu aç/kapa, Paragraf/Cümle görünümü (cümle bazlı düşük güvenilirlik uyarısıyla), 5 kategori filtresi (`Tümü`, `AI Sinyali`, `İnsan`, `Belirsiz`, `Uyuşmazlık`), SQLite `analysis_runs` üzerinden sürüm karşılaştırması, yerel `.md`/`.json` rapor dışa aktarımı ve Komut Paleti (`Ctrl+K`) aksiyonları.
+
 ## [Unreleased] — Aşama 5 (2026-12-09)
 
 ### Eklendi
